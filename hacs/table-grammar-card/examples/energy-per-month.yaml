@@ -1,0 +1,21 @@
+# Energy per month from long-term statistics: the 12 months up to the end of this one, newest first, the energy the
+# house used, made, bought and sold in each (this month so far), with the totals below. Several entities in one
+# statistics dataset give wide rows, one column per entity. `format: month` writes "December", with its year only for
+# another year. On a narrow card the bought and sold columns move to a line under each row.
+type: custom:table-grammar-card
+name: Energy per month
+icon: mdi:lightning-bolt-outline
+span: {length: 12mo, end: month}
+data:
+  months:
+    statistics: {used: sensor.house_energy, solar: sensor.solar_energy, bought: sensor.grid_import_energy, sold: sensor.grid_export_energy}
+    period: month
+    stat: change
+columns:
+  - {value: t, label: Month, format: month}
+  - {value: used, label: Used, unit: kWh, precision: 0, aggregate: sum, strong: true}
+  - {value: solar, label: Solar, unit: kWh, precision: 0, aggregate: sum}
+  - {value: bought, label: Bought, unit: kWh, precision: 0, aggregate: sum, hide_below: 460}
+  - {value: sold, label: Sold, unit: kWh, precision: 0, aggregate: sum, hide_below: 460}
+sort: {by: t, order: desc}
+footer: true

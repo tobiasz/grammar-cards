@@ -1,6 +1,7 @@
 // Keeps the documented table cards working: every examples/*.yaml and every complete card (a ```yaml block with
 // `type: custom:table-grammar-card`) in README.md is parsed, loaded from the fake Home Assistant with every list item
-// (as the card's feed loads them) and turned into a table with rows, in English and in Polish.
+// and the first forecast (as the card's feed loads them) and turned into a table with rows, in English and in Polish.
+// Some examples are checked cell by cell, and the demo page lists every example.
 
 import { load } from 'js-yaml';
 import assert from 'node:assert/strict';
@@ -11,9 +12,10 @@ import { type Hass, homeAssistantEntities, homeAssistantHistory } from '../../sr
 import { tanstackTransforms } from '../../src/core/adapters/tanstack/transforms.ts';
 import { loadDatasets } from '../../src/core/application/load-datasets.ts';
 import { chartWindow } from '../../src/core/domain/time.ts';
-import { tableModel } from '../../src/table/adapters/table-model.ts';
+import { type TableModel, tableModel } from '../../src/table/adapters/table-model.ts';
 import { parseTableConfig } from '../../src/table/domain/config.ts';
 import { createFakeHass } from '../fixtures/fake-hass.js';
+import { firstForecasts } from '../fixtures/pipeline.ts';
 
 const ROOT = new URL('../../hacs/table-grammar-card/', import.meta.url);
 const read = (path: string): string => readFileSync(new URL(path, ROOT), 'utf8');
@@ -27,34 +29,42 @@ const readme = [...read('README.md').matchAll(/^```yaml\n([\s\S]*?)^```/gm)]
   .filter((c) => CARD.test(c.yaml));
 const cards = [...examples.map((f) => ({ name: `examples/${f}`, yaml: read(`examples/${f}`) })), ...readme];
 
+/** A card's table as the card draws it at NOW: its dataset's rows (list items, statistics, the first forecast). */
+async function drawn(yaml: string, language: string, rows?: []): Promise<{ model: TableModel; rows: number }> {
+  const spec = parseTableConfig(load(yaml));
+  const hass = createFakeHass({ now: NOW, language }) as unknown as Hass;
+  const range = chartWindow(spec.config, NOW);
+  const data = await loadDatasets(spec.config.data, range, {
+    source: homeAssistantHistory(hass), entities: homeAssistantEntities(hass), labels: createFormatter(hass.locale),
+    transforms: tanstackTransforms, hass, items: 'all', forecasts: await firstForecasts(hass, spec.config.data),
+  });
+  const shown = rows ?? data[spec.dataset] ?? [];
+  const model = tableModel({
+    spec, rows: shown, fmt: createFormatter(hass.locale), hass, range, sorting: null, toggled: new Map(), hidden: new Set(), now: NOW,
+  });
+  return { model, rows: shown.length };
+}
+
+const leaves = (model: TableModel) => (model.groups ? model.groups.flatMap((g) => g.rows) : model.rows);
+const texts = (model: TableModel, column: number): string[] => leaves(model).map((r) => r.cells[column]?.text ?? '');
+
 describe('documented table cards', () => {
   it('has examples and a quick start', () => {
-    assert.ok(examples.length >= 2, examples.join(', '));
-    assert.equal(readme.length, 1);
+    assert.ok(examples.length >= 5, examples.join(', '));
+    assert.ok(readme.length >= 1, 'no complete card in README.md');
   });
 
   for (const { name, yaml } of cards) {
     it(`${name} draws a table with rows`, async () => {
-      const spec = parseTableConfig(load(yaml));
       for (const language of ['en', 'pl']) {
-        const hass = createFakeHass({ now: NOW, language }) as unknown as Hass;
-        const data = await loadDatasets(spec.config.data, chartWindow(spec.config, NOW), {
-          source: homeAssistantHistory(hass), entities: homeAssistantEntities(hass), labels: createFormatter(hass.locale),
-          transforms: tanstackTransforms, hass, items: 'all',
-        });
-        const rows = data[spec.dataset] ?? [];
-        assert.ok(rows.length, `${name}: no rows in ${spec.dataset}`);
-        const model = tableModel({
-          spec, rows, fmt: createFormatter(hass.locale), hass, range: chartWindow(spec.config, NOW), sorting: null,
-          toggled: new Map(), hidden: new Set(), now: NOW,
-        });
+        const { model, rows } = await drawn(yaml, language);
+        assert.ok(rows, `${name}: no rows in the dataset shown`);
         assert.equal(model.empty, null);
-        const leaves = model.groups ? model.groups.flatMap((g) => g.rows) : model.rows;
-        assert.ok(leaves.length, `${name}: no rows shown`);
+        assert.ok(leaves(model).length, `${name}: no rows shown`);
         // Every shown column has a label and some text: a field name with a typo would write nothing.
         model.columns.forEach((c, i) => {
           assert.ok(c.label, `${name}: column ${c.id} has no label`);
-          assert.ok(leaves.some((r) => r.cells[i]?.text), `${name}: column ${c.id} is empty`);
+          assert.ok(leaves(model).some((r) => r.cells[i]?.text), `${name}: column ${c.id} is empty`);
         });
         if (model.footer) assert.ok(model.footer.cells.some((c) => c.text), `${name}: an empty footer`);
       }
@@ -62,18 +72,56 @@ describe('documented table cards', () => {
   }
 
   it('writes the bills example in Polish: dates, amounts with grouped thousands, the counts', async () => {
-    const spec = parseTableConfig(load(read('examples/energy-bills.yaml')));
-    const hass = createFakeHass({ now: NOW, language: 'pl' }) as unknown as Hass;
-    const data = await loadDatasets(spec.config.data, chartWindow(spec.config, NOW), {
-      source: homeAssistantHistory(hass), entities: homeAssistantEntities(hass), labels: createFormatter(hass.locale),
-      transforms: tanstackTransforms, hass, items: 'all',
-    });
-    const model = tableModel({
-      spec, rows: data[spec.dataset] ?? [], fmt: createFormatter(hass.locale), hass, range: null, sorting: null,
-      toggled: new Map(), hidden: new Set(), now: NOW,
-    });
+    const { model } = await drawn(read('examples/energy-bills.yaml'), 'pl');
     assert.deepEqual(model.groups?.map((g) => [g.label, g.count, g.expanded]), [['2026', '12 bills', true], ['2025', '12 bills', false], ['2024', '11 bills', false]]);
-    assert.deepEqual(model.groups?.[0]?.rows[0]?.cells.map((c) => c.text), ['5.12.2026', 'E/2026/11', '308\u00a0kWh', '17,08\u00a0€', '91,32\u00a0€']);
-    assert.match(model.footer?.cells[2]?.text ?? '', /^\d{1,2}\u00a0\d{3}\u00a0kWh$/);
+    assert.deepEqual(model.groups?.[0]?.rows[0]?.cells.map((c) => c.text), ['5.12.2026', 'E/2026/11', '308 kWh', '17,08 €', '91,32 €']);
+    assert.match(model.footer?.cells[2]?.text ?? '', /^\d{1,2} \d{3} kWh$/);
+  });
+
+  it('writes monthly statistics newest first, this year’s months without the year, with their totals', async () => {
+    const { model } = await drawn(read('examples/energy-per-month.yaml'), 'en');
+    assert.deepEqual(texts(model, 0), ['December', 'November', 'October', 'September', 'August', 'July', 'June', 'May', 'April', 'March', 'February', 'January']);
+    const sum = (column: number): number => texts(model, column).reduce((s, t) => s + Number(t.replace(/[^\d]/g, '')), 0);
+    assert.equal(model.footer?.label, 'Total');
+    // The footer sums the values, the rows round them: at most half a kWh apart per month.
+    const used = Number((model.footer?.cells[1]?.text ?? '').replace(/[^\d]/g, ''));
+    assert.ok(Math.abs(used - sum(1)) <= 6, `${used} vs ${sum(1)}`);
+    assert.match(model.footer?.cells[1]?.text ?? '', /^\d,\d{3} kWh$/);
+  });
+
+  it('writes the daily forecast: every day, the lowest low and the highest high below', async () => {
+    const { model } = await drawn(read('examples/weather-forecast.yaml'), 'en');
+    assert.equal(leaves(model).length, 7);
+    assert.match(texts(model, 0)[0] ?? '', /^Sun 6 Dec$/);
+    assert.ok(texts(model, 1).every((t) => /^[A-Z][a-z ]+$/.test(t)), texts(model, 1).join(', '));
+    const degrees = (t: string | undefined): number => Number.parseFloat(t ?? '');
+    assert.equal(degrees(model.footer?.cells[2]?.text), Math.min(...texts(model, 2).map(degrees)));
+    assert.equal(degrees(model.footer?.cells[3]?.text), Math.max(...texts(model, 3).map(degrees)));
+    assert.equal(model.footer?.cells[1]?.text, '');
+  });
+
+  it('writes the next six pickups, tomorrow highlighted, and its own text without any', async () => {
+    const yaml = read('examples/waste-collection.yaml');
+    const { model, rows } = await drawn(yaml, 'en');
+    assert.ok(rows > 6);
+    assert.deepEqual(leaves(model).map((r) => r.cells.map((c) => c.text)), [
+      ['Mon 7 Dec', 'Mixed waste', 'tomorrow'],
+      ['Tue 8 Dec', 'Glass', 'in 2 days'],
+      ['Thu 10 Dec', 'Plastic and metal', 'in 4 days'],
+      ['Fri 11 Dec', 'Bio waste', 'in 5 days'],
+      ['Wed 16 Dec', 'Paper', 'in 10 days'],
+      ['Thu 17 Dec', 'Plastic and metal', 'in 11 days'],
+    ]);
+    assert.deepEqual(leaves(model).slice(0, 2).map((r) => [r.cells[2]?.strong, r.cells[2]?.color]), [[true, 'warning'], [false, null]]);
+    const { model: none } = await drawn(yaml, 'en', []);
+    assert.equal(none.empty, 'No pickups planned');
+  });
+});
+
+describe('demo page', () => {
+  it('lists every table example', () => {
+    const demo = readFileSync(new URL('../../demo/table-demo.js', import.meta.url), 'utf8');
+    const listed = [...demo.matchAll(/'([\w-]+\.yaml)'/g)].map((m) => m[1]).sort();
+    assert.deepEqual(listed, examples, 'demo/table-demo.js EXAMPLES must match examples/*.yaml');
   });
 });

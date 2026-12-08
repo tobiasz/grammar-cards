@@ -1,0 +1,23 @@
+# The next pickups from a list a waste collection sensor keeps in an attribute: the date, the waste and when, today
+# and tomorrow in bold and the theme's warning color. No grouping: `limit` keeps the six nearest pickups (the first
+# six in the order of `sort`). When the list is empty or the sensor is missing, the table says so in its own words.
+type: custom:table-grammar-card
+name: Waste collection
+icon: mdi:trash-can-outline
+data:
+  pickups:
+    list: sensor.waste_collection
+    attribute: upcoming
+    fields: {t: date}   # "2026-12-07": local midnight of that day
+columns:
+  - {value: t, label: Date, format: ddd d MMM}
+  - {value: waste, label: Waste}
+  - value: "= Math.ceil((d.t - range.now) / 864e5)"   # whole days from now (0 today, 1 tomorrow)
+    id: days
+    label: When
+    format: "= v === 0 ? 'today' : v === 1 ? 'tomorrow' : 'in ' + v + ' days'"
+    strong: "= v <= 1"
+    color: "= v <= 1 ? 'warning' : null"
+sort: t
+limit: 6
+empty: No pickups planned

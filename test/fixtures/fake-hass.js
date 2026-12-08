@@ -18,7 +18,8 @@
 // offset ({dtime: "2026-12-06 00:15:00", price}) and Solcast-style PV forecasts (detailedForecast). A month forecast
 // sensor projects the house energy of the month so far onto the whole month (a `state:` dataset). Two lists without
 // a time axis, for tables: monthly energy bills (2024-01 to 2026-11, oldest first, dates as text) and the energy and
-// cost of every year since 2018; both are fixed, whatever the clock.
+// cost of every year since 2018; both are fixed, whatever the clock. A waste collection sensor lists the pickups of
+// the next six weeks from today (local dates as text), so it follows the clock.
 // Every websocket message is recorded in `hass.calls`; running forecast subscriptions in `hass.subscriptions`.
 
 const MIN = 6e4;
@@ -287,6 +288,33 @@ const YEARS = Array.from({ length: 9 }, (_, k) => {
   return { year, energy, cost: round(energy * (0.14 + 0.012 * k), 2) };
 });
 
+// Waste collection: a fixed weekly plan (weekday, every n weeks, in which week of n), the pickups of the next six
+// weeks from the local day of t, oldest first.
+const WASTE_PLAN = [
+  { waste: 'Mixed waste', weekday: 1, every: 2, week: 1 },
+  { waste: 'Glass', weekday: 2, every: 6, week: 1 },
+  { waste: 'Paper', weekday: 3, every: 4, week: 0 },
+  { waste: 'Plastic and metal', weekday: 4, every: 1, week: 0 },
+  { waste: 'Bio waste', weekday: 5, every: 2, week: 1 },
+];
+const pickups = (t) => {
+  const today = localDay(t);
+  const out = [];
+  for (let day = today; day < today + 42; day += 1) {
+    // Days since 1970-01-01, a Thursday: weekday 0 is Sunday, weeks start on Monday.
+    const weekday = (day + 4) % 7;
+    const week = Math.floor((day + 3) / 7);
+    for (const p of WASTE_PLAN) {
+      if (p.weekday === weekday && week % p.every === p.week) out.push({ date: new Date(day * D).toISOString().slice(0, 10), waste: p.waste });
+    }
+  }
+  return out;
+};
+const daysToPickup = (t) => {
+  const next = pickups(t)[0];
+  return next ? Math.round(Date.parse(next.date) / D) - localDay(t) : 'unknown';
+};
+
 // --- Entities -------------------------------------------------------------------------------------------------
 
 const POWER_STEP = 2 * MIN;
@@ -351,6 +379,10 @@ function entities() {
     'sensor.energy_by_year': {
       step: D, value: () => YEARS[YEARS.length - 1].energy,
       attributes: { friendly_name: 'Energy by year', unit_of_measurement: 'kWh', years: YEARS },
+    },
+    'sensor.waste_collection': {
+      step: H, value: daysToPickup, dynamicAttributes: (t) => ({ upcoming: pickups(t) }),
+      attributes: { friendly_name: 'Waste collection', unit_of_measurement: 'd' },
     },
     'weather.home': {
       step: H, value: condition, forecast: FORECASTS,

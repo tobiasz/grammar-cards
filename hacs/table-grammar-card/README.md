@@ -1,11 +1,14 @@
 # Table Grammar Card
 
-A Home Assistant dashboard card for tables: lists kept in attributes (bills, alerts, forecasts), history, long-term
-statistics and current states, as a sortable table with groups, totals and per-column formats, built on
-[TanStack Table](https://tanstack.com/table). Its `data:` option is the same as in
-[Chart Grammar Card](https://github.com/tobiasz/chart-grammar-card).
+A Home Assistant dashboard card for tables, built on [TanStack Table](https://tanstack.com/table). It shows lists kept
+in entity attributes (bills, tariffs, upcoming pickups), long-term statistics, history, current states and weather
+forecasts as a table you can sort, group and total, with a format of its own for every column: decimals and units,
+dates, bold and colors. Its **datasets** (`data:`) are those of
+[Chart Grammar Card](https://github.com/tobiasz/chart-grammar-card): what one card draws, the other can tabulate.
 
-Status: early (0.x), not released yet. Built on TanStack Table 9. Not affiliated with TanStack.
+![Four example tables in a dark theme: energy bills grouped by year with sums, energy per month from statistics, a daily weather forecast and the next waste pickups](https://raw.githubusercontent.com/tobiasz/table-grammar-card/main/docs/images/overview-dark.png)
+
+Status: early (0.x). Built on TanStack Table 9. Not affiliated with TanStack.
 
 ## Installation
 
@@ -14,6 +17,8 @@ browser.
 
 **Manual**: copy `dist/table-grammar-card.js` to `/config/www/`, then add it under *Settings → Dashboards → ⋮ →
 Resources* as a JavaScript module: `/local/table-grammar-card.js`.
+
+The card is configured in YAML (there is no visual editor yet).
 
 ## Quick start
 
@@ -32,54 +37,398 @@ group_by: {by: year, open: first, count: [bill, bills]}
 footer: true
 ```
 
-More in [examples/](examples/).
+A list of bills in an attribute of `sensor.energy_bills`, newest first, grouped by the year they were issued in (the
+current year open), each year's sum in its heading and the total below. On a card narrower than 520 px the number
+moves to a line under each row.
+
+## Examples
+
+Every file in [`examples/`](examples) is a complete card (tested in CI against a simulated Home Assistant):
+
+| Example | Shows |
+| --- | --- |
+| [energy-bills](examples/energy-bills.yaml) | a list in an attribute grouped by year, with counts and sums in the group rows and the footer, an error color for unpaid bills, columns that hide on a narrow card |
+| [energy-per-month](examples/energy-per-month.yaml) | monthly long-term statistics of four entities in one dataset (a column each), `format: month`, the totals in the footer |
+| [energy-by-year](examples/energy-by-year.yaml) | `limit`, a column computed from the row (the price), a `mean` in the footer, `digit_grouping: never` for years |
+| [weather-forecast](examples/weather-forecast.yaml) | a daily `forecast:`, condition names in words from a `format` expression, `min` and `max` in the footer |
+| [waste-collection](examples/waste-collection.yaml) | upcoming items without groups: `limit`, `empty`, a column computed from `range.now`, `strong` and `color` from an expression |
+
+Colors follow your Home Assistant theme; two of them in the default light theme:
+
+![The yearly energy table and the next waste pickups in a light theme](https://raw.githubusercontent.com/tobiasz/table-grammar-card/main/docs/images/light-theme.png)
+
+On a phone, columns with `hide_below` give way and their values move to a line under each row (see
+[Narrow cards](#narrow-cards)):
+
+![The energy bills and the yearly energy on a 390 px wide phone screen: the number, the VAT and the price are written under each row](https://raw.githubusercontent.com/tobiasz/table-grammar-card/main/docs/images/narrow-390.png)
+
+To see all examples in a browser without Home Assistant, in a clone of
+[tobiasz/grammar-cards](https://github.com/tobiasz/grammar-cards): `npm install && npm run build && python3 -m
+http.server 8765`, then open <http://localhost:8765/demo/#table-light>.
 
 ## Card options
 
-| Option | Meaning |
-|---|---|
-| `name`, `icon`, `icon_color`, `header` | the card's header, as in Chart Grammar Card |
-| `data` | datasets, as in Chart Grammar Card; a list shows every item (not only those inside `span`) |
-| `dataset` | the dataset the table shows (default: the first) |
-| `span`, `refresh`, `live` | the window of history and statistics, the refresh interval, live updates |
-| `columns` | the columns (below); a plain field name is a column too: `- number` |
-| `sort` | a column id (or row field), `{by, order: asc \| desc}` or `{by, desc: true}`, or a list of them |
-| `group_by` | a column id or row field (`year`), or `{by, open: first \| all \| none, count: true \| [one, many]}` |
-| `footer` | `true` (labelled in the user's language) or a label: a row of each column's `aggregate` |
-| `limit` | the first N rows in the order of `sort`; a header click reorders only those |
-| `empty` | the text of a table without rows |
-| `digit_grouping` | `auto` (default: as the user's number format), `always` ("1 234,50" in Polish too), `never` |
+Every option at a glance (each is described below):
 
-## Column options
+```yaml
+type: custom:table-grammar-card
+name: Energy bills                # header title (no name and no icon = no header)
+icon: mdi:receipt-text-outline
+icon_color: '#fbbf24'
+header:                           # live states above the table, as in Chart Grammar Card
+  - {entity: sensor.energy_bills, name: last bill, precision: 2}
+data:                             # datasets, as in Chart Grammar Card (see Data)
+  bills: {list: sensor.energy_bills, attribute: bills, fields: {t: issued}}
+dataset: bills                    # the dataset the table shows; default the first
+span: 24h                         # the window of history and statistics (default 24h); lists show every item
+refresh: 5min                     # data refresh; default 5 min, at least 10 s; false = only on load and reconnect
+live: true                        # redraw when an entity changes (default); false = only on refresh
+columns:                          # see Columns
+  - {value: t, label: Issued, format: d.MM.yyyy}
+  - number                        # a row field on its own: the field is its label
+  - {value: gross, label: Amount, unit: €, precision: 2, aggregate: sum}
+sort: {by: t, order: desc}        # see Sorting
+group_by: {by: year, open: first, count: [bill, bills]}   # see Grouping
+footer: true                      # see Footer and aggregates
+limit: 24                         # see Limit
+empty: No bills yet               # see Empty text
+digit_grouping: auto              # see Number formatting
+```
 
-| Option | Meaning |
-|---|---|
-| `value` | a row field, or `"= expression"` over the row `d`, `hass` and `range` |
-| `id` | the name `sort` and `group_by` use (default: the field) |
-| `label` | the column header |
-| `unit`, `precision` | "12,50 €": the unit after a no-break space, exactly `precision` decimals (at most two without) |
-| `format` | `date`, `datetime`, `time`, `month`, a time pattern (`d.MM.yyyy`, `MMM yyyy`) or `"= expression"` over `v`, `d`, `fmt` |
-| `align` | `start`, `end` or `center` (numbers and dates default to `end`, except in the first column) |
-| `strong` | bold cells: `true` or `"= expression"` |
-| `color` | a CSS color, a theme color (`success`, `warning`, `error`, `info`, `primary`, `muted`) or `"= expression"` |
-| `aggregate` | `sum`, `mean`, `count`, `min` or `max`, shown in group rows and the footer |
-| `hide_below` | a card width in px: below it the column hides and its values move to a line under each row |
-| `sortable` | `false`: the header does not sort |
-| `digit_grouping` | as the card option, for this column |
+`name`, `icon`, `icon_color`, `header`, `span`, `refresh` and `live` mean what they mean in
+[Chart Grammar Card](https://github.com/tobiasz/chart-grammar-card#card-options). Unknown options of a column, of
+`sort` and of `group_by` are an error that names them (a typo would otherwise do nothing). In a sections view the
+card spans the full width of its section by default.
+
+## Data
+
+`data:` is the same as in Chart Grammar Card: every key is a dataset, and its
+[documentation](https://github.com/tobiasz/chart-grammar-card#data-datasets) describes every source and option
+(`fields`, `transform`, `filter`, `resample`, `pipeline`, `names`, `offset`, `from`). The table shows one dataset
+(`dataset:`, by default the first): one table row per row of the dataset, and any field of a row can be a column.
+
+| Source | In a table |
+| --- | --- |
+| [`list:`](https://github.com/tobiasz/chart-grammar-card#lists-in-attributes-list) | every item of the list, in list order, past and future alike (`span` does not apply): bills, tariffs, upcoming events. A map gives a row per entry, its key as the time `t` and its value as the number `v`; a key that is no time or a value that is no number is lost unless `fields` names it: `fields: {waste: t, day: v}` |
+| `statistics:` | one row per period (`period: day`, `week`, `month`, …) inside `span`: energy per day or month; several entities as a map (`{used: sensor.a, solar: sensor.b}`) give a column each |
+| `history:` | the states inside `span`: a row per change, or per period with `resample`; `limit` keeps a long history short |
+| [`state:`](https://github.com/tobiasz/chart-grammar-card#current-states-state) | one row per entity: its state now (`v`, `state`), `last_changed`, `last_updated` and every attribute |
+| [`forecast:`](https://github.com/tobiasz/chart-grammar-card#weather-forecasts-forecast) | every item of the latest forecast (`type: daily`, `hourly`, `twice_daily`), whatever the span |
+| `rows:` | literal rows: a price list, thresholds |
+| [`from:`](https://github.com/tobiasz/chart-grammar-card#derived-datasets-from) | the rows of other datasets after their `pipeline`, e.g. a `groupBy` that sums days into weeks |
+
+Rows with a time `t` (statistics and history values, forecast items, a list item with `fields: {t: issued}`) also
+have the derived fields `hour`, `day`, `weekday`, `month` (the short month and year as text: "Dec 2026"), `year` (a
+number) and `date`, as in Chart Grammar Card; `group_by: year` uses one. A `state:` row's `t` is now; its entities'
+names (`series`) come from `names` or the entity:
+
+```yaml
+type: custom:table-grammar-card
+name: Rooms
+icon: mdi:home-thermometer-outline
+data:
+  rooms:
+    state: [sensor.living_room_temperature, sensor.bedroom_temperature, sensor.kitchen_temperature, sensor.office_temperature]
+    names: {sensor.living_room_temperature: Living room, sensor.bedroom_temperature: Bedroom, sensor.kitchen_temperature: Kitchen, sensor.office_temperature: Office}
+columns:
+  - {value: series, label: Room}
+  - {value: v, label: Temperature, unit: °C, precision: 1, aggregate: mean}
+  - {value: last_changed, label: Changed, format: time}
+sort: series
+footer: Average
+```
+
+The card fetches history and statistics when it loads, every `refresh` and when the connection comes back, and
+follows Home Assistant in between, as Chart Grammar Card does ([Live updates](https://github.com/tobiasz/chart-grammar-card#live-updates)):
+a `list:` dataset is drawn again from the new list within 30 s, a `state:` dataset within 10 s, a forecast with every
+new forecast, new history states are added; statistics change on the next refresh. `live: false` turns this off. The
+sort and the open groups the user chose stay.
+
+## Columns
+
+`columns` is a list; each column shows one value of every row:
+
+```yaml
+columns:
+  - number                                                   # a row field: its name is the label
+  - {value: gross, label: Amount, unit: €, precision: 2}     # "91.32 €"
+  - {value: "= d.net + d.vat", id: total, label: Total, unit: €, precision: 2}   # computed from the row
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `value` | (required) | a field of the row (`gross`), or `"= expression"` over the row `d`, `hass` and `range` (the window, `{start, end, now}` in ms) |
+| `id` | the field; `column_<n>` for an expression | the name `sort` and `group_by` use; two columns cannot share one |
+| `label` | the field; none for an expression | the column header |
+| `unit` | none | written after numbers ("12.50 €"); see [Number formatting](#number-formatting) |
+| `precision` | at most 2 decimals | exactly this many decimals (0 to 20) |
+| `format` | by the value | `date`, `datetime`, `time`, `month`, a time pattern (`d.MM.yyyy`) or `"= expression"`; see [Dates](#dates) |
+| `align` | `end` for numbers and dates, `start` for text and in the first column | `start`, `end` or `center` |
+| `strong` | `false` | bold: `true`, or `"= expression"` over `v`, `d`, `hass` for some cells (`"= v > 100"`) |
+| `color` | none | a theme color (`success`, `warning`, `error`, `info`, `primary`, `muted`), a CSS color (`'#e57373'`) or `"= expression"` over `v`, `d`, `hass` giving one (or `null`) |
+| `aggregate` | none | `sum`, `mean`, `count`, `min` or `max`, in group rows and the footer; see [Footer and aggregates](#footer-and-aggregates) |
+| `hide_below` | none | a card width in px: on a narrower card the column hides and its values move to a line under each row; see [Narrow cards](#narrow-cards) |
+| `sortable` | `true` | `false`: the header does not sort the table |
+| `digit_grouping` | the card's (`auto`) | thousands grouping of this column: `auto`, `always`, `never` |
+
+What a column holds decides how it is written, aligned and sorted:
+
+- **Numbers**: a column with `unit`, `precision` or `aggregate: sum` / `mean` reads every value as a number, numeric
+  text too (`"12.5"`); anything else is an empty cell. Other columns are numbers when every value is one.
+- **Dates**: a column with a date format or a time pattern reads text and numbers as times, as `list:` fields do
+  (ISO 8601, a date `2026-12-05`, a month `2026-11`, epoch seconds or milliseconds), so they sort by time; a text that
+  is no time stays as it is. Without a format, Dates in the row (`t`, `last_changed`) are dates too.
+- **Text**: everything else, as it is; `true` and `false` as words, objects as JSON. A `format` expression puts a
+  value in words: `format: "= v ? 'paid' : 'due'"`.
+- **Empty**: a missing field, `null`, `""` or `NaN`: an empty cell, sorted last.
+
+Expressions see:
+
+- `value`: the row `d`, `hass` (`hass.states['input_number.limit'].state`) and `range` (`{start, end, now}`);
+- `format`: the value `v`, the row `d` (null in group rows and the footer), `fmt` (numbers and dates in the user's
+  format, as in [Chart Grammar Card](https://github.com/tobiasz/chart-grammar-card#formats-and-fmt)) and `hass`; it
+  runs for empty cells too (`v` undefined);
+- `strong` and `color`: `v`, `d` and `hass`; an expression decides for rows only, while `strong: true` and a fixed
+  color apply to the group rows and the footer too.
+
+When an entity an expression reads by name (`hass.states['input_number.limit']`) changes, the table is drawn again.
+An error while an expression runs is shown in the card (as a badge over the last table, if there is one), naming
+the column.
+
+## Sorting
+
+```yaml
+sort: t                                  # a column id (or a row field), ascending
+sort: {by: t, order: desc}               # or {by: t, desc: true}
+sort: [{by: year, desc: true}, number]   # the next key orders the rows the one before finds equal
+```
+
+- `by` is a column id, else a field of the rows, or `"= expression"` over the row `d`: a field that is no column
+  sorts without being shown.
+- Without `sort`, rows keep the order of the dataset: list order, time order for history, statistics and forecasts.
+- Numbers sort by value, dates by time, text in the user's language with numbers inside it by value ("E/2" before
+  "E/10"), ignoring case and accents. Empty cells come last in either direction.
+- **Header clicks**: the header of a sortable column is a button. The first click sorts the table by that column
+  alone, text from A, numbers and dates from the largest and newest; the next click reverses it. An arrow marks the
+  column the table is sorted by (the first key; a header with `sortable: false` has none). The user's sort stays through refreshes and live updates, until the
+  card's config changes. `sortable: false` leaves a header as text (the config's `sort` can still use the column).
+- Rows sort within their group. Groups come in the order of their first row; when the sorted column has an
+  `aggregate`, in the order of it (sorted by amount, the year with the largest sum first); sorted by the group
+  field, in the order of their value.
+
+## Grouping
+
+```yaml
+group_by: year            # every group open, no count
+group_by:
+  by: year                # a column id, a row field or "= expression"
+  open: first             # all (default) | first | none
+  count: [bill, bills]    # or true: "12 rows" in the user's language
+```
+
+- One group per value of `by`: a column id, a field of the rows (`year`, `month` or `weekday` from the row's time,
+  any field of a list item) or an expression over the row (`"= d.gross > 100 ? 'large' : 'small'"`). A field that is
+  no column groups without being shown.
+- Each group starts with a heading row: a button with the group's value, written as its column writes it (a row
+  field as it is: 2026), the number of its rows with `count`, and the group's aggregates in their columns.
+- `open`: the groups open when the table is first drawn: `all` (default), `first` (the first one in the current
+  order) or `none`. A click on a heading opens or closes its group; those choices stay through refreshes and live
+  updates, until the config changes.
+- `count: true` writes "12 rows" ("12 wierszy" in Polish). A list gives the noun's forms, as many as the language has
+  (one, few, many): `[bill, bills]` in English, `[faktura, faktury, faktur]` in Polish; a single text is written after
+  every number.
+- Groups come in the order of their first row in the current sort, or by their aggregate (see
+  [Sorting](#sorting)). `group_by: month` (the derived "Dec 2026") gives the months in time order when the table is
+  sorted by `t`.
+
+## Footer and aggregates
+
+```yaml
+columns:
+  - {value: t, label: Issued, format: d.MM.yyyy}
+  - {value: number, label: Bills, aggregate: count}
+  - {value: gross, label: Amount, unit: €, precision: 2, aggregate: sum}
+  - {value: gross, id: largest, label: Largest, unit: €, precision: 2, aggregate: max}
+footer: true              # "Total"; or a label of your own: footer: Last 12 months
+```
+
+- `aggregate`: `sum` of the numbers (empty cells add nothing; a column without numbers sums to 0), `mean` of the
+  cells with a number, `count` of the rows (a whole number, without the unit), `min` and `max` of numbers, or of
+  dates in a date column.
+- Every group row holds its group's aggregates; the footer holds them over every row shown (after `limit`), those of
+  closed groups too.
+- `footer: true` is labelled "Total" in the user's language ("Razem" in Polish); a text is the label; `false` (or no
+  `footer`) leaves it out. A table without rows has no footer.
+- An aggregate is written as its column writes values: unit, decimals, grouping, a date format.
+- The label of the footer (and of a group heading) spans the first columns up to the first one with an aggregate.
+  The first column always holds the label, so an aggregate there is not shown: put aggregated columns after it.
+
+## Limit
+
+```yaml
+sort: {by: t, order: desc}
+limit: 12                 # the 12 newest rows
+```
+
+- `limit` keeps the first N rows in the order of `sort` (in the order of the dataset without one), before grouping.
+- A header click sorts only those rows: the 12 newest bills by amount, not the 12 largest amounts.
+- Group rows, counts and the footer count only them. `limit` is a whole number above 0.
+
+## Empty text
+
+A table without rows shows its column headers and one line: "No data" ("Brak danych" in Polish), or the text of
+`empty`:
+
+```yaml
+empty: No pickups planned
+```
+
+There are no rows when the entity is missing, its attribute is empty or neither a list nor a map, a `filter` drops
+every row, or the recorder has nothing in the span. Until the first data arrives, the card shows its header only.
+
+## Number formatting
+
+```yaml
+columns:
+  - {value: gross, label: Amount, unit: €, precision: 2}    # "1,234.50 €", "12.00 €"
+  - {value: energy, label: Energy, unit: kWh}               # "308 kWh", "12.5 kWh", "0.25 kWh"
+  - {value: year, label: Year, digit_grouping: never}       # "2026", not "2,026"
+digit_grouping: always                                      # every column without its own
+```
+
+- Numbers follow the number format of the user's Home Assistant profile: its decimal and thousands separators.
+- `precision` gives exactly that many decimals, so amounts line up ("12.50", "8.00"); without it a number has at most
+  two, never padded ("12.5", "8").
+- `unit` is written after the number with a no-break space, as Home Assistant writes units: none before "°", before
+  "%" only in Czech, German, Finnish, French, Slovak and Swedish ("45%", "45 %"). Sums, means, minimums and maximums
+  carry it too; a count does not.
+- `digit_grouping` (of the card, or of a column, which wins): `auto` (default) groups thousands as the user's number
+  format does, so not at all with the profile's "none", and in Polish only from five digits ("1234,50", "12 345,50");
+  `always` groups from four digits whatever the language and number format ("1 234,50" in Polish too); `never` never
+  groups (years, numbers of things).
+- A year is a number too: in English `auto` writes a year column as "2,026", so give it `digit_grouping: never`.
+  Group headings of a row field (`group_by: year`) are written as they are.
+- Numbers use tabular figures, so their digits line up from row to row.
+
+## Dates
+
+```yaml
+columns:
+  - {value: t, label: Issued, format: d.MM.yyyy}         # 5.12.2026
+  - {value: t, label: Month, format: month}              # December; December 2025 for another year
+  - {value: last_changed, label: Changed, format: datetime}
+  - {value: t, label: Day, format: "= fmt.date(v, 'ddd') + ', ' + fmt.time(v)"}   # Sun, 2:00 PM
+```
+
+`format` names a date format, a time pattern or an expression:
+
+| Format | Example |
+| --- | --- |
+| `date` | the localized date: 12/6/2026, 6.12.2026 |
+| `datetime` | the date and the time of day: 12/6/2026 2:00 PM |
+| `time` | the time of day as Home Assistant writes it (12 or 24 hours, from the profile): 2:00 PM, 14:00 |
+| `month` | the month's name, with its year only for another year than this one: December, December 2025, grudzień |
+| a time pattern | these tokens, any other text as it is (as in [Chart Grammar Card](https://github.com/tobiasz/chart-grammar-card#formats-and-fmt)) |
+| `"= expression"` | over `v`, `d`, `fmt`, `hass` (see [Columns](#columns)) |
+
+| Token | Example | Token | Example |
+| --- | --- | --- | --- |
+| `yyyy` | 2026 | `ddd` | Sun, niedz. (short weekday) |
+| `yy` | 26 | `dd` | 06 |
+| `MMMM` | December, grudzień (with a day: "6 grudnia") | `d` | 6 |
+| `MMM` | Dec, gru | `HH` | 14 |
+| `MM` | 12 | `mm` | 05 |
+
+- Without `format`, a Date at local midnight is written as a date (12/6/2026), any other as a date and a time.
+- Month and weekday names follow the user's language; next to a day (`d MMMM`) a month takes the form a date writes,
+  which differs in some languages.
+- In a `format` expression `v` is the cell's value: a number in a column with `unit` or `precision`, otherwise as the
+  row holds it (a Date for `t`, the text of a list item's date), and the aggregate in group rows and the footer.
+  `fmt.date`, `fmt.time`, `fmt.day` and `fmt.month` take Dates and time texts alike.
+
+## Narrow cards
+
+```yaml
+columns:
+  - {value: t, label: Issued, format: d.MM.yyyy}
+  - {value: number, label: Number, hide_below: 520}
+  - {value: vat, label: VAT, unit: €, precision: 2, hide_below: 440}
+  - {value: gross, label: Amount, unit: €, precision: 2}
+```
+
+- `hide_below` compares the card's own width (not the screen's), measured whenever it changes: on a card narrower
+  than 520 px the number column hides, below 440 px the VAT too. A phone in portrait is 360 to 430 px wide, the card a
+  little less.
+- The values of hidden columns move to a line under their row, each after its column's label: "Number E/2026/11
+  VAT 17.08 €". Group headings and the footer get the line too, for their aggregates; empty values are left out.
+- One column always stays, even when every `hide_below` is above the width. Until the card has a width (before it is
+  laid out), every column shows.
+- Numbers and dates never wrap; text wraps, long words too; headers wrap between words only. A table still too wide
+  scrolls inside the card instead of being cut off.
+
+## Accessibility
+
+- The table is a real `<table>`, named by the card's `name`, with `<thead>`, a `<tbody>` per group and the footer in
+  `<tfoot>`. Column headers are `<th scope="col">`; the first cell of every row is its row header
+  (`<th scope="row">`), so a screen reader says which row a value belongs to.
+- A sortable header holds a `<button>`; the column the table is sorted by has `aria-sort="ascending"` or
+  `"descending"`.
+- A group heading is a `<th scope="rowgroup">` with a button that has `aria-expanded`; its name is the group's value
+  and count ("2026 12 bills"). A closed group's rows are not in the table.
+- Keyboard: Tab reaches every sort and group button and Enter or Space presses it; the table is drawn again and the
+  focus stays on that button. The focus ring is the theme's primary color.
+- The line under a row of a narrow card is a row of its own, its values after their column labels.
+- Colors are not read out: when a color means something (an unpaid bill), say it in words too, e.g. a column with
+  `format: "= v ? 'paid' : 'due'"`.
 
 ## Theming
 
-The card follows Home Assistant's theme variables. These restyle just this card: `--table-grammar-card-background`,
-`--table-grammar-card-border-radius`, `--table-grammar-card-border-width`, `--table-grammar-card-box-shadow`,
-`--table-grammar-card-backdrop-filter`, `--table-grammar-icon-background`, `--table-grammar-icon-color`,
-`--table-grammar-header-color` (column headers), `--table-grammar-detail-color` (counts, lines under rows) and
-`--table-grammar-divider-color`.
+Colors follow the Home Assistant theme: `--primary-text-color` (cells), `--secondary-text-color`, `--divider-color`,
+`--card-background-color`, `--ha-card-*`, `--primary-color` (the focus ring) and `--ha-font-family-body`. The theme
+colors of `color:` are `--success-color`, `--warning-color`, `--error-color`, `--info-color`, `--primary-color` and
+`--secondary-text-color` (`muted`). A theme can restyle just this card with these variables:
+
+| Variable | Default |
+| --- | --- |
+| `table-grammar-card-background`, `-card-border-radius`, `-card-border-width`, `-card-box-shadow`, `-card-backdrop-filter` | the `ha-card` defaults |
+| `table-grammar-icon-background`, `table-grammar-icon-color` | translucent gray, `primary-text-color` (`icon_color` sets the icon's color for one card) |
+| `table-grammar-header-color` | `secondary-text-color`: the column headers |
+| `table-grammar-divider-color` | `divider-color`: the lines under the headers, between groups and above the footer |
+| `table-grammar-detail-color` | `secondary-text-color`: group counts and the line under a row |
+
+```yaml
+# configuration.yaml
+frontend:
+  themes:
+    my_theme:
+      table-grammar-header-color: '#94a3b8'
+      table-grammar-divider-color: 'rgba(148, 163, 184, 0.2)'
+```
+
+## Languages
+
+The card writes three texts of its own: "Total" (`footer: true`), "No data" (a table without rows and without
+`empty`) and "row" / "rows" (`count: true`). They come in English and Polish, in the language of the user's Home
+Assistant profile; other languages get the English ones. Numbers, dates, month and weekday names and the order of
+text follow the profile's language, number format and time format in every language. Labels, `empty`, a `footer`
+label and `count` forms are yours: write them in the language of your dashboard. Configuration errors are in English.
 
 ## Security
 
-`"= …"` expressions are JavaScript from the dashboard: they run in the browser of everyone who opens it, as in Chart
-Grammar Card. Use only dashboards you trust.
+Expressions (`= …` in columns, `sort` and `group_by`, and a dataset's `transform`, `filter` and `fields`) are
+JavaScript from the dashboard configuration and run in the browser of everyone who opens the dashboard, as with
+`EVAL:` in apexcharts-card or config-template-card. Only dashboard administrators can change that configuration; do
+not paste expressions you do not understand. Values from Home Assistant (states, attributes, list items) are written
+as text, never as HTML.
+
+## Development
+
+The sources, the tests and the release script are in
+[tobiasz/grammar-cards](https://github.com/tobiasz/grammar-cards), with the data layer this card shares with Chart
+Grammar Card (datasets, Home Assistant, the pipeline, formatting); this repository holds what HACS installs and what
+you read here. Report problems with the card here; pull requests with code go to grammar-cards.
 
 ## License
 
-MIT
+MIT. The built file bundles TanStack Table, TanStack Store and the data transforms of TanStack Charts (MIT) and d3
+modules (ISC); their license texts are appended to `dist/table-grammar-card.js`.

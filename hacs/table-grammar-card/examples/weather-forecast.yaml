@@ -1,0 +1,23 @@
+# The daily weather forecast as a table: one row per day the weather entity forecasts (a forecast shows every day it
+# has, whatever the span), the condition in words, the low and high, rain and wind. The footer holds the lowest low,
+# the highest high, the rain of all days and the strongest wind. A format expression turns Home Assistant's condition
+# names into words; one it does not know is written as it is. On a narrow card the rain and the wind move to a line
+# under each row.
+type: custom:table-grammar-card
+name: Forecast
+icon: mdi:weather-partly-cloudy
+data:
+  days: {forecast: weather.home, type: daily}
+columns:
+  - {value: t, label: Day, format: ddd d MMM}
+  - value: condition
+    label: Sky
+    format: >-
+      = ({'clear-night': 'Clear', cloudy: 'Cloudy', fog: 'Fog', hail: 'Hail', lightning: 'Thunder',
+      'lightning-rainy': 'Thunderstorm', partlycloudy: 'Partly cloudy', pouring: 'Heavy rain', rainy: 'Rain',
+      snowy: 'Snow', 'snowy-rainy': 'Sleet', sunny: 'Sunny', windy: 'Windy', 'windy-variant': 'Windy'})[v] ?? v
+  - {value: templow, label: Low, unit: °C, precision: 0, aggregate: min}
+  - {value: temperature, label: High, unit: °C, precision: 0, aggregate: max, strong: true}
+  - {value: precipitation, label: Rain, unit: mm, precision: 1, aggregate: sum, hide_below: 440}
+  - {value: wind_speed, label: Wind, unit: km/h, precision: 0, aggregate: max, hide_below: 500}
+footer: All days
