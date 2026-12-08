@@ -295,6 +295,7 @@ describe('data feed: refresh timer', () => {
     assert.equal(interval('1s'), 1e4);
     assert.equal(interval('0s'), 1e4);
     assert.equal(interval('soon'), 3e5, 'a duration that does not parse: the default');
+    assert.equal(interval('30d'), 2 ** 31 - 1, 'at most the longest timer delay (24.8 days), never one that fires at once');
     assert.equal(interval(false), null);
     feeds.splice(0).forEach((f) => f.detach());
     assert.equal(intervals.size, 0);
@@ -509,6 +510,41 @@ describe('data feed: rebuilds without a query', () => {
     fireTimeouts();
     assert.deepEqual(values(feed), [1, 2, 3, 4]);
     assert.deepEqual(tail(feed, 'a', 2), [[T0 + 5e3, 30.5], [T0 + 10e3, 30.5]]);
+  });
+
+  it('a rebuild due during a fetch that fails runs when it settles; one due during a fetch that succeeds is its own', async () => {
+    const hass = makeHass({ gated: true, states: STATES });
+    let states = hass.states;
+    const { feed, view } = feedOf({ data: { p: LIVE.data?.['p'] ?? {}, a: { history: T } } }, { hass: { ...hass, states } });
+    const answer = async (fail?: unknown): Promise<void> => {
+      await until(() => hass.waiting.length > 0);
+      for (const w of hass.waiting.splice(0)) if (fail) w.fail(fail); else w.release();
+    };
+    const change = async (list: readonly number[]): Promise<void> => {
+      states = { ...states, 'sensor.price': prices(list) };
+      feed.setHass({ ...hass, states });
+      await flush();
+    };
+    await answer();
+    await settled(feed);
+    assert.deepEqual(values(feed), [1, 2]);
+    now += 6e4;
+    const failing = feed.refresh();
+    await until(() => hass.waiting.length > 0);
+    await change([1, 2, 3]);
+    assert.equal(view.draws, 1, 'the rebuild came due during the fetch and was left to it');
+    await answer(new Error('Recorder not ready'));
+    await failing;
+    assert.deepEqual(values(feed), [1, 2, 3], 'built after the failed fetch');
+    assert.equal(view.draws, 2);
+    now += 6e4;
+    const ok = feed.refresh();
+    await until(() => hass.waiting.length > 0);
+    await change([4]);
+    await answer();
+    await ok;
+    assert.deepEqual(values(feed), [4]);
+    assert.equal(view.draws, 3, 'the fetch built the change: no rebuild after it');
   });
 
   it('a fetch that settles cancels the pending rebuild: it built the change', async () => {

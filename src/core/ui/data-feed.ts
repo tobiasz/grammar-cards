@@ -33,6 +33,9 @@ import { errorText } from './error-text.ts';
 const DEFAULT_REFRESH = 5 * 6e4;
 // `refresh: 0s` must not turn into setInterval(…, 0) against Home Assistant.
 const MIN_REFRESH = 10e3;
+// Timers take at most 2^31 - 1 ms (24.8 days); a longer delay fires at once, again and again. `refresh: 30d`
+// ("almost never") refreshes every 24.8 days instead.
+const MAX_REFRESH = 2 ** 31 - 1;
 // Rebuilds after a list entity changed: at most one per 30 s (a sensor may update its attributes often).
 const LIST_REBUILD_INTERVAL = 30e3;
 // Rebuilds after a history or state entity changed: at most one per 10 s (a power sensor may change every second).
@@ -97,6 +100,8 @@ export class DataFeed {
   _rebuildAt = 0;
   /** When rows were last built (fetch or rebuild). */
   _builtAt = 0;
+  /** A rebuild came due while a fetch ran: left to the fetch, it runs after a fetch that failed. */
+  #rebuildDue = false;
   /** Data requests so far; a fetch whose number is not the latest is stale. */
   _request = 0;
   /** The running fetch loop, until the latest request is served. */
@@ -166,6 +171,8 @@ export class DataFeed {
     if (!this._loading) {
       this._loading = this.#fetchLatest().finally(() => {
         this._loading = null;
+        // A fetch that failed built nothing: the list, state or forecast that changed while it ran is built now.
+        if (this.#rebuildDue) this.#rebuild();
       });
     }
     return this._loading;
@@ -175,7 +182,7 @@ export class DataFeed {
   #interval(): number | null {
     const r = this.#config?.refresh;
     if (r === false) return null;
-    return Math.max(MIN_REFRESH, parseDuration(r, DEFAULT_REFRESH));
+    return Math.min(MAX_REFRESH, Math.max(MIN_REFRESH, parseDuration(r, DEFAULT_REFRESH)));
   }
 
   #stale(): boolean {
@@ -259,10 +266,15 @@ export class DataFeed {
 
   // Rows again from the last fetch's answers and the current lists, states and forecasts, without a query; with
   // live updates, the answers moved on to the window at now with the new history states. Not while a fetch runs:
-  // it builds from them when it settles.
+  // it builds from them when it settles, and should it fail, the rebuild runs after it (refresh).
   #rebuild(): void {
     const config = this.#config;
-    if (this._loading || !config || !this._recorded) return;
+    if (!config || !this._recorded) return;
+    if (this._loading) {
+      this.#rebuildDue = true;
+      return;
+    }
+    this.#rebuildDue = false;
     try {
       if (config.live !== false) {
         this._recorded = this.#advance(config, this._recorded);
@@ -326,6 +338,7 @@ export class DataFeed {
       // left to do.
       const data = this.#build(config, recorded);
       this.#cancelRebuild();
+      this.#rebuildDue = false;
       this._recorded = recorded;
       this.window = recorded.window;
       this.data = data;
