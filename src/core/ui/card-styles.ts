@@ -16,8 +16,8 @@ export function cardCss(p: string): string {
     border-radius: var(${p}-card-border-radius, var(--ha-card-border-radius, 12px));
     border-width: var(${p}-card-border-width, var(--ha-card-border-width, 1px));
     box-shadow: var(${p}-card-box-shadow, var(--ha-card-box-shadow, none));
-    backdrop-filter: var(${p}-card-backdrop-filter, none);
-    -webkit-backdrop-filter: var(${p}-card-backdrop-filter, none);
+    backdrop-filter: var(${p}-card-backdrop-filter, var(--ha-card-backdrop-filter, none));
+    -webkit-backdrop-filter: var(${p}-card-backdrop-filter, var(--ha-card-backdrop-filter, none));
   }
   .header { display: flex; align-items: center; gap: 10px; padding: 8px 16px 0 8px; min-height: 42px; }
   .header[hidden] { display: none; }
