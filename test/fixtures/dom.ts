@@ -3,8 +3,8 @@
 // tag or by class), text (append takes text too, as a "#text" element), attributes, classes, inline style (also what
 // getComputedStyle reads), a tree (parents, siblings, insertBefore, remove, contains), event listeners (`dispatch`
 // calls them with any event fields, a listener may stop the event going on to `stopped` and cancel it to `prevented`;
-// no propagation), focus (`focus.element`), events the card element dispatches (`dispatched`) and
-// requestAnimationFrame as a queue the test runs by hand.
+// no propagation), focus (`focus.element`, a shadow root's `activeElement`), events the card element dispatches
+// (`dispatched`) and requestAnimationFrame as a queue the test runs by hand.
 
 export const stats = { created: 0 };
 export const frames: (() => void)[] = [];
@@ -164,6 +164,11 @@ export class Element {
 
 export class ShadowRoot {
   nodes: Element[] = [];
+  /** The focused element, when it is in this root (not one removed from it). */
+  get activeElement(): Element | null {
+    const focused = focus.element;
+    return focused && this.nodes.some((node) => node.contains(focused)) ? focused : null;
+  }
   set innerHTML(html: string) {
     this.nodes = [...html.matchAll(/<([a-z][\w-]*)([^>]*)>/g)].map(([, tag = '', attributes = '']) => {
       const element = new Element(tag, /\bclass="([^"]*)"/.exec(attributes)?.[1] ?? '');

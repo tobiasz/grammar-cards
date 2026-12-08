@@ -5,7 +5,8 @@
 //
 // Values come from YAML or the UI editor, so the types describe what the card expects, not what it is guaranteed.
 // Unknown options of a column, `sort` or `group_by` are errors (a typo would otherwise do nothing); unknown card
-// options are not, since Home Assistant adds its own (grid_options, visibility, …).
+// options are not, since Home Assistant adds its own (grid_options, visibility, …). An option without a value
+// (`label:` in YAML, which reads null) is an option not set, everywhere.
 //
 // The `data:` option is the shared datasets.ts (with its checks), header items are header.ts; `span`, `refresh` and
 // `live` mean what they mean in every card of the family (core/ui/data-feed.ts).
@@ -14,8 +15,8 @@ import { checkDatasets, datasetExpressions, type DatasetsConfig } from '../../co
 import { compileExpression, entitiesReadIn, type Expression, type ExpressionFormat, isExpression } from '../../core/domain/expression.ts';
 import type { HeaderItemConfig } from '../../core/domain/header.ts';
 import { isRecord, ownValue } from '../../core/domain/objects.ts';
-import type { Row } from '../../core/domain/rows.ts';
-import type { Duration, SpanConfig } from '../../core/domain/time.ts';
+import type { Row, TimeFields } from '../../core/domain/rows.ts';
+import { type Duration, hasTimePatternToken, type SpanConfig, TIME_PATTERN_TOKENS } from '../../core/domain/time.ts';
 
 // --- Vocabulary --------------------------------------------------------------------------------------------------
 
@@ -34,6 +35,8 @@ export type GroupOpen = (typeof GROUP_OPEN)[number];
 /**
  * Thousands grouping of numbers: `auto` as the user's Home Assistant number format does, `always` also where the
  * language groups only from five digits (Polish "1 234,50"), `never` not at all (years, numbers of things).
+ * `always` and `never` win over the user's number format (`always` groups with its `none` too): the card's author
+ * chose them, while `auto` leaves it to the user.
  */
 export const DIGIT_GROUPINGS = ['auto', 'always', 'never'] as const;
 export type DigitGrouping = (typeof DIGIT_GROUPINGS)[number];
@@ -44,20 +47,33 @@ export type DateFormatName = (typeof DATE_FORMATS)[number];
 
 const SORT_ORDERS = ['asc', 'desc'] as const;
 
+/**
+ * Fields derived from a row's time that are whole numbers of the calendar or the clock: a column of one is written
+ * without thousands grouping ("2026", never "2,026"), unless it has its own `digit_grouping`, a unit or a precision.
+ */
+const CALENDAR_NUMBERS: readonly (keyof TimeFields)[] = ['year', 'hour'];
+
+/** Ids of the hidden key columns `sort` and `group_by` make for a field or an expression (`~year`). */
+const KEY_PREFIX = '~';
+
 // --- The YAML ----------------------------------------------------------------------------------------------------
 
 /** One column as written: a row field (`- numer` for short) or an expression, and how its cells look. */
 export interface ColumnConfig {
   /** A row field (`netto`) or "= expression" over the row `d`, `hass` and `range`. */
   value?: string;
-  /** The name `sort` and `group_by` use; default the field name. */
-  id?: string;
+  /** The name `sort` and `group_by` use (a number is read as text); default the field name. */
+  id?: string | number;
+  /** The header; default the id. */
   label?: string;
   /** Written after numbers, with a no-break space where Home Assistant writes a space ("12,50 zł", "45%"). */
   unit?: string;
   /** Exactly this many decimals (amounts line up); without it at most two. */
   precision?: number;
-  /** Dates: date, datetime, time, month or a time pattern ("d.MM.yyyy", "MMM yyyy"); "= …" over `v`, `d`, `fmt`. */
+  /**
+   * Dates: date, datetime, time, month or a time pattern ("d.MM.yyyy", "MMM yyyy"); "= …" over `v`, `d`, `fmt`,
+   * which runs for values only (an empty cell stays empty) and has `d` null in group rows and the footer.
+   */
   format?: string;
   align?: Align;
   /** Bold cells: true, or "= expression" over `v`, `d`, `hass`. */
@@ -177,6 +193,8 @@ export interface TableSpec {
   config: CardConfig;
   /** The dataset shown. */
   dataset: string;
+  /** The card's digit grouping (its columns have their own): the numbers of rows in group headings. */
+  grouping: DigitGrouping;
   /** Shown columns first, in config order, then key columns. */
   columns: readonly Column[];
   sort: readonly SortKey[];
@@ -191,6 +209,9 @@ export interface TableSpec {
 
 const quote = (v: unknown): string => JSON.stringify(v) ?? String(v);
 const isText = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
+const isSet = (v: unknown): boolean => v !== undefined && v !== null;
+// A YAML mapping without its options that have no value (null): those are not set.
+const withoutNulls = (o: Readonly<Record<string, unknown>>): Record<string, unknown> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null));
 const unknownOptions = (o: Readonly<Record<string, unknown>>, known: readonly string[]): string[] => Object.keys(o).filter((k) => !known.includes(k));
 // isExpression without its type guard: where it is false, a text is still a text.
 const isCode = (v: unknown): boolean => isExpression(v);
@@ -214,12 +235,12 @@ export function parseTableConfig(raw: unknown): TableSpec {
   checkDatasets(config.data);
   const names = Object.keys(config.data);
   if (!names.length) throw new Error('data: needs a dataset');
-  if (config.dataset !== undefined && !(typeof config.dataset === 'string' && names.includes(config.dataset))) {
+  if (isSet(config.dataset) && !(typeof config.dataset === 'string' && names.includes(config.dataset))) {
     throw new Error(`dataset: no dataset ${quote(config.dataset)} in data: (${names.join(', ')})`);
   }
-  const dataset = config.dataset ?? names[0] ?? '';
+  const dataset = typeof config.dataset === 'string' ? config.dataset : names[0] ?? '';
   const grouping = choice('digit_grouping', DIGIT_GROUPINGS, config.digit_grouping) ?? 'auto';
-  if (config.columns === undefined) throw new Error('Missing `columns:` (the table columns)');
+  if (!isSet(config.columns)) throw new Error('Missing `columns:` (the table columns)');
   if (!Array.isArray(config.columns) || !config.columns.length) throw new Error('columns: expected a list of columns');
   const columns = config.columns.map((c: unknown, i) => parseColumn(c, i, grouping));
   const seen = new Set<string>();
@@ -232,7 +253,7 @@ export function parseTableConfig(raw: unknown): TableSpec {
   const resolve = (where: string, by: unknown): string => {
     if (!isText(by)) throw new Error(`${where}: a column id or a row field`);
     if (seen.has(by)) return by;
-    const id = `~${by}`;
+    const id = `${KEY_PREFIX}${by}`;
     if (!keys.some((k) => k.id === id)) keys.push(keyColumn(id, by, where));
     return id;
   };
@@ -242,6 +263,10 @@ export function parseTableConfig(raw: unknown): TableSpec {
   if (footer !== undefined && footer !== null && typeof footer !== 'boolean' && typeof footer !== 'string') {
     throw new Error('footer: true, false or its label');
   }
+  // A footer holds the aggregates; without one it would be a lone label.
+  if ((footer === true || isText(footer)) && !columns.some((c) => c.aggregate !== null)) {
+    throw new Error(`footer: no column has an aggregate (${AGGREGATES.join(', ')})`);
+  }
   const limit = config.limit;
   if (limit !== undefined && limit !== null && !(typeof limit === 'number' && Number.isInteger(limit) && limit > 0)) {
     throw new Error(`limit: a whole number of rows above 0, not ${quote(limit)}`);
@@ -250,6 +275,7 @@ export function parseTableConfig(raw: unknown): TableSpec {
   return {
     config,
     dataset,
+    grouping,
     columns: [...columns, ...keys],
     sort,
     group,
@@ -262,15 +288,20 @@ export function parseTableConfig(raw: unknown): TableSpec {
 // A column as written (a text is a field: `- numer`), checked and compiled.
 function parseColumn(raw: unknown, index: number, cardGrouping: DigitGrouping): Column {
   if (typeof raw !== 'string' && !isRecord(raw)) throw new Error(`column ${index + 1}: a row field or a mapping (value, label, …)`);
-  const c = (typeof raw === 'string' ? { value: raw } : raw) as ColumnConfig;
+  const c = (typeof raw === 'string' ? { value: raw } : withoutNulls(raw)) as ColumnConfig;
   const unknown = unknownOptions(c as Readonly<Record<string, unknown>>, COLUMN_OPTIONS);
-  const named = isText(c.id) ? c.id : isText(c.value) && !isCode(c.value) ? c.value : String(index + 1);
+  // An id may be a number in YAML (`id: 2026`): the same name as text.
+  const ownId = typeof c.id === 'number' && Number.isFinite(c.id) ? String(c.id) : c.id;
+  const named = isText(ownId) ? ownId : isText(c.value) && !isCode(c.value) ? c.value : String(index + 1);
   const where = `column ${quote(named)}`;
   if (unknown.length) throw new Error(`${where}: unknown option ${unknown.map(quote).join(', ')} (${COLUMN_OPTIONS.join(', ')})`);
   if (!isText(c.value)) throw new Error(`${where}: needs value: (a row field or "= expression")`);
-  if (c.id !== undefined && !isText(c.id)) throw new Error(`${where}: id: a name for sort and group_by`);
+  if (ownId !== undefined && !isText(ownId)) throw new Error(`${where}: id: a name for sort and group_by`);
   const field = isCode(c.value) ? null : c.value.trim();
-  const id = isText(c.id) ? c.id : field ?? `column_${index + 1}`;
+  const id = isText(ownId) ? ownId : field ?? `column_${index + 1}`;
+  if (id.startsWith(KEY_PREFIX)) {
+    throw new Error(`${where}: id: ${quote(id)} starts with "${KEY_PREFIX}", which the card keeps for the fields sort and group_by name (give the column an id without it)`);
+  }
   if (c.label !== undefined && typeof c.label !== 'string' && typeof c.label !== 'number') throw new Error(`${where}: label: a text`);
   if (c.unit !== undefined && typeof c.unit !== 'string') throw new Error(`${where}: unit: a text`);
   const p = c.precision;
@@ -278,14 +309,21 @@ function parseColumn(raw: unknown, index: number, cardGrouping: DigitGrouping): 
     throw new Error(`${where}: precision: a whole number of decimals (0–20), not ${quote(p)}`);
   }
   if (c.format !== undefined && !isText(c.format)) throw new Error(`${where}: format: ${DATE_FORMATS.join(', ')}, a time pattern or "= expression"`);
+  // A text without a pattern token would be written as it is in every cell ("number", "0.00").
+  if (!isCode(c.format) && !oneOf(DATE_FORMATS, c.format) && c.format !== undefined && !hasTimePatternToken(c.format)) {
+    throw new Error(`${where}: format: ${quote(c.format)} is no time pattern (none of ${TIME_PATTERN_TOKENS.join(', ')}); a format is ${DATE_FORMATS.join(', ')}, a time pattern or "= expression" (numbers take unit and precision)`);
+  }
   if (c.strong !== undefined && typeof c.strong !== 'boolean' && !isExpression(c.strong)) throw new Error(`${where}: strong: true, false or "= expression"`);
   if (c.color !== undefined && !isText(c.color)) throw new Error(`${where}: color: a CSS color, a theme color or "= expression"`);
   const h = c.hide_below;
   if (h !== undefined && !(typeof h === 'number' && Number.isFinite(h) && h > 0)) throw new Error(`${where}: hide_below: a card width in px, not ${quote(h)}`);
   if (c.sortable !== undefined && typeof c.sortable !== 'boolean') throw new Error(`${where}: sortable: true or false`);
+  // Years and hours of a row's time are never grouped (see CALENDAR_NUMBERS); a column's own choice wins.
+  const calendar = field !== null && (CALENDAR_NUMBERS as readonly string[]).includes(field) && !isText(c.unit) && p === undefined;
   return {
     id,
-    label: c.label !== undefined ? String(c.label) : field ?? '',
+    // Every header has a name (a sort button without one has no accessible name).
+    label: c.label !== undefined ? String(c.label) : id,
     field,
     read: reader(c.value, `${where}: value`),
     unit: isText(c.unit) ? c.unit : null,
@@ -297,7 +335,7 @@ function parseColumn(raw: unknown, index: number, cardGrouping: DigitGrouping): 
     aggregate: choice(`${where}: aggregate`, AGGREGATES, c.aggregate),
     hideBelow: typeof h === 'number' ? h : null,
     sortable: c.sortable !== false,
-    grouping: choice(`${where}: digit_grouping`, DIGIT_GROUPINGS, c.digit_grouping) ?? cardGrouping,
+    grouping: choice(`${where}: digit_grouping`, DIGIT_GROUPINGS, c.digit_grouping) ?? (calendar ? 'never' : cardGrouping),
     key: false,
   };
 }
@@ -364,10 +402,11 @@ function colorOf(color: string | undefined, where: string): Column['color'] {
 function parseSort(sort: unknown, resolve: (where: string, by: unknown) => string): SortKey[] {
   if (sort === undefined || sort === null) return [];
   const list: unknown[] = Array.isArray(sort) ? [...sort] : [sort];
-  return list.map((s, i) => {
+  return list.map((item, i) => {
     const where = Array.isArray(sort) ? `sort ${i + 1}` : 'sort';
-    if (typeof s === 'string') return { id: resolve(where, s), desc: false };
-    if (!isRecord(s)) throw new Error(`${where}: a column id, or {by, order: asc | desc}`);
+    if (typeof item === 'string') return { id: resolve(where, item), desc: false };
+    if (!isRecord(item)) throw new Error(`${where}: a column id, or {by, order: asc | desc}`);
+    const s = withoutNulls(item);
     const unknown = unknownOptions(s, ['by', 'desc', 'order']);
     if (unknown.length) throw new Error(`${where}: unknown option ${unknown.map(quote).join(', ')} (by, order, desc)`);
     const order = choice(`${where}.order`, SORT_ORDERS, s['order']);
@@ -376,10 +415,11 @@ function parseSort(sort: unknown, resolve: (where: string, by: unknown) => strin
   });
 }
 
-function parseGroup(group: unknown, resolve: (where: string, by: unknown) => string): Grouping | null {
-  if (group === undefined || group === null) return null;
-  if (typeof group === 'string') return { id: resolve('group_by', group), open: 'all', count: null };
-  if (!isRecord(group)) throw new Error('group_by: a column id, or {by, open, count}');
+function parseGroup(raw: unknown, resolve: (where: string, by: unknown) => string): Grouping | null {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw === 'string') return { id: resolve('group_by', raw), open: 'all', count: null };
+  if (!isRecord(raw)) throw new Error('group_by: a column id, or {by, open, count}');
+  const group = withoutNulls(raw);
   const unknown = unknownOptions(group, ['by', 'open', 'count']);
   if (unknown.length) throw new Error(`group_by: unknown option ${unknown.map(quote).join(', ')} (by, open, count)`);
   const count = group['count'];
@@ -396,9 +436,9 @@ function parseGroup(group: unknown, resolve: (where: string, by: unknown) => str
 
 /**
  * Entities that the config's expressions read by name (`hass.states['input_number.limit']`): dataset `transform`,
- * `filter` and `fields`, and the columns' `value`, `format`, `strong` and `color`. The table is rebuilt when one of
- * them changes; a name built at run time is not found (see statesRead).
+ * `filter` and `fields`, the columns' `value`, `format`, `strong` and `color`, and `sort` and `group_by`. The table
+ * is rebuilt when one of them changes; a name built at run time is not found (see statesRead).
  */
-export function expressionEntities(config: Pick<CardConfig, 'data' | 'columns'>): string[] {
-  return entitiesReadIn([...datasetExpressions(config.data), config.columns]);
+export function expressionEntities(config: Pick<CardConfig, 'data' | 'columns' | 'sort' | 'group_by'>): string[] {
+  return entitiesReadIn([...datasetExpressions(config.data), config.columns, config.sort, config.group_by]);
 }

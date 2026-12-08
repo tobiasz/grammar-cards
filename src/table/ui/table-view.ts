@@ -4,9 +4,15 @@
 // header (<th scope="row">). Columns hidden at the card's width are left out; their values go to a line under the row
 // (empty ones are not written), for group headings and the footer too.
 //
-// The table is drawn again on every change (new rows, a sort, a toggle, a width): the button that was clicked gets
-// the keyboard focus back in the new table.
+// A group heading's toggle and the footer's label span the leading visible columns without an aggregate; when the
+// first visible column has one, the label shares its cell, the aggregate after it (see labelCell), so no aggregate
+// is ever left out.
+//
+// The table is drawn again on every change (new rows, a sort, a toggle, a width, a live update): the button that
+// had the keyboard focus (or was clicked) gets it back in the new table. Each button carries its key in `data-focus`
+// ("sort:id", "group:id"), which the card reads from the focused element before it draws.
 
+import { ownValue } from '../../core/domain/objects.ts';
 import type { ModelCell, ModelColumn, ModelGroup, TableModel } from '../adapters/table-model.ts';
 import { THEME_COLORS } from './styles.ts';
 
@@ -32,6 +38,9 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', 
 
 const alignClass = (c: ModelColumn): string => (c.align === 'start' ? '' : c.align);
 
+/** The attribute holding a button's focus key ("sort:id", "group:id"). */
+export const FOCUS_KEY = 'data-focus';
+
 /** The visible columns' cells of a row, and the line under it from the hidden ones. */
 function split(columns: readonly ModelColumn[], cells: readonly ModelCell[]): { shown: [ModelColumn, ModelCell][]; detail: DetailItem[] } {
   const shown: [ModelColumn, ModelCell][] = [];
@@ -48,8 +57,13 @@ function cellNode(tag: 'td' | 'th', column: ModelColumn, cell: ModelCell): HTMLE
   // Numbers and dates stay on one line wherever they align; text wraps.
   const node = element(tag, [alignClass(column), column.kind === 'text' ? '' : 'nowrap', cell.strong ? 'strong' : ''].filter(Boolean).join(' '), cell.text);
   if (tag === 'th') node.setAttribute('scope', 'row');
-  if (cell.color) node.style.setProperty('color', THEME_COLORS[cell.color] ?? cell.color);
+  colored(node, cell);
   return node;
+}
+
+// A theme color by name (own names only: `color: constructor` is a CSS color as written), else the CSS color.
+function colored(node: HTMLElement, cell: ModelCell): void {
+  if (cell.color) node.style.setProperty('color', ownValue(THEME_COLORS, cell.color) ?? cell.color);
 }
 
 // The line under a row: "VAT 17,08 € Number E/2026/11", with real spaces between the parts, so a screen reader
@@ -69,10 +83,25 @@ function detailRow(items: readonly DetailItem[], span: number): HTMLElement {
   return tr;
 }
 
-/** The leading visible columns without an aggregate: the heading's or footer label's cell spans them (at least 1). */
-function labelSpan(shown: readonly [ModelColumn, ModelCell][]): number {
+/**
+ * Fills the label's cell `th` of a group heading or the footer (its label is in it) and returns the cells after it.
+ * The label spans the leading visible columns without an aggregate. When the first visible column has one, the
+ * label shares that column's cell: the label, a space (a screen reader and a copy read "Total 1 234 kWh"), then the
+ * aggregate, at the cell's end when the column aligns at the end (it lines up with the values under it), else
+ * right after the label.
+ */
+function labelCell(th: HTMLElement, shown: readonly [ModelColumn, ModelCell][]): [ModelColumn, ModelCell][] {
   const n = shown.findIndex(([c]) => c.aggregate !== null);
-  return Math.max(1, n < 0 ? shown.length : n);
+  const span = n < 0 ? shown.length : n;
+  if (span > 1) th.setAttribute('colspan', String(span));
+  if (span > 0) return shown.slice(span);
+  const [first] = shown;
+  if (!first) return [];
+  const [column, cell] = first;
+  const value = element('span', ['value', column.align === 'end' ? 'aside' : '', column.kind === 'text' ? '' : 'nowrap', cell.strong ? 'strong' : ''].filter(Boolean).join(' '), cell.text);
+  colored(value, cell);
+  th.append(' ', value);
+  return shown.slice(1);
 }
 
 /** Rows (and the lines under them) after `target`. */
@@ -102,6 +131,7 @@ export function renderTable(box: HTMLElement, model: TableModel, actions: TableA
       button.setAttribute('type', 'button');
       button.append(element('span', 'label', c.label), element('span', 'arrow'));
       button.addEventListener('click', () => actions.sort(c));
+      button.setAttribute(FOCUS_KEY, `sort:${c.id}`);
       buttons.set(`sort:${c.id}`, button);
       th.append(button);
     } else th.textContent = c.label;
@@ -131,11 +161,9 @@ export function renderTable(box: HTMLElement, model: TableModel, actions: TableA
     for (const group of model.groups) {
       const body = element('tbody', 'group');
       const { shown, detail } = split(model.columns, group.cells);
-      const n = labelSpan(shown);
       const tr = element('tr', 'heading');
       const th = element('th', '');
       th.setAttribute('scope', 'rowgroup');
-      if (n > 1) th.setAttribute('colspan', String(n));
       const button = element('button', 'toggle');
       button.setAttribute('type', 'button');
       button.setAttribute('aria-expanded', String(group.expanded));
@@ -143,10 +171,11 @@ export function renderTable(box: HTMLElement, model: TableModel, actions: TableA
       // A real space: the button's name is "2026 12 invoices", not "202612 invoices".
       if (group.count) button.append(' ', element('span', 'count', group.count));
       button.addEventListener('click', () => actions.toggle(group));
+      button.setAttribute(FOCUS_KEY, `group:${group.id}`);
       buttons.set(`group:${group.id}`, button);
       th.append(button);
       tr.append(th);
-      for (const [c, cell] of shown.slice(n)) tr.append(cellNode('td', c, cell));
+      for (const [c, cell] of labelCell(th, shown)) tr.append(cellNode('td', c, cell));
       appendRow(body, tr, detail, span);
       rowsInto(body, group.rows);
       table.append(body);
@@ -160,13 +189,11 @@ export function renderTable(box: HTMLElement, model: TableModel, actions: TableA
   if (model.footer && model.empty === null) {
     const foot = element('tfoot');
     const { shown, detail } = split(model.columns, model.footer.cells);
-    const n = labelSpan(shown);
     const tr = element('tr');
     const th = element('th', '', model.footer.label);
     th.setAttribute('scope', 'row');
-    if (n > 1) th.setAttribute('colspan', String(n));
     tr.append(th);
-    for (const [c, cell] of shown.slice(n)) tr.append(cellNode('td', c, cell));
+    for (const [c, cell] of labelCell(th, shown)) tr.append(cellNode('td', c, cell));
     appendRow(foot, tr, detail, span);
     table.append(foot);
   }

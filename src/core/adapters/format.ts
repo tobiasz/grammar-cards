@@ -1,7 +1,7 @@
 // Number and date formatting that follows the user's Home Assistant profile (hass.locale), through Intl.
 
 import type { ExpressionFormat, NumberFormat } from '../domain/expression.ts';
-import { parseTime } from '../domain/time.ts';
+import { parseTime, TIME_PATTERN_TOKENS } from '../domain/time.ts';
 
 /** hass.locale: the profile's language, number format and time format. */
 export interface LocaleSettings {
@@ -52,7 +52,7 @@ export interface Formatter {
 const SPACE_BEFORE_PERCENT: readonly string[] = ['cs', 'de', 'fi', 'fr', 'sk', 'sv'];
 
 // Pattern tokens, longest first.
-const PATTERN_TOKENS = /yyyy|yy|MMMM|MMM|MM|ddd|dd|d|HH|mm/g;
+const PATTERN_TOKENS = new RegExp(TIME_PATTERN_TOKENS.join('|'), 'g');
 const DAY_TOKEN = /(?<!d)dd?(?!d)/;
 
 // hass.locale.number_format → Intl locale (same mapping as the Home Assistant frontend).
@@ -110,6 +110,8 @@ function buildFormatter(locale: LocaleSettings): Formatter {
   const numLocale = numberLocale(language, locale.number_format);
   const profileGrouping = locale.number_format === 'none' ? false : undefined;
   // `always` needs Intl.NumberFormat v3 (2022/23 browsers); older ones read it as true, the language's own grouping.
+  // A card's `always` and `never` win over the profile's number format, `always` over its `none` too: the card's
+  // author chose them for those numbers (amounts that line up, years); `auto` is where the profile decides.
   const useGrouping = (g: DigitGrouping): Intl.NumberFormatOptions['useGrouping'] => {
     if (g === 'always') return 'always';
     return g === 'never' ? false : profileGrouping;

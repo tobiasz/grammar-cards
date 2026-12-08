@@ -1,5 +1,5 @@
-// What a cell holds and how it is written: a column's values made comparable (numbers, dates, text; empty is
-// undefined, which sorts last), what the column's values are, its alignment, the text of a value or an aggregate,
+// What a cell holds and how it is written: what a column's values are (numbers, dates, text), each value made
+// comparable as that (empty is undefined, which sorts last), its alignment, the text of a value or an aggregate,
 // and the columns a narrow card hides (the UI writes their values in a line under each row instead).
 //
 // Writing goes through CellFormatter, the part of the card's formatter (core/adapters/format.ts) a cell needs, so the
@@ -30,7 +30,22 @@ export type ValueKind = 'number' | 'date' | 'text';
 const DEFAULT_DECIMALS = 2;
 const NBSP = '\u00a0';
 
-const isEmpty = (v: unknown): boolean => v === undefined || v === null || v === '' || (typeof v === 'number' && Number.isNaN(v));
+const isValidDate = (v: unknown): v is Date => v instanceof Date && !Number.isNaN(v.getTime());
+
+/** No value: null, undefined, "", NaN and an invalid Date (`new Date('garbage')` from an expression). */
+export const isEmpty = (v: unknown): boolean => v === undefined || v === null || v === ''
+  || (typeof v === 'number' && Number.isNaN(v)) || (v instanceof Date && !isValidDate(v));
+
+// A number in text as data gives it ("21.5", "-3", "1e3", Home Assistant states): not one with leading zeros ("007",
+// a code that keeps its zeros), a comma or a unit.
+const NUMERIC_TEXT = /^[+-]?(?:0|[1-9]\d*)(?:\.\d+)?(?:e[+-]?\d+)?$/i;
+const isNumeric = (v: unknown): boolean => (typeof v === 'number' ? Number.isFinite(v)
+  : typeof v === 'string' && NUMERIC_TEXT.test(v.trim()) && Number.isFinite(Number(v)));
+
+// A time as data gives it: a valid Date or a time text of a day ("2026-11-05", ISO 8601). Not a number by itself,
+// nor a month key ("2026-11"): written as a date it would say a day; `format: month` reads it as the month.
+const DAY_TEXT = /^\d{4}-\d{2}-\d{2}/;
+const isTime = (v: unknown): boolean => isValidDate(v) || (typeof v === 'string' && DAY_TEXT.test(v.trim()) && parseTime(v) !== null);
 
 /** A column of numbers whatever its values say: it has a unit or precision, or sums or averages them. */
 export function isNumberColumn(column: Column): boolean {
@@ -43,27 +58,36 @@ export function isDateColumn(column: Column): boolean {
 }
 
 /**
- * A row's value as the table compares it: a number in a number column (numeric text too), a Date in a date column
- * (time texts, epoch numbers), anything else as it is; undefined for no value (null, "", NaN, text where a number
- * belongs), which sorts last.
+ * What the values of a column are, from the column and its values as rows give them:
+ *   - numbers in a number column (isNumberColumn), and where every value is a number or a number in text;
+ *   - dates in a date column (isDateColumn), and where most values are Dates or time texts of a day (one "n/a"
+ *     among dates does not make the column text);
+ *   - else numbers for `min` and `max` (of numbers, as `sum` and `mean` are), and text for the rest.
+ * Empty values do not count.
  */
-export function cellValue(column: Column, raw: unknown): unknown {
-  if (isEmpty(raw)) return undefined;
-  if (isNumberColumn(column)) return numberOrNull(raw) ?? undefined;
-  if (isDateColumn(column) && !(raw instanceof Date)) {
-    const t = parseTime(raw);
-    return t === null ? raw : new Date(t);
-  }
-  return raw;
+export function valueKind(column: Column, raws: readonly unknown[]): ValueKind {
+  if (isNumberColumn(column)) return 'number';
+  if (isDateColumn(column)) return 'date';
+  const present = raws.filter((v) => !isEmpty(v));
+  if (present.length && present.every(isNumeric)) return 'number';
+  if (present.filter(isTime).length * 2 > present.length) return 'date';
+  return column.aggregate === 'min' || column.aggregate === 'max' ? 'number' : 'text';
 }
 
-/** What the values of a column are: numbers or dates when every value is one, else text. */
-export function valueKind(column: Column, values: readonly unknown[]): ValueKind {
-  if (isNumberColumn(column)) return 'number';
-  const present = values.filter((v) => v !== undefined);
-  if (present.length && present.every((v) => typeof v === 'number')) return 'number';
-  if (present.length && present.every((v) => v instanceof Date)) return 'date';
-  return isDateColumn(column) && !present.length ? 'date' : 'text';
+/**
+ * A row's value as the table compares it in a column of `kind`: a number (numeric text too), a Date (time texts,
+ * epoch numbers) or the value as it is; undefined for no value (null, "", NaN, an invalid Date) and for a value that
+ * is not of the kind (text where a number or a time belongs), which sorts last.
+ */
+export function cellValue(kind: ValueKind, raw: unknown): unknown {
+  if (isEmpty(raw)) return undefined;
+  if (kind === 'number') return numberOrNull(raw) ?? undefined;
+  if (kind === 'date') {
+    if (raw instanceof Date) return raw;
+    const t = parseTime(raw);
+    return t === null ? undefined : new Date(t);
+  }
+  return raw;
 }
 
 /**
@@ -77,28 +101,49 @@ export function cellAlign(column: Column, kind: ValueKind, first = false): Align
 /** What writing a cell needs besides the value. */
 export interface CellContext {
   fmt: CellFormatter;
-  /** The row, or null for an aggregate. */
+  /** The row, or null for an aggregate and a group heading. */
   row: Row | null;
   hass: unknown;
   /** Now (ms): `format: month` writes the year only for another year. */
   now: number;
 }
 
-/** The text of a value in a column's cell: "" for no value. */
+/**
+ * The text of a value in a column's cell: "" for no value (a format expression runs for values only). An error
+ * while writing names the column.
+ */
 export function cellText(column: Column, value: unknown, ctx: CellContext): string {
+  if (isEmpty(value)) return '';
+  try {
+    return valueText(column, value, ctx);
+  } catch (e) {
+    throw cellError(column, e);
+  }
+}
+
+function valueText(column: Column, value: unknown, ctx: CellContext): string {
   const { format } = column;
   if (format.kind === 'expression') {
     const text = format.write(value, ctx.row, ctx.fmt.expression, ctx.hass);
     return text === undefined || text === null ? '' : String(text);
   }
-  if (isEmpty(value)) return '';
   if (typeof value === 'number') return numberText(column, value, ctx.fmt);
   if (value instanceof Date) return dateText(column, value, ctx);
   if (typeof value === 'object') return JSON.stringify(value) ?? '';
   return String(value);
 }
 
-/** The text of an aggregate (group rows, the footer): a count is a whole number without the unit. */
+// An error while writing a cell of `column`, named by it (expression errors are named already).
+function cellError(column: Column, e: unknown): Error {
+  const message = e instanceof Error ? e.message : String(e);
+  if (message.startsWith('column ')) return e instanceof Error ? e : new Error(message);
+  return new Error(`column ${JSON.stringify(column.id)}: ${message}`);
+}
+
+/**
+ * The text of an aggregate (group rows, the footer), whose `d` is null: a count is a whole number without the
+ * unit, the others are written as the column's values.
+ */
 export function aggregateText(column: Column, aggregate: AggregateName, value: unknown, ctx: CellContext): string {
   if (aggregate === 'count') return typeof value === 'number' ? ctx.fmt.decimals(value, 0, 0, column.grouping) : '';
   return cellText(column, value, { ...ctx, row: null });
@@ -126,8 +171,9 @@ function dateText(column: Column, d: Date, ctx: CellContext): string {
       case 'month': return fmt.pattern(d.getFullYear() === new Date(now).getFullYear() ? 'MMMM' : 'MMMM yyyy')(d);
     }
   }
-  // No format: a date at local midnight is a day, anything else a day and a time.
-  const midnight = d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0 && d.getMilliseconds() === 0;
+  // No format: the start of its day is a day, anything else a day and a time. The start, not 00:00: where DST skips
+  // midnight (America/Santiago, 6 September 2026) a day starts at 01:00, and "2026-09-06" reads as that.
+  const midnight = d.getTime() === new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   return midnight ? date() : `${date()} ${fmt.time(d)}`;
 }
 

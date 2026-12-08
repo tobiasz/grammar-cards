@@ -1,14 +1,15 @@
 // The table card element (src/table/ui/card.ts) in a minimal DOM (fixtures/dom.ts) with a fake Home Assistant that
 // has list entities: the table drawn from a list attribute in the user's locale, sorting and group toggles from the
-// keyboard-reachable buttons, columns hidden at a narrow width with their values under the row, and the error view
-// and badge.
+// keyboard-reachable buttons (the focus kept through every draw), columns hidden at a narrow width with their values
+// under the row (on the frame after a resize), aggregates of a first column beside the label, and the error view and
+// badge.
 
 import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 import type { Hass } from '../../../src/core/adapters/home-assistant.ts';
 import type { CardConfig } from '../../../src/table/domain/config.ts';
 import type { TableGrammarCard } from '../../../src/table/ui/card.ts';
-import { type Element, focus, type ShadowRoot } from '../../fixtures/dom.ts';
+import { type Element, focus, frames, runFrames, type ShadowRoot } from '../../fixtures/dom.ts';
 import { createFakeHass } from '../../fixtures/fake-hass.js';
 
 const { CARD_TAG, GLOBAL_NAME, VERSION } = await import('../../../src/table/names.ts');
@@ -175,7 +176,7 @@ describe('table card', () => {
   it('rejects a bad config in setConfig and shows an error that comes with the data', async () => {
     assert.throws(() => new Card().setConfig({ ...BILLS, columns: [{ value: 'net', aggregate: 'avg' }] }), { message: /aggregate: sum, mean/ });
     mock.method(console, 'error', () => {});
-    const card = await drawn({ ...BILLS, columns: [{ value: '= d.missing.field', id: 'broken' }] });
+    const card = await drawn({ ...BILLS, columns: [{ value: '= d.missing.field', id: 'broken' }], footer: false });
     assert.equal(box(card).className, 'table error');
     assert.match(box(card).textContent, /^table-grammar-card: column "broken": value: /);
   });
@@ -190,5 +191,87 @@ describe('table card', () => {
     assert.ok(rows(card).length > 1, 'the table stays');
     card._render();
     assert.equal(badge.hidden, true, 'the next draw without a failure clears it');
+  });
+
+  it('writes the aggregates of a first column in the label\u2019s cell, after the label', async () => {
+    const card = await drawn({ ...BILLS, columns: [{ value: 'gross', label: 'Kwota', unit: '€', precision: 2, aggregate: 'sum' }, 'number'] });
+    const [heading] = rows(card);
+    assert.equal(heading?.length, 2);
+    assert.match(heading?.[0] ?? '', /^2026 12 faktur [\d\u00a0]+,\d{2}\u00a0€$/, 'the toggle with its count, then the sum');
+    assert.equal(button(card, '2026').textContent, '2026 12 faktur', 'the toggle holds the label and the count only');
+    const footer = rows(card, 'tfoot')[0];
+    assert.equal(footer?.length, 2);
+    assert.match(footer?.[0] ?? '', /^Razem \d\u00a0\d{3},\d{2}\u00a0€$/);
+    const value = all(all(box(card), 'tfoot')[0] ?? assert.fail(), 'span').find((e) => e.className.startsWith('value')) ?? assert.fail('no value');
+    assert.equal(value.className, 'value nowrap', 'the first column aligns at the start: right after the label');
+  });
+
+  it('keeps the aggregate when the first visible column has one at a narrow width, at the cell\u2019s end', async () => {
+    const card = await drawn({ ...BILLS, columns: [{ value: 't', format: 'd.MM.yyyy', hide_below: 500 }, { value: 'gross', label: 'Kwota', unit: '€', precision: 2, aggregate: 'sum' }] });
+    card._resized(390);
+    const [heading] = rows(card);
+    assert.deepEqual(heading?.length, 1);
+    assert.match(heading?.[0] ?? '', /^2026 12 faktur [\d\u00a0]+,\d{2}\u00a0€$/);
+    assert.match(rows(card, 'tfoot')[0]?.[0] ?? '', /^Razem \d\u00a0\d{3},\d{2}\u00a0€$/);
+    const value = all(all(box(card), 'tfoot')[0] ?? assert.fail(), 'span').find((e) => e.className.startsWith('value')) ?? assert.fail('no value');
+    assert.equal(value.className, 'value aside nowrap', 'an end-aligned column: at the end, under its values');
+  });
+
+  it('keeps the keyboard focus on its button through a draw nobody clicked for', async () => {
+    const card = await drawn(BILLS);
+    button(card, 'Energia').focus();
+    card._render(); // a live update, a refresh
+    assert.equal(focus.element, button(card, 'Energia'), 'the new table\u2019s button');
+    button(card, '2025').focus();
+    card._resized(390);
+    assert.equal(focus.element, button(card, '2025'));
+    focus.element = null;
+    card._render();
+    assert.equal(focus.element, null, 'nothing focused, nothing to keep');
+  });
+
+  it('draws for a new width on the next animation frame, once for every width of that frame', async () => {
+    const observers: ((entries: { contentRect: { width: number } }[]) => void)[] = [];
+    Object.assign(globalThis, { ResizeObserver: class { constructor(report: (typeof observers)[number]) { observers.push(report); } observe() {} disconnect() {} } });
+    try {
+      frames.splice(0);
+      const card = await drawn(BILLS);
+      const head = (): unknown[] => all(box(card), 'th').filter((th) => th.getAttribute('scope') === 'col').map((th) => th.textContent);
+      const report = observers.at(-1) ?? assert.fail('no observer');
+      const table = box(card).children[0];
+      report([{ contentRect: { width: 480 } }]);
+      report([{ contentRect: { width: 390 } }]);
+      assert.equal(box(card).children[0], table, 'not drawn in the observer\u2019s callback');
+      assert.equal(card._width, 390, 'the width is kept at once');
+      assert.equal(frames.length, 1, 'one frame for both');
+      runFrames();
+      assert.deepEqual(head(), ['Wystawiona', 'Energia', 'Kwota']);
+    } finally {
+      Reflect.deleteProperty(globalThis, 'ResizeObserver');
+    }
+  });
+
+  it('names the toggle of the group of rows without a value', async () => {
+    const card = await drawn({ ...BILLS, group_by: { by: 'paid_on', count: true } });
+    const toggles = all(box(card), 'button').filter((b) => b.className === 'toggle');
+    assert.deepEqual(toggles.map((b) => b.textContent), ['\u2014 35 wierszy']);
+  });
+
+  it('writes a cell whose format throws as \u26a0 and its error in the badge, the table drawn', async () => {
+    const errors = mock.method(console, 'error', () => {});
+    const card = await drawn({ ...BILLS, columns: [...(BILLS.columns ?? []).slice(0, 4), { value: 'gross', label: 'Kwota', aggregate: 'sum', format: "= d.paid ? fmt(v, 2) : '?'" }] });
+    assert.equal(box(card).className, 'table');
+    assert.deepEqual([rows(card)[1]?.[4], rows(card)[2]?.[4]], ['?', '78,12'], 'rows are written, with their row as d');
+    assert.equal(rows(card)[0]?.at(-1), '\u26a0', 'the group row (d is null) is marked');
+    const badge = (card.shadowRoot as unknown as ShadowRoot).querySelector('.badge') ?? assert.fail();
+    assert.equal(badge.hidden, false);
+    assert.match(badge.textContent, /^⚠ column "gross": format: /);
+    assert.ok(errors.mock.callCount() > 0, 'and in the console');
+  });
+
+  it('reads a color name only as a theme color, never a property of objects', async () => {
+    const card = await drawn({ ...BILLS, group_by: undefined, columns: ['number', { value: 'gross', aggregate: 'sum', color: 'constructor' }] });
+    const cell = all(box(card), 'td')[0] ?? assert.fail();
+    assert.equal(cell.style.getPropertyValue('color'), 'constructor', 'a CSS color as written');
   });
 });

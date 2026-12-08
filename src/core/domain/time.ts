@@ -235,6 +235,17 @@ export function parseTime(value: unknown, after?: number): number | null {
   return typeof value === 'string' ? parseTimeText(value, after) : null;
 }
 
+/**
+ * The tokens of a time pattern from YAML ("d.MM.yyyy", "HH:mm"), longest first, as the formatter replaces them
+ * (core/adapters/format.ts, Formatter.pattern); any other text of a pattern is written as it is.
+ */
+export const TIME_PATTERN_TOKENS = ['yyyy', 'yy', 'MMMM', 'MMM', 'MM', 'ddd', 'dd', 'd', 'HH', 'mm'] as const;
+
+/** True when `pattern` has a time pattern token: without one, a pattern would write the same text for every time. */
+export function hasTimePatternToken(pattern: string): boolean {
+  return TIME_PATTERN_TOKENS.some((token) => pattern.includes(token));
+}
+
 /** The time range a chart shows; `now` splits it into data and the empty future part. */
 export interface ChartWindow {
   start: number;

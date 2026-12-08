@@ -12,20 +12,19 @@ const column = (c: unknown, extra: Record<string, unknown> = {}): Column => colu
 const ctx = (language = 'pl', number_format?: string): CellContext => ({
   fmt: createFormatter({ language, ...(number_format ? { number_format } : {}) }), row: null, hass: null, now: NOW,
 });
+// The text of one value in a column, read as the kind that value alone makes the column.
 const text = (c: unknown, raw: unknown, language = 'pl', extra: Record<string, unknown> = {}): string => {
   const col = column(c, extra);
-  return cellText(col, cellValue(col, raw), ctx(language));
+  return cellText(col, cellValue(valueKind(col, [raw]), raw), ctx(language));
 };
 
 describe('table cells', () => {
-  it('reads numbers where a column is about numbers, times where it has a date format, empty as undefined', () => {
-    const amount = column({ value: 'a', unit: '€' });
-    assert.deepEqual([cellValue(amount, '12.5'), cellValue(amount, 'n/a'), cellValue(amount, ''), cellValue(amount, null)], [12.5, undefined, undefined, undefined]);
-    const issued = column({ value: 'a', format: 'd.MM.yyyy' });
-    assert.deepEqual(cellValue(issued, '2026-11-05'), new Date(2026, 10, 5));
-    assert.equal(cellValue(issued, 'soon'), 'soon', 'not a time: as it is');
-    const plain = column('a');
-    assert.deepEqual([cellValue(plain, '12'), cellValue(plain, 12), cellValue(plain, Number.NaN)], ['12', 12, undefined]);
+  it('reads numbers in a number column, times in a date column, anything else as it is, empty as undefined', () => {
+    assert.deepEqual(['12.5', 'n/a', '', null].map((v) => cellValue('number', v)), [12.5, undefined, undefined, undefined]);
+    assert.deepEqual(cellValue('date', '2026-11-05'), new Date(2026, 10, 5));
+    assert.equal(cellValue('date', 'soon'), undefined, 'not a time in a date column: empty, so it sorts last');
+    assert.equal(cellValue('date', new Date('garbage')), undefined, 'an invalid Date (an expression\u2019s) is empty');
+    assert.deepEqual([cellValue('text', '12'), cellValue('text', 12), cellValue('text', Number.NaN)], ['12', 12, undefined]);
   });
 
   it('knows what a column holds and aligns numbers and dates at the end, except in the first column', () => {
@@ -36,6 +35,16 @@ describe('table cells', () => {
     assert.equal(valueKind(plain, []), 'text');
     assert.equal(valueKind(column({ value: 'a', precision: 1 }), []), 'number');
     assert.equal(valueKind(column({ value: 'a', format: 'yyyy' }), []), 'date');
+    assert.equal(valueKind(column({ value: 'a', format: 'd.MM.yyyy' }), [new Date(2026, 0, 5), 'n/a']), 'date', 'a date format: dates, whatever one value says');
+    assert.equal(valueKind(plain, [new Date(2026, 0, 5), new Date(2026, 1, 2), 'soon']), 'date', 'mostly Dates: dates');
+    assert.equal(valueKind(plain, ['2026-11-05', '2026-12-01T10:00:00Z', 'n/a']), 'date', 'mostly time texts: dates');
+    assert.equal(valueKind(plain, [new Date(2026, 0, 5), 'soon', 'later']), 'text');
+    assert.equal(valueKind(plain, ['2026-11', '2026-12']), 'text', 'month keys stay text without a format');
+    assert.equal(valueKind(plain, ['1.5', '-10', 3, ' 2 ']), 'number', 'numbers in text are numbers');
+    assert.equal(valueKind(plain, ['007', '012']), 'text', 'a code with leading zeros keeps them');
+    assert.equal(valueKind(plain, [true, false]), 'text');
+    assert.equal(valueKind(column({ value: 'a', aggregate: 'max' }), ['1.5', 'n/a']), 'number', 'max is of numbers, as sum is');
+    assert.equal(valueKind(column({ value: 'a', aggregate: 'min' }), [new Date(2026, 0, 5)]), 'date', 'min of dates stays dates');
     assert.deepEqual(['number', 'date', 'text'].map((k) => cellAlign(plain, k as 'number')), ['end', 'end', 'start']);
     assert.equal(cellAlign(column({ value: 'a', align: 'center' }), 'number'), 'center');
     assert.equal(cellAlign(plain, 'date', true), 'start', 'the first column heads its rows');
@@ -65,17 +74,43 @@ describe('table cells', () => {
     assert.equal(text({ value: 't', format: 'month' }, new Date(2025, 10, 1)), 'listopad 2025');
     assert.equal(text('t', new Date(2026, 10, 5)), '5.11.2026', 'midnight: a day');
     assert.equal(text('t', d, 'en'), '11/5/2026 9:30 AM');
+    assert.equal(text('t', '2026-11-05'), '5.11.2026', 'a time text without a format: a date too');
+    assert.equal(text('t', new Date('garbage')), '', 'an invalid Date: empty, no RangeError');
+  });
+
+  it('writes the start of a day as a day where DST skips midnight', () => {
+    // America/Santiago moves its clocks from 00:00 to 01:00 on 6 September 2026: that day starts at 01:00.
+    const zone = process.env.TZ;
+    process.env.TZ = 'America/Santiago';
+    try {
+      const start = new Date(2026, 8, 6);
+      assert.equal(start.getHours(), 1, 'the day starts at 01:00 there');
+      const c = column('t');
+      // A formatter made in this zone (the cached ones keep the zone they were made in).
+      const fmt = { ...ctx('en').fmt, time: () => 'a time' };
+      assert.equal(cellText(c, start, { ...ctx('en'), fmt }), fmt.expression.date(start), 'a day, without a time');
+      assert.equal(cellText(c, new Date(2026, 8, 6, 2), { ...ctx('en'), fmt }), `${fmt.expression.date(start)} a time`);
+    } finally {
+      process.env.TZ = zone;
+    }
   });
 
   it('writes text as it is, objects as JSON, and a format expression with fmt and the row', () => {
     assert.equal(text('a', 'E/2026/11'), 'E/2026/11');
     assert.equal(text('a', true), 'true');
     assert.equal(text('a', { a: 1 }), '{"a":1}');
-    const c = column({ value: 'a', format: "= v == null ? 'none' : fmt(v, 1) + ' ' + d.unit" });
+    const c = column({ value: 'a', format: "= fmt(v, 1) + ' ' + d.unit" });
     assert.equal(cellText(c, 2.25, { ...ctx(), row: { unit: 'kWh' } }), '2,3 kWh');
-    assert.equal(cellText(c, undefined, { ...ctx(), row: { unit: 'x' } }), 'none');
+    assert.equal(cellText(c, undefined, { ...ctx(), row: { unit: 'x' } }), '', 'no value: the expression does not run');
+    assert.equal(cellText(column({ value: 'a', format: '= v.toFixed(1)' }), null, ctx()), '', 'nor for null');
     const broken = column({ value: 'a', id: 'x', format: '= v.missing.field' });
     assert.throws(() => cellText(broken, 1, ctx()), { message: /^column "x": format: / });
+  });
+
+  it('names the column in any error while writing a cell', () => {
+    const c = column({ value: 'a', id: 'when', format: 'd.MM' });
+    const fmt = { ...ctx().fmt, pattern: () => () => { throw new RangeError('Invalid time value'); } };
+    assert.throws(() => cellText(c, new Date(2026, 1, 3), { ...ctx(), fmt }), { message: 'column "when": Invalid time value' });
   });
 
   it('writes aggregates: a count as a whole number without the unit, min and max as values', () => {
@@ -84,6 +119,8 @@ describe('table cells', () => {
     assert.equal(aggregateText(c, 'sum', 12, ctx()), '12,00\u00a0zł');
     assert.equal(aggregateText(column({ value: 't', format: 'd.MM' }), 'max', new Date(2026, 1, 3), ctx()), '3.02');
     assert.equal(aggregateText(c, 'mean', undefined, ctx()), '');
+    const paid = column({ value: 'a', format: "= d && !d.paid ? '(' + fmt(v, 2) + ')' : fmt(v, 2)" });
+    assert.equal(aggregateText(paid, 'sum', 3, { ...ctx(), row: { paid: false } }), '3', 'd is null for an aggregate');
   });
 
   it('writes a group heading: a year of a key column as 2026', () => {
@@ -91,6 +128,16 @@ describe('table cells', () => {
     assert.ok(key?.key);
     assert.equal(groupText(key, 2026, ctx('en')), '2026');
     assert.equal(groupText(column({ value: 't', format: 'MMMM yyyy' }), new Date(2026, 0, 1), ctx()), 'styczeń 2026');
+  });
+
+  it('writes the derived year and hour without thousands grouping, unless the column says otherwise', () => {
+    assert.equal(text('year', 2026, 'en'), '2026');
+    assert.equal(text('year', 2026, 'pl', { digit_grouping: 'always' }), '2026', 'the card\u2019s digit_grouping is for amounts');
+    assert.equal(groupText(column('year'), 2026, ctx('en')), '2026', 'a group heading of a year column too');
+    assert.equal(text({ value: 'year', digit_grouping: 'always' }, 2026, 'en'), '2,026', 'the column\u2019s own choice wins');
+    assert.equal(text({ value: 'year', precision: 0 }, 2026, 'en'), '2,026', 'with a precision: a number as any other');
+    assert.equal(text({ value: 'hour', unit: 'h' }, 1500, 'en'), '1,500\u00a0h');
+    assert.equal(text('years', 2026, 'en'), '2,026', 'only the derived fields');
   });
 
   it('hides the columns whose hide_below is above the card width, keeping one', () => {

@@ -42,10 +42,11 @@ describe('table config', () => {
       [gross.id, gross.label, gross.unit, gross.precision, gross.aggregate, gross.hideBelow, gross.align, gross.strong(1, {}, null)],
       ['gross', 'Amount', '€', 2, 'sum', 440, 'center', true],
     );
-    assert.deepEqual([total.id, total.label, total.field, total.grouping, total.sortable, total.color(1, {}, null)], ['total', '', null, 'never', false, 'success']);
+    assert.deepEqual([total.id, total.label, total.field, total.grouping, total.sortable, total.color(1, {}, null)], ['total', 'total', null, 'never', false, 'success']);
     assert.equal(total.read({ net: 10, vat: 2.3 }, { hass: null, range: null }), 12.3);
     assert.equal(total.format.kind, 'expression');
-    assert.equal(fourth.id, 'column_4', 'an expression without an id is named by its place');
+    assert.deepEqual([fourth.id, fourth.label], ['column_4', 'column_4'], 'an expression without an id is named by its place, its header too');
+    assert.equal(parse({ columns: [{ value: 't', id: 'issued' }] }).columns[0]?.label, 'issued', 'no label: the id');
     assert.equal(gross.read({ gross: 5, constructor: 1 }, { hass: null, range: null }), 5);
     assert.equal(parse({ columns: ['constructor'] }).columns[0]?.read({}, { hass: null, range: null }), undefined, 'own fields only');
   });
@@ -54,6 +55,33 @@ describe('table config', () => {
     const kinds = parse({ columns: [{ value: 't', format: 'month' }, { value: 'a', format: 'd.MM.yyyy' }, { value: 'b', format: '= v' }, 'c'] })
       .columns.map((c) => c.format.kind);
     assert.deepEqual(kinds, ['date', 'pattern', 'expression', 'auto']);
+    assert.equal(parse({ columns: [{ value: 't', format: 'HH:mm' }] }).columns[0]?.format.kind, 'pattern');
+  });
+
+  it('rejects a format that is no time pattern, naming the column and the tokens', () => {
+    throws({ columns: [{ value: 'net', format: 'number' }] }, 'column "net": format: "number" is no time pattern (none of yyyy, yy, MMMM, MMM, MM, ddd, dd, d, HH, mm); a format is date, datetime, time, month, a time pattern or "= expression" (numbers take unit and precision)');
+    throws({ columns: [{ value: 'net', format: '0.00' }] }, /^column "net": format: "0\.00" is no time pattern/);
+  });
+
+  it('reads an option without a value (YAML null) as not set', () => {
+    const [c] = parse({ columns: [{ value: 'a', label: null, unit: null, precision: null, format: null, align: null, hide_below: null, strong: null, color: null, aggregate: null, sortable: null, digit_grouping: null, id: null }] }).columns;
+    assert.ok(c);
+    assert.deepEqual([c.id, c.label, c.unit, c.precision, c.format.kind, c.align, c.hideBelow, c.strong(1, {}, null), c.color(1, {}, null), c.aggregate, c.sortable, c.grouping],
+      ['a', 'a', null, null, 'auto', null, null, false, null, null, true, 'auto']);
+    assert.equal(parse({ dataset: null }).dataset, 'bills');
+    assert.deepEqual(parse({ sort: { by: 'number', desc: null, order: null } }).sort, [{ id: 'number', desc: false }]);
+    assert.deepEqual(parse({ group_by: { by: 'number', open: null, count: null } }).group, { id: 'number', open: 'all', count: null });
+    assert.throws(() => parseTableConfig({ data: DATA, columns: null }), { message: 'Missing `columns:` (the table columns)' });
+  });
+
+  it('reads a number id as text', () => {
+    const spec = parse({ columns: [{ value: 'a', id: 2026 }], sort: '2026' });
+    assert.deepEqual([spec.columns[0]?.id, spec.columns[0]?.label, spec.sort], ['2026', '2026', [{ id: '2026', desc: false }]]);
+  });
+
+  it('keeps ids starting with "~" for the fields sort and group_by name', () => {
+    throws({ columns: [{ value: 'a', id: '~b' }], sort: 'b' }, 'column "~b": id: "~b" starts with "~", which the card keeps for the fields sort and group_by name (give the column an id without it)');
+    throws({ columns: ['~b'] }, /^column "~b": id: "~b" starts with "~"/);
   });
 
   it('turns sort and group_by into column ids, with a hidden key column for a row field', () => {
@@ -71,7 +99,8 @@ describe('table config', () => {
   });
 
   it('reads footer, limit and empty', () => {
-    assert.deepEqual([parse({}).footer, parse({ footer: true }).footer, parse({ footer: 'Total' }).footer, parse({ footer: false }).footer], [null, true, 'Total', null]);
+    const totals = (footer: unknown) => parse({ columns: [{ value: 'gross', aggregate: 'sum' }], footer }).footer;
+    assert.deepEqual([parse({}).footer, totals(true), totals('Total'), parse({ footer: false }).footer], [null, true, 'Total', null]);
     assert.equal(parse({ limit: 12 }).limit, 12);
     assert.equal(parse({ empty: 'No bills' }).empty, 'No bills');
   });
@@ -104,16 +133,21 @@ describe('table config', () => {
     throws({ group_by: { by: 'year', collapsed: true } }, 'group_by: unknown option "collapsed" (by, open, count)');
     throws({ group_by: 5 }, 'group_by: a column id, or {by, open, count}');
     throws({ footer: 1 }, 'footer: true, false or its label');
+    throws({ footer: true }, 'footer: no column has an aggregate (sum, mean, count, min, max)');
+    throws({ footer: 'Total', group_by: { by: 'year' } }, 'footer: no column has an aggregate (sum, mean, count, min, max)');
     throws({ limit: 0 }, 'limit: a whole number of rows above 0, not 0');
     throws({ limit: '10' }, 'limit: a whole number of rows above 0, not "10"');
     throws({ empty: false }, 'empty: a text');
   });
 
-  it('finds the entities that dataset and column expressions read by name', () => {
+  it('finds the entities that dataset, column, sort and group_by expressions read by name', () => {
     const config = {
       data: { bills: { list: 'sensor.energy_bills', filter: "= d.gross > hass.states['input_number.limit'].state" } },
       columns: [{ value: "= d.energy * hass.states['input_number.price'].state", id: 'cost' }, { value: 'gross', color: "= hass.states['sensor.x'].state" }],
+      sort: [{ by: "= hass.states['input_select.order'].state === 'a' ? d.a : d.b" }],
+      group_by: { by: "= d.v > Number(hass.states['input_number.split'].state)" },
     };
-    assert.deepEqual(expressionEntities(config).sort(), ['input_number.limit', 'input_number.price', 'sensor.x']);
+    assert.deepEqual(expressionEntities(config).sort(), ['input_number.limit', 'input_number.price', 'input_number.split', 'input_select.order', 'sensor.x']);
+    assert.deepEqual(expressionEntities({ data: {}, columns: [], sort: "= hass.states['sensor.y'].state", group_by: "= hass.states['sensor.z'].state" }).sort(), ['sensor.y', 'sensor.z']);
   });
 });

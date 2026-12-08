@@ -52,6 +52,9 @@ export const STYLE = `${cardCss(P)}
   .toggle[aria-expanded="true"] .chevron { transform: rotate(45deg); }
   .count { margin-inline-start: 4px; font-weight: 400; font-size: 12px; white-space: nowrap;
     color: var(${P}-detail-color, var(--secondary-text-color)); }
+  /* The aggregate of a first column that shares the label's cell: at the cell's end when the column aligns there.
+     A float, not flex: the space between the label and the value stays text. */
+  .table .value.aside { float: right; float: inline-end; margin-inline-start: 12px; }
   /* The line under a row: the values of the columns hidden at this width. */
   .table tr.with-detail > * { padding-bottom: 1px; }
   .table tr.detail > td { padding-top: 0; padding-bottom: 6px; font-size: 12px; line-height: 16px;

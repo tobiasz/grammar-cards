@@ -9,9 +9,13 @@
 // - The user's sort (a header click) and open or closed groups are the card's: they survive refreshes and live
 //   updates, not setConfig.
 // - `hide_below` compares the card's width, measured by a ResizeObserver while the card is attached; a width that
-//   hides or shows a column draws again. Until the card has a width (laid out when attached, or measured), every
-//   column shows.
-// - A failed refresh keeps the last table and shows a small badge; the full error view is for "no table yet".
+//   hides or shows a column draws again, on the next animation frame (one draw per frame, never inside the
+//   observer's callback: a draw there changes the size it reports, which the browser reports as a loop). Until the
+//   card has a width (laid out when attached, or measured), every column shows.
+// - Every draw keeps the keyboard focus on the button that had it (a live update while the user tabs through the
+//   headers), or puts it on the one just clicked.
+// - A failed refresh keeps the last table and shows a small badge; the full error view is for "no table yet". A cell
+//   that cannot be written (see adapters/table-model.ts) reads "⚠", its error in the badge.
 //
 // Members starting with "_" are internal; the lifecycle tests read some of them.
 
@@ -26,7 +30,7 @@ import { hiddenColumns } from '../domain/cells.ts';
 import { type CardConfig, expressionEntities, parseTableConfig, type SortKey, type TableSpec } from '../domain/config.ts';
 import { CARD_TAG, CSS_PREFIX } from '../names.ts';
 import { TEMPLATE } from './styles.ts';
-import { renderTable } from './table-view.ts';
+import { FOCUS_KEY, renderTable } from './table-view.ts';
 
 // Rows of about this height (px) for getCardSize, which counts in units of 50 px.
 const ROW_HEIGHT = 33;
@@ -46,7 +50,9 @@ export class TableGrammarCard extends HTMLElement {
   /** The card's width (px), or null before the first measurement. */
   _width: number | null = null;
   _resize: ResizeObserver | null = null;
-  /** The button to focus in the next drawn table ("sort:id", "group:id"). */
+  /** A width the observer reported waits for the next animation frame. */
+  _resizePending = false;
+  /** The button to focus in the next drawn table ("sort:id", "group:id"): the one clicked. */
   _focus: string | null = null;
 
   static getStubConfig(): CardConfig {
@@ -115,18 +121,31 @@ export class TableGrammarCard extends HTMLElement {
     this._resize = null;
   }
 
+  // The width is kept at once (a draw in between uses it); the table is drawn again on the next frame.
   _observe(): void {
     if (this._resize || typeof ResizeObserver !== 'function') return;
     this._resize = new ResizeObserver((entries) => {
       const width = entries[entries.length - 1]?.contentRect.width;
-      if (width !== undefined) this._resized(width);
+      if (width === undefined) return;
+      this._width = width > 0 ? width : null;
+      if (this._resizePending) return;
+      this._resizePending = true;
+      requestAnimationFrame(() => {
+        this._resizePending = false;
+        this._fitColumns();
+      });
     });
     this._resize.observe(this);
   }
 
-  /** A new card width: drawn again when the table on screen hides other columns than this width does. */
+  /** A new card width, at once: drawn again when the table on screen hides other columns than this width does. */
   _resized(width: number): void {
     this._width = width > 0 ? width : null;
+    this._fitColumns();
+  }
+
+  // Draws again when the table on screen hides other columns than the card's width does.
+  _fitColumns(): void {
     const spec = this._spec;
     const model = this._model;
     if (!spec || !model) return;
@@ -175,10 +194,13 @@ export class TableGrammarCard extends HTMLElement {
         now: Date.now(),
       });
       box.className = 'table';
-      renderTable(box, model, { sort: (c) => this._sort(c), toggle: (g) => this._toggle(g) }, spec.config.name || '', this._focus);
+      // The button clicked, else the one that has the focus now (it is replaced with the whole table).
+      const focus = this._focus ?? this.shadowRoot.activeElement?.getAttribute(FOCUS_KEY) ?? null;
+      renderTable(box, model, { sort: (c) => this._sort(c), toggle: (g) => this._toggle(g) }, spec.config.name || '', focus);
       this._focus = null;
       this._model = model;
-      this._setBadge(this._feed.fetchError ?? this._feed.forecastError);
+      if (model.problem) console.error(CARD_TAG, model.problem);
+      this._setBadge(this._feed.fetchError ?? this._feed.forecastError ?? model.problem);
     } catch (e) {
       this._focus = null;
       this._showError(e);
