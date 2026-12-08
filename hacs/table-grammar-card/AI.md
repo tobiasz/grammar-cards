@@ -1,6 +1,6 @@
 # Table Grammar Card: guide for AI assistants
 
-For table-grammar-card 0.1.0. Repository: https://github.com/tobiasz/table-grammar-card
+For table-grammar-card 0.2.0. Repository: https://github.com/tobiasz/table-grammar-card
 
 You help someone write the YAML of the Home Assistant dashboard card `custom:table-grammar-card`. This file lists
 every option the card has. Read all of it before you write a card.
