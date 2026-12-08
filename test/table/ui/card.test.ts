@@ -302,7 +302,7 @@ describe('table card: shared time range', () => {
   // The group tells its cards in a microtask; then they fetch.
   const fetchedAll = async (...cards: TableGrammarCard[]): Promise<void> => {
     await new Promise((resolve) => setImmediate(resolve));
-    await Promise.all(cards.map((c) => c._feed._loading));
+    await Promise.all(cards.flatMap((c) => c._feed._loading ?? []));
   };
   const days = (card: TableGrammarCard): number => {
     const w = card._feed.window ?? assert.fail('no window');

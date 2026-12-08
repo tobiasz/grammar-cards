@@ -80,8 +80,8 @@ export interface Recorded {
 interface DatasetWindow {
   /** Recorded time = axis time + offset, by the calendar (`offset: -1d`: yesterday's data over today's axis). */
   offset: CalendarDuration;
-  toRecorded(t: number): number;
-  toAxis(t: number): number;
+  toRecorded: (t: number) => number;
+  toAxis: (t: number) => number;
   /** First instant on the axis: the window start, or later for a dataset `span`. */
   start: number;
   /** Last instant on the axis: the window end, or now when that comes first for recorded data. */

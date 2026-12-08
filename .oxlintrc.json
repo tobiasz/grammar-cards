@@ -1,0 +1,28 @@
+{
+  // oxlint (npm run lint): the default plugins and the correctness category, with type-aware rules (tsgolint, on the
+  // TypeScript 7 compiler). Warnings fail the run (--deny-warnings).
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "warn" },
+  "rules": {
+    // node:test's test() and describe() return promises the runner awaits itself.
+    "typescript/no-floating-promises": [
+      "warn",
+      { "allowForKnownSafeCalls": [{ "from": "package", "package": "node:test", "name": ["test", "describe", "it", "suite"] }] }
+    ],
+    // Values from Home Assistant and from YAML are unknown; narrowed, they are `{}`, and String() on them is the point.
+    "typescript/no-base-to-string": "off"
+  },
+  "overrides": [
+    {
+      // Test code: values in assertion messages, sorted strings, `a?.b.c` that should throw when the row is missing,
+      // and methods taken off fakes.
+      "files": ["test/**"],
+      "rules": {
+        "typescript/restrict-template-expressions": "off",
+        "typescript/require-array-sort-compare": "off",
+        "typescript/unbound-method": "off",
+        "eslint/no-unsafe-optional-chaining": "off"
+      }
+    }
+  ]
+}

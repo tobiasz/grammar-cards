@@ -79,7 +79,7 @@ export class ChartBuilder {
       entities,
       fmt,
       num: fmt.expression,
-      theme: { ...theme, ...(config.theme || {}) },
+      theme: { ...theme, ...config.theme },
       helpers: this.helpers,
       scaleLinear: scaleLinearLocale(fmt),
       customMarks: customMarks || {},

@@ -39,6 +39,7 @@ export function expressionCode(text: unknown): string {
 // The one place that turns dashboard text into code. A syntax error says which snippet: `${source}: ${message}`.
 function compile<Args extends unknown[]>(params: readonly string[], body: string, source: string): (...args: Args) => unknown {
   try {
+    // oxlint-disable-next-line typescript/no-implied-eval -- dashboard expressions are JavaScript by design
     return new Function(...params, body) as (...args: Args) => unknown;
   } catch (e) {
     throw new Error(`${source}: ${e instanceof Error ? e.message : String(e)}`);

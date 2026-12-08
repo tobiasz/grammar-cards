@@ -51,7 +51,9 @@ export type PositionScales = { x: PositionScale; y: PositionScale } & Record<str
  */
 export function scaleLinearLocale(fmt: Formatter, decimals?: number): () => LinearScale {
   const localized = (s: LinearScale): LinearScale => {
-    const { copy, ticks, nice } = s;
+    const copy = s.copy.bind(s);
+    const ticks = s.ticks.bind(s);
+    const nice = s.nice.bind(s);
     s.copy = () => localized(copy());
     if (decimals !== undefined) {
       s.ticks = (count = 10) => coarseTicks(ticks(count), s.domain(), decimals);
@@ -352,7 +354,7 @@ function positionScale(
   faceted: boolean,
 ): PositionScale {
   if (yaml === null || yaml === false) return null;
-  const s: ScaleConfig = { ...(yaml || {}) };
+  const s: ScaleConfig = { ...yaml };
   const axis = target.channel;
   const found = sample(ctx, target, data);
   const first = found?.values[0];

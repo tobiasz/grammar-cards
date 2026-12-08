@@ -142,7 +142,7 @@ export type TimeScaleFactory = () => UtcScale;
 
 // scaleUtc with local ticks, local `nice` and `label` as its tick labels; copies keep all three.
 function localScale(s: UtcScale, label: TimeTickLabel): UtcScale {
-  const copy = s.copy;
+  const copy = s.copy.bind(s);
   const extent = (): [lo: number, hi: number, reversed: boolean] => {
     const [from, to] = s.domain();
     const a = Number(from);

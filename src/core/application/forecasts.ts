@@ -29,7 +29,7 @@ export class ForecastFeed {
       this.#active.delete(id);
       unsubscribe();
     }
-    for (const id of [...this.#latest.keys()]) if (!wanted.has(id)) this.#latest.delete(id);
+    for (const id of this.#latest.keys()) if (!wanted.has(id)) this.#latest.delete(id);
     for (const [id, key] of wanted) if (!this.#active.has(id)) this.#subscribe(source, id, key);
   }
 

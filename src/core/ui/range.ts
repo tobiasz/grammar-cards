@@ -116,6 +116,8 @@ function notify(name: string, group: Group): void {
     group.pending = false;
     if (groups.get(name) !== group) return;
     const selection = effective(group);
+    // A copy: changed() may make members join or leave; the ones that left meanwhile are skipped.
+    // oxlint-disable-next-line unicorn/no-useless-spread
     for (const member of [...group.members]) {
       if (group.members.has(member)) member.changed(selection);
     }

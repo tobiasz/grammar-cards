@@ -251,7 +251,7 @@ export function captureChartMarkup(): string[] {
     createElement(tag: string) {
       if (tag !== 'template') return new Element(tag);
       const template = { content: { firstElementChild: null } };
-      Object.defineProperty(template, 'innerHTML', { set: (html: string) => markup.push(html) });
+      Object.defineProperty(template, 'innerHTML', { set: (html: string) => { markup.push(html); } });
       return template;
     },
   };
