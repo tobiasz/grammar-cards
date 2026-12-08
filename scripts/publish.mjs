@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const CARDS = {
   'chart-grammar-card': { names: 'src/chart/names.ts', repo: 'tobiasz/chart-grammar-card' },
+  'table-grammar-card': { names: 'src/table/names.ts', repo: 'tobiasz/table-grammar-card' },
 };
 const KEEP = new Set(['.git', '.github', 'dist']); // top-level entries of the HACS repository the sync leaves alone
 

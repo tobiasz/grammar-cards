@@ -19,6 +19,11 @@ src/
     domain/           the card config (marks, scales, color, facet, interactions…), zoom windows, the table view's grid
     adapters/         texts, TanStack Charts (config + rows → chart)
     ui/               the custom element, its CSS and theme, interactions, sync
+  table/              the table card; imports itself and core (same layout)
+    domain/           the card config (columns, sort, group_by, footer…) and the cells: values, kinds, texts,
+                      the columns a narrow card hides
+    adapters/         texts, TanStack Table (rows → sorted, limited, grouped table with aggregates)
+    ui/               the custom element, its CSS, the table's DOM
 ```
 
 ## Packages
@@ -27,6 +32,15 @@ src/
 Assistant, the pipeline, formatting in the user's locale and the header. `chart` is the chart card on top of it. Another
 card would be a package next to `chart`, importing `core` and never `chart`, with its own entry, names and bundle. Within a package the layers are the same, and a layer of a card may use the same
 layer and the ones below it in `core` (the chart's adapters use core's adapters, application and domain).
+
+`table` is the table card, laid out the same way: `domain/config.ts` parses the card (`parseTableConfig` →
+`TableSpec`: columns with their expressions compiled, sort keys and the grouping resolved to column ids, a hidden key
+column for a row field such as `year`); `domain/cells.ts` decides what a cell holds and how it reads (numbers, dates,
+text; fixed decimals, units, digit grouping, date formats) through `CellFormatter`, the part of core's formatter it
+needs, and which columns a card width hides; `adapters/table-model.ts` runs TanStack Table (sorting with a collator,
+`limit` over the config's sort, grouping with aggregates, the footer's totals) into a `TableModel` of texts;
+`ui/table-view.ts` writes it as a semantic table, `ui/card.ts` is the element around the shared DataFeed (`items:
+'all'`).
 
 ## Layers
 

@@ -1,0 +1,18 @@
+# Energy and cost per year from a yearly list: the last five years, newest first, the totals and the average price
+# below them. Thousands are grouped in every language (Polish groups only from five digits: "3217" next to
+# "16 595"), but a year is a number too: `digit_grouping: never` writes 2026, not 2,026. The price is computed from
+# the row.
+type: custom:table-grammar-card
+name: Energy by year
+icon: mdi:calendar-range
+data:
+  years: {list: sensor.energy_by_year, attribute: years}
+columns:
+  - {value: year, label: Year, digit_grouping: never}
+  - {value: energy, label: Energy, unit: kWh, precision: 0, aggregate: sum}
+  - {value: cost, label: Cost, unit: €, precision: 2, aggregate: sum, strong: true}
+  - {value: "= d.cost / d.energy", id: price, label: Price, unit: €/kWh, precision: 3, aggregate: mean, hide_below: 400}
+sort: {by: year, desc: true}
+limit: 5
+footer: Last 5 years
+digit_grouping: always

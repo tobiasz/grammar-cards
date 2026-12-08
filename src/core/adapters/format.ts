@@ -12,12 +12,21 @@ export interface LocaleSettings {
   time_format?: string;
 }
 
+/** How thousands are grouped (Formatter.decimals). */
+export type DigitGrouping = 'auto' | 'always' | 'never';
+
 export interface Formatter {
   language: string;
   /** At most `precision` decimals, never padded ("0", "0.3", "0.25"); "–" for no number. */
   number: NumberFormat;
   /** Exactly `decimals` decimals ("0.5", "1.0"): axis ticks. */
   fixed(value: unknown, decimals?: unknown): string;
+  /**
+   * Between `min` and `max` decimals ("–" for no number), with thousands grouped as `grouping` says: `auto` as the
+   * profile's number format does (as `number` and `fixed`), `always` also where the language groups only from five
+   * digits (Polish "1 234,50", not "1234,50"), `never` not at all ("2026").
+   */
+  decimals(value: unknown, min: unknown, max: unknown, grouping?: DigitGrouping): string;
   time(d: Date): string;
   day(d: Date): string;
   weekday(d: Date): string;
@@ -99,7 +108,12 @@ function buildFormatter(locale: LocaleSettings): Formatter {
   const language = locale.language || 'en';
   const dateLocale = locale.time_format === 'system' ? undefined : language;
   const numLocale = numberLocale(language, locale.number_format);
-  const grouping = locale.number_format === 'none' ? false : undefined;
+  const profileGrouping = locale.number_format === 'none' ? false : undefined;
+  // `always` needs Intl.NumberFormat v3 (2022/23 browsers); older ones read it as true, the language's own grouping.
+  const useGrouping = (g: DigitGrouping): Intl.NumberFormatOptions['useGrouping'] => {
+    if (g === 'always') return 'always';
+    return g === 'never' ? false : profileGrouping;
+  };
   const cycle = hourCycle(locale.time_format);
   // Like Home Assistant: "1:00 PM" with a 12-hour clock, "13:00" / "01:00" with a 24-hour clock.
   const twelve = new Intl.DateTimeFormat(dateLocale, { hour: 'numeric', hourCycle: cycle }).resolvedOptions().hour12;
@@ -120,11 +134,11 @@ function buildFormatter(locale: LocaleSettings): Formatter {
     return withDay ? format.formatToParts(d).find((part) => part.type === 'month')?.value ?? '' : format.format(d);
   };
   const numbers = new Map<string, Intl.NumberFormat>();
-  const numberWith = (min: number, max: number): Intl.NumberFormat => {
-    const k = `${min}|${max}`;
+  const numberWith = (min: number, max: number, grouping: DigitGrouping = 'auto'): Intl.NumberFormat => {
+    const k = `${min}|${max}|${grouping}`;
     let format = numbers.get(k);
     if (!format) {
-      format = numberFormat(numLocale, { minimumFractionDigits: min, maximumFractionDigits: max, useGrouping: grouping });
+      format = numberFormat(numLocale, { minimumFractionDigits: min, maximumFractionDigits: max, useGrouping: useGrouping(grouping) });
       numbers.set(k, format);
     }
     return format;
@@ -176,6 +190,11 @@ function buildFormatter(locale: LocaleSettings): Formatter {
       if (!isNumeric(v)) return '–';
       const d = fractionDigits(decimals, 0);
       return numberWith(d, d).format(Number(v) || 0);
+    },
+    decimals(v, min, max, grouping = 'auto') {
+      if (!isNumeric(v)) return '–';
+      const most = fractionDigits(max, 0);
+      return numberWith(Math.min(fractionDigits(min, 0), most), most, grouping).format(Number(v) || 0);
     },
     time: (d) => timeFmt.format(d),
     day: (d) => dayFmt.format(d),

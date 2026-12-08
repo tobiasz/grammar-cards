@@ -1,9 +1,10 @@
-// Just enough DOM to run the card element in Node (test/chart/ui/card.test.ts, test/chart/dist.test.ts): a custom
-// element registry, a shadow root built from the card's template (a flat list of elements, found by tag or by class), text,
-// attributes, classes, inline style (also what getComputedStyle reads), a tree (parents, siblings, insertBefore,
-// remove, contains), event listeners (`dispatch` calls them with any event fields, a listener may stop the event going
-// on to `stopped` and cancel it to `prevented`; no propagation), focus (`focus.element`), events the card element
-// dispatches (`dispatched`) and requestAnimationFrame as a queue the test runs by hand.
+// Just enough DOM to run the card elements in Node (test/chart/ui/card.test.ts, test/table/ui/card.test.ts, the dist
+// tests): a custom element registry, a shadow root built from the card's template (a flat list of elements, found by
+// tag or by class), text (append takes text too, as a "#text" element), attributes, classes, inline style (also what
+// getComputedStyle reads), a tree (parents, siblings, insertBefore, remove, contains), event listeners (`dispatch`
+// calls them with any event fields, a listener may stop the event going on to `stopped` and cancel it to `prevented`;
+// no propagation), focus (`focus.element`), events the card element dispatches (`dispatched`) and
+// requestAnimationFrame as a queue the test runs by hand.
 
 export const stats = { created: 0 };
 export const frames: (() => void)[] = [];
@@ -104,8 +105,9 @@ export class Element {
   getAttribute(name: string): string | null {
     return this.attributes[name] ?? null;
   }
-  append(...nodes: Element[]): void {
-    for (const node of nodes) {
+  append(...items: (Element | string)[]): void {
+    for (const item of items) {
+      const node = typeof item === 'string' ? Object.assign(new Element('#text'), { textContent: item }) : item;
       node.remove();
       node.#moveTo(this);
       this.children.push(node);

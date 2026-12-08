@@ -33,6 +33,22 @@ describe('formatter', () => {
     assert.equal(createFormatter({ language: 'en', number_format: 'decimal_comma' }).fixed(1234.5, 1), '1.234,5');
   });
 
+  it('groups thousands as the profile does, always (Polish four digits too) or never', () => {
+    const pl = createFormatter({ language: 'pl' });
+    const en = createFormatter({ language: 'en' });
+    assert.equal(pl.decimals(1234.5, 2, 2), '1234,50', 'Polish groups from five digits');
+    assert.equal(pl.decimals(12345.5, 2, 2), '12\u00a0345,50');
+    assert.equal(pl.decimals(1234.5, 2, 2, 'always'), '1\u00a0234,50');
+    assert.equal(en.decimals(2026, 0, 0, 'never'), '2026');
+    assert.equal(en.decimals(2026, 0, 0), '2,026');
+    assert.equal(en.decimals(0.125, 0, 2), '0.13');
+    assert.equal(en.decimals(-0.001, 0, 2), '0');
+    assert.equal(en.decimals(null, 0, 2), '–');
+    assert.equal(createFormatter({ language: 'en', number_format: 'none' }).decimals(1234, 0, 0), '1234');
+    assert.equal(createFormatter({ language: 'en', number_format: 'none' }).decimals(1234, 0, 0, 'always'), '1,234');
+    assert.equal(pl.fixed(1234.5, 2), '1234,50', 'fixed and number keep the profile grouping');
+  });
+
   it('writes time patterns with years and localized month names (the form a date writes, next to a day)', () => {
     const pl = createFormatter({ language: 'pl' });
     const en = createFormatter({ language: 'en' });

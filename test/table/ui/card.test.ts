@@ -1,0 +1,181 @@
+// The table card element (src/table/ui/card.ts) in a minimal DOM (fixtures/dom.ts) with a fake Home Assistant that
+// has list entities: the table drawn from a list attribute in the user's locale, sorting and group toggles from the
+// keyboard-reachable buttons, columns hidden at a narrow width with their values under the row, and the error view
+// and badge.
+
+import assert from 'node:assert/strict';
+import { afterEach, describe, it, mock } from 'node:test';
+import type { Hass } from '../../../src/core/adapters/home-assistant.ts';
+import type { CardConfig } from '../../../src/table/domain/config.ts';
+import type { TableGrammarCard } from '../../../src/table/ui/card.ts';
+import { type Element, focus, type ShadowRoot } from '../../fixtures/dom.ts';
+import { createFakeHass } from '../../fixtures/fake-hass.js';
+
+const { CARD_TAG, GLOBAL_NAME, VERSION } = await import('../../../src/table/names.ts');
+await import('../../../src/table/index.ts');
+const Card = customElements.get(CARD_TAG) as typeof TableGrammarCard;
+
+// The refresh timer is never fired here; held so a test file ends.
+Object.assign(globalThis, { setInterval: () => 1, clearInterval: () => {} });
+
+// A fixed clock: Sunday 2026-12-06, 14:45 in Warsaw.
+const NOW = Date.parse('2026-12-06T13:45:00Z');
+
+const BILLS: CardConfig = {
+  name: 'Energy bills',
+  icon: 'mdi:receipt-text-outline',
+  data: { bills: { list: 'sensor.energy_bills', attribute: 'bills', fields: { t: 'issued' } } },
+  columns: [
+    { value: 't', label: 'Wystawiona', format: 'd.MM.yyyy' },
+    { value: 'number', label: 'Numer', hide_below: 520 },
+    { value: 'energy', label: 'Energia', unit: 'kWh', precision: 0, aggregate: 'sum' },
+    { value: 'vat', label: 'VAT', unit: '€', precision: 2, aggregate: 'sum', hide_below: 440 },
+    { value: 'gross', label: 'Kwota', unit: '€', precision: 2, aggregate: 'sum', strong: true, color: "= d.paid ? null : 'error'" },
+  ],
+  sort: { by: 't', order: 'desc' },
+  group_by: { by: 'year', open: 'first', count: ['faktura', 'faktury', 'faktur'] },
+  footer: true,
+  digit_grouping: 'always',
+};
+
+const cards: TableGrammarCard[] = [];
+afterEach(() => {
+  for (const c of cards.splice(0)) c.disconnectedCallback();
+  mock.restoreAll();
+});
+
+async function drawn(config: CardConfig, hass: Hass = createFakeHass({ now: NOW, language: 'pl' }) as unknown as Hass): Promise<TableGrammarCard> {
+  mock.method(Date, 'now', () => NOW);
+  const card = new Card();
+  cards.push(card);
+  card.setConfig(config);
+  card.hass = hass;
+  card.connectedCallback();
+  await card._feed._loading;
+  return card;
+}
+
+const box = (card: TableGrammarCard): Element => (card.shadowRoot as unknown as ShadowRoot).querySelector('.table') ?? assert.fail('no .table');
+const all = (root: Element, tag: string): Element[] => root.descendants().filter((e) => e.tagName === tag.toUpperCase());
+/** Every row of the table: its cells' texts (header cells too). */
+const rows = (card: TableGrammarCard, section = 'tbody'): string[][] => all(box(card), section)
+  .flatMap((s) => all(s, 'tr'))
+  .map((tr) => tr.children.map((cell) => cell.textContent));
+const button = (card: TableGrammarCard, label: string): Element => all(box(card), 'button').find((b) => b.textContent.startsWith(label)) ?? assert.fail(`no button ${label}`);
+
+describe('table card', () => {
+  it('registers the element, its card picker entry and the version', () => {
+    assert.ok(customElements.get(CARD_TAG));
+    const page = window as unknown as Record<string, unknown> & { customCards?: { type: string }[] };
+    assert.deepEqual(page.customCards?.map((c) => c.type), [CARD_TAG]);
+    assert.deepEqual(page[GLOBAL_NAME], { version: VERSION });
+    assert.doesNotThrow(() => new Card().setConfig(Card.getStubConfig()));
+  });
+
+  it('draws a list attribute as a table: groups by year, newest first, the footer, all in Polish', async () => {
+    const card = await drawn(BILLS);
+    const table = all(box(card), 'table')[0] ?? assert.fail('no table');
+    assert.equal(table.getAttribute('aria-label'), 'Energy bills');
+    const head = all(table, 'th').filter((th) => th.getAttribute('scope') === 'col');
+    assert.deepEqual(head.map((th) => th.textContent), ['Wystawiona', 'Numer', 'Energia', 'VAT', 'Kwota']);
+    assert.deepEqual(head.map((th) => th.getAttribute('aria-sort')), ['descending', null, null, null, null]);
+    const body = rows(card);
+    // 2026 (12 bills) is open, 2025 and 2024 are closed.
+    assert.equal(body.length, 1 + 12 + 2);
+    assert.deepEqual(body[0]?.slice(0, 1), ['2026 12 faktur']);
+    assert.deepEqual(body[1], ['5.12.2026', 'E/2026/11', '308\u00a0kWh', '17,08\u00a0€', '91,32\u00a0€']);
+    assert.deepEqual(body.at(-1)?.[0], '2024 11 faktur');
+    const footer = rows(card, 'tfoot')[0] ?? assert.fail('no footer');
+    assert.equal(footer[0], 'Razem');
+    assert.match(footer.at(-1) ?? '', /^\d\u00a0\d{3},\d{2}\u00a0€$/, 'thousands grouped always, even with four digits');
+    // The unpaid bill in the error color, every amount bold.
+    const first = all(all(box(card), 'tbody')[0] ?? assert.fail(), 'tr')[1] ?? assert.fail();
+    const amount = first.children.at(-1);
+    assert.equal(amount?.style.getPropertyValue('color'), 'var(--error-color, #db4437)');
+    assert.match(amount?.className ?? '', /\bstrong\b/);
+    assert.equal(first.children[0]?.tagName, 'TH', 'the first cell heads its row');
+    const toggles = all(box(card), 'button').filter((b) => b.className === 'toggle');
+    assert.deepEqual(toggles.map((b) => b.getAttribute('aria-expanded')), ['true', 'false', 'false']);
+    assert.ok(card.getCardSize() > 3);
+  });
+
+  it('sorts by a header click, the focus staying on that header', async () => {
+    const card = await drawn({ ...BILLS, group_by: undefined, footer: false, limit: 4 });
+    assert.deepEqual(rows(card).map((r) => r[1]), ['E/2026/11', 'E/2026/10', 'E/2026/09', 'E/2026/08']);
+    button(card, 'Energia').dispatch('click');
+    const sorted = rows(card).map((r) => Number.parseInt(r[2] ?? '', 10));
+    assert.deepEqual(sorted, [...sorted].sort((a, b) => b - a), 'numbers: the largest first');
+    assert.equal(sorted.length, 4, 'only the rows `limit` kept');
+    const header = all(box(card), 'th').find((th) => th.textContent === 'Energia');
+    assert.equal(header?.getAttribute('aria-sort'), 'descending');
+    assert.equal(focus.element, button(card, 'Energia'), 'the new table\u2019s button has the focus');
+    button(card, 'Energia').dispatch('click');
+    assert.equal(all(box(card), 'th').find((th) => th.textContent === 'Energia')?.getAttribute('aria-sort'), 'ascending');
+  });
+
+  it('opens and closes a group from its heading', async () => {
+    const card = await drawn(BILLS);
+    button(card, '2025').dispatch('click');
+    assert.equal(button(card, '2025').getAttribute('aria-expanded'), 'true');
+    assert.equal(rows(card).length, 1 + 12 + 1 + 12 + 1);
+    assert.equal(focus.element, button(card, '2025'));
+    button(card, '2026').dispatch('click');
+    assert.equal(rows(card).length, 1 + 1 + 12 + 1);
+    // A refresh keeps what the user opened and closed.
+    card._render();
+    assert.deepEqual(all(box(card), 'button').filter((b) => b.className === 'toggle').map((b) => b.getAttribute('aria-expanded')), ['false', 'true', 'false']);
+  });
+
+  it('hides hide_below columns on a narrow card and writes their values under each row', async () => {
+    const card = await drawn(BILLS);
+    card._resized(390);
+    const head = all(box(card), 'th').filter((th) => th.getAttribute('scope') === 'col').map((th) => th.textContent);
+    assert.deepEqual(head, ['Wystawiona', 'Energia', 'Kwota']);
+    const body = rows(card);
+    assert.deepEqual(body[0], ['2026 12 faktur', body[0]?.[1], body[0]?.[2]]);
+    assert.match(body[1]?.[0] ?? '', /^VAT/, 'the heading\u2019s hidden aggregate in its line');
+    assert.deepEqual(body[2], ['5.12.2026', '308\u00a0kWh', '91,32\u00a0€']);
+    assert.deepEqual(body[3], ['Numer E/2026/11 VAT 17,08\u00a0€']);
+    const detail = all(box(card), 'tr').filter((tr) => tr.className === 'detail')[1];
+    assert.equal(detail?.children[0]?.getAttribute('colspan'), '3');
+    card._resized(480);
+    assert.deepEqual(all(box(card), 'th').filter((th) => th.getAttribute('scope') === 'col').map((th) => th.textContent), ['Wystawiona', 'Energia', 'VAT', 'Kwota']);
+    card._resized(1300);
+    assert.equal(all(box(card), 'tr').filter((tr) => tr.className === 'detail').length, 0);
+  });
+
+  it('follows the user\u2019s language: a new locale writes the table again', async () => {
+    const hass = createFakeHass({ now: NOW, language: 'pl' }) as unknown as Hass;
+    const card = await drawn(BILLS, hass);
+    card.hass = { ...hass, locale: { language: 'en' } };
+    assert.equal(rows(card, 'tfoot')[0]?.[0], 'Total');
+    assert.equal(rows(card)[0]?.[0], '2026 12 faktur', 'the count forms are the config\u2019s');
+    assert.equal(rows(card)[1]?.[1], 'E/2026/11');
+  });
+
+  it('says when there are no rows', async () => {
+    const card = await drawn({ ...BILLS, data: { bills: { list: 'sensor.energy_bills', attribute: 'missing' } } });
+    assert.deepEqual(rows(card), [['Brak danych']]);
+    assert.deepEqual(rows(card, 'tfoot'), []);
+  });
+
+  it('rejects a bad config in setConfig and shows an error that comes with the data', async () => {
+    assert.throws(() => new Card().setConfig({ ...BILLS, columns: [{ value: 'net', aggregate: 'avg' }] }), { message: /aggregate: sum, mean/ });
+    mock.method(console, 'error', () => {});
+    const card = await drawn({ ...BILLS, columns: [{ value: '= d.missing.field', id: 'broken' }] });
+    assert.equal(box(card).className, 'table error');
+    assert.match(box(card).textContent, /^table-grammar-card: column "broken": value: /);
+  });
+
+  it('keeps a drawn table when a refresh fails, with a badge', async () => {
+    mock.method(console, 'error', () => {});
+    const card = await drawn(BILLS);
+    card._showError(new Error('Connection lost'));
+    const badge = (card.shadowRoot as unknown as ShadowRoot).querySelector('.badge') ?? assert.fail();
+    assert.equal(badge.hidden, false);
+    assert.equal(badge.textContent, '⚠ Connection lost');
+    assert.ok(rows(card).length > 1, 'the table stays');
+    card._render();
+    assert.equal(badge.hidden, true, 'the next draw without a failure clears it');
+  });
+});

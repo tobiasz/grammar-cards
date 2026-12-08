@@ -1,0 +1,22 @@
+# Monthly energy bills kept as a list in an attribute: newest first, grouped by the year they were issued in, with
+# each year's sums and number of bills, the current year open. Amounts have two fixed decimals and their thousands
+# grouped in every language; an unpaid bill shows in the theme's error color. On a narrow card the number and VAT
+# columns hide and their values move to a line under each row.
+type: custom:table-grammar-card
+name: Energy bills
+icon: mdi:receipt-text-outline
+data:
+  bills:
+    list: sensor.energy_bills
+    attribute: bills
+    fields: {t: issued}   # the issue date is the row's time: it gives the `year` field the groups use
+columns:
+  - {value: t, label: Issued, format: d.MM.yyyy}
+  - {value: number, label: Number, hide_below: 520}
+  - {value: energy, label: Energy, unit: kWh, precision: 0, aggregate: sum}
+  - {value: vat, label: VAT, unit: €, precision: 2, aggregate: sum, hide_below: 440}
+  - {value: gross, label: Amount, unit: €, precision: 2, aggregate: sum, strong: true, color: "= d.paid ? null : 'error'"}
+sort: {by: t, order: desc}
+group_by: {by: year, open: first, count: [bill, bills]}
+footer: true
+digit_grouping: always

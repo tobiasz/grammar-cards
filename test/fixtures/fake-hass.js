@@ -16,7 +16,9 @@
 // Lists in attributes, as integrations keep them: a Nordpool-style price sensor (raw_today / raw_tomorrow of
 // {start, end, value}, tomorrow from 13:00), a price map {"<ISO time>": value}, a tariff with local times without
 // offset ({dtime: "2026-12-06 00:15:00", price}) and Solcast-style PV forecasts (detailedForecast). A month forecast
-// sensor projects the house energy of the month so far onto the whole month (a `state:` dataset).
+// sensor projects the house energy of the month so far onto the whole month (a `state:` dataset). Two lists without
+// a time axis, for tables: monthly energy bills (2024-01 to 2026-11, oldest first, dates as text) and the energy and
+// cost of every year since 2018; both are fixed, whatever the clock.
 // Every websocket message is recorded in `hass.calls`; running forecast subscriptions in `hass.subscriptions`.
 
 const MIN = 6e4;
@@ -261,6 +263,30 @@ const FORECASTS = {
   }),
 };
 
+// --- Bills ----------------------------------------------------------------------------------------------------
+
+// Monthly bills of an energy supplier: more energy in winter, a fixed fee, 23 % VAT; the last one is not paid yet.
+const BILLS = (() => {
+  const out = [];
+  for (let k = 0; k < 35; k += 1) {
+    const y = 2024 + Math.floor(k / 12);
+    const m = (k % 12) + 1;
+    const energy = round(260 + 110 * Math.cos((2 * Math.PI * (m - 1)) / 12) + 40 * (hash(71, k) - 0.5), 1);
+    const net = round(energy * 0.21 + 9.5, 2);
+    const vat = round(net * 0.23, 2);
+    const issued = m === 12 ? `${y + 1}-01-05` : `${y}-${pad(m + 1)}-05`;
+    out.push({ number: `E/${y}/${pad(m)}`, month: `${y}-${pad(m)}`, issued, energy, net, vat, gross: round(net + vat, 2), paid: k < 34 });
+  }
+  return out;
+})();
+
+// The energy and cost of each year (2026 so far).
+const YEARS = Array.from({ length: 9 }, (_, k) => {
+  const year = 2018 + k;
+  const energy = Math.round((year === 2026 ? 2700 : 2950) + 600 * hash(72, k));
+  return { year, energy, cost: round(energy * (0.14 + 0.012 * k), 2) };
+});
+
 // --- Entities -------------------------------------------------------------------------------------------------
 
 const POWER_STEP = 2 * MIN;
@@ -317,6 +343,14 @@ function entities() {
     'sensor.house_energy_month_forecast': {
       step: H, monthForecast: 'sensor.house_energy',
       attributes: { friendly_name: 'House energy this month, forecast', unit_of_measurement: 'kWh', device_class: 'energy' },
+    },
+    'sensor.energy_bills': {
+      step: D, value: () => BILLS[BILLS.length - 1].gross,
+      attributes: { friendly_name: 'Energy bills', unit_of_measurement: '€', bills: BILLS },
+    },
+    'sensor.energy_by_year': {
+      step: D, value: () => YEARS[YEARS.length - 1].energy,
+      attributes: { friendly_name: 'Energy by year', unit_of_measurement: 'kWh', years: YEARS },
     },
     'weather.home': {
       step: H, value: condition, forecast: FORECASTS,

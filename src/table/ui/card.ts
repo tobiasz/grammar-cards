@@ -1,0 +1,222 @@
+// The Home Assistant card element: lifecycle only. Data comes from the shared DataFeed (fetches, refreshes and
+// rebuilds without a query, see core/ui/data-feed.ts), every list item included (`items: 'all'`: a table shows the
+// whole list, `span` only limits history and statistics); the table from tableModel; header, styles and the table's
+// DOM live next to this file.
+//
+// - setConfig parses the config (a bad one throws: Home Assistant shows its error card), rebuilds the DOM, compiles
+//   the header and configures the feed, which drops the previous rows and fetches again; the feed draws through
+//   _render and fails through _showError.
+// - The user's sort (a header click) and open or closed groups are the card's: they survive refreshes and live
+//   updates, not setConfig.
+// - `hide_below` compares the card's width, measured by a ResizeObserver while the card is attached; a width that
+//   hides or shows a column draws again. Until the card has a width (laid out when attached, or measured), every
+//   column shows.
+// - A failed refresh keeps the last table and shows a small badge; the full error view is for "no table yet".
+//
+// Members starting with "_" are internal; the lifecycle tests read some of them.
+
+import { createFormatter } from '../../core/adapters/format.ts';
+import type { Hass } from '../../core/adapters/home-assistant.ts';
+import { chartWindow } from '../../core/domain/time.ts';
+import { DataFeed } from '../../core/ui/data-feed.ts';
+import { errorText } from '../../core/ui/error-text.ts';
+import { Header } from '../../core/ui/header.ts';
+import { nextSort, type ModelColumn, type ModelGroup, type TableModel, tableModel } from '../adapters/table-model.ts';
+import { hiddenColumns } from '../domain/cells.ts';
+import { type CardConfig, expressionEntities, parseTableConfig, type SortKey, type TableSpec } from '../domain/config.ts';
+import { CARD_TAG, CSS_PREFIX } from '../names.ts';
+import { TEMPLATE } from './styles.ts';
+import { renderTable } from './table-view.ts';
+
+// Rows of about this height (px) for getCardSize, which counts in units of 50 px.
+const ROW_HEIGHT = 33;
+
+export class TableGrammarCard extends HTMLElement {
+  _spec: TableSpec | null = null;
+  _hass: Hass | null = null;
+  _header: Header | null = null;
+  /** Fetches, refreshes and rebuilds the rows: they are drawn by _render, failures shown by _showError. */
+  readonly _feed = new DataFeed({ draw: () => this._render(), failed: (e) => this._showError(e) });
+  /** The table on screen, or null (none yet, or the error view). */
+  _model: TableModel | null = null;
+  /** The sort the user chose, or null: the config's. */
+  _sorting: SortKey[] | null = null;
+  /** Groups the user opened (true) or closed (false). */
+  _toggled = new Map<string, boolean>();
+  /** The card's width (px), or null before the first measurement. */
+  _width: number | null = null;
+  _resize: ResizeObserver | null = null;
+  /** The button to focus in the next drawn table ("sort:id", "group:id"). */
+  _focus: string | null = null;
+
+  static getStubConfig(): CardConfig {
+    return {
+      name: 'Energy bills',
+      data: { bills: { list: 'sensor.energy_bills', attribute: 'bills', fields: { t: 'issued' } } },
+      columns: [
+        { value: 't', label: 'Issued', format: 'date' },
+        { value: 'energy', label: 'Energy', unit: 'kWh', precision: 0, aggregate: 'sum' },
+        { value: 'gross', label: 'Amount', unit: '€', precision: 2, aggregate: 'sum', strong: true },
+      ],
+      sort: { by: 't', order: 'desc' },
+      limit: 12,
+    };
+  }
+
+  setConfig(raw: unknown): void {
+    const spec = parseTableConfig(raw);
+    const config = spec.config;
+    this._spec = spec;
+    this._sorting = null;
+    this._toggled = new Map();
+    this._build(config);
+    this._header?.render(this._hass);
+    // Rows of the previous config may not fit this one (other dataset names): the feed drops them.
+    this._feed.configure(config, {
+      window: (now) => chartWindow(config, now),
+      expressionEntities: expressionEntities(config),
+      items: 'all',
+    });
+  }
+
+  set hass(hass: Hass) {
+    const previous = this._hass;
+    this._hass = hass;
+    this._feed.setHass(hass);
+    if (!this._spec) return;
+    this._header?.render(hass);
+    // The user's language or number format changed: write the table again (new rows draw on their own).
+    if (previous && previous.locale !== hass.locale && this._model) this._render();
+  }
+
+  getCardSize(): number {
+    const header = this._spec && (this._spec.config.name || this._spec.config.icon) ? 1 : 0;
+    const m = this._model;
+    const rows = m ? (m.groups ? m.groups.reduce((n, g) => n + 1 + g.rows.length, 0) : m.rows.length) + (m.footer ? 1 : 0) : 3;
+    return header + Math.max(1, Math.ceil(((rows + 1) * ROW_HEIGHT) / 50));
+  }
+
+  getGridOptions(): { columns: string } {
+    return { columns: 'full' };
+  }
+
+  connectedCallback(): void {
+    // The width now, if the card is laid out already: a table drawn before the observer's first call already hides
+    // the columns it should.
+    this._width = this.clientWidth || this._width;
+    this._observe();
+    this._feed.attach();
+  }
+
+  disconnectedCallback(): void {
+    this._feed.detach();
+    this._resize?.disconnect();
+    this._resize = null;
+  }
+
+  _observe(): void {
+    if (this._resize || typeof ResizeObserver !== 'function') return;
+    this._resize = new ResizeObserver((entries) => {
+      const width = entries[entries.length - 1]?.contentRect.width;
+      if (width !== undefined) this._resized(width);
+    });
+    this._resize.observe(this);
+  }
+
+  /** A new card width: drawn again when it hides or shows a column. */
+  _resized(width: number): void {
+    const spec = this._spec;
+    const before = spec ? hiddenColumns(spec.columns, this._width) : null;
+    this._width = width > 0 ? width : null;
+    if (!spec || !before || !this._model) return;
+    const after = hiddenColumns(spec.columns, this._width);
+    if (after.size !== before.size || [...after].some((id) => !before.has(id))) this._render();
+  }
+
+  _part(selector: string): HTMLElement {
+    const node = this.shadowRoot?.querySelector<HTMLElement>(selector);
+    if (!node) throw new Error(`${CARD_TAG}: no ${selector} in the card`);
+    return node;
+  }
+
+  _build(c: CardConfig): void {
+    const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
+    this._model = null;
+    root.innerHTML = TEMPLATE;
+    this._part('.header').hidden = !c.name && !c.icon;
+    this._part('.name').textContent = c.name || '';
+    this._part('ha-icon').setAttribute('icon', c.icon || '');
+    this._part('.icon').style.display = c.icon ? '' : 'none';
+    if (c.icon_color) this.style.setProperty(`${CSS_PREFIX}-icon-color`, c.icon_color);
+    else this.style.removeProperty(`${CSS_PREFIX}-icon-color`);
+    // Header nodes are made once per config; render only sets their text.
+    this._header = new Header(c.header, this._part('.states'));
+  }
+
+  // Draws the kept rows of the shown dataset (detached too: the table is plain DOM, ready when attached).
+  _render(): void {
+    const spec = this._spec;
+    const data = this._feed.data;
+    if (!spec || !data || !this.shadowRoot) return;
+    const box = this._part('.table');
+    try {
+      const fmt = createFormatter(this._hass?.locale);
+      const model = tableModel({
+        spec,
+        rows: data[spec.dataset] ?? [],
+        fmt,
+        hass: this._hass,
+        range: this._feed.window,
+        sorting: this._sorting,
+        toggled: this._toggled,
+        hidden: hiddenColumns(spec.columns, this._width),
+        now: Date.now(),
+      });
+      box.className = 'table';
+      renderTable(box, model, { sort: (c) => this._sort(c), toggle: (g) => this._toggle(g) }, spec.config.name || '', this._focus);
+      this._focus = null;
+      this._model = model;
+      this._setBadge(this._feed.fetchError ?? this._feed.forecastError);
+    } catch (e) {
+      this._focus = null;
+      this._showError(e);
+    }
+  }
+
+  // A header click: that column's sort (or the other direction), drawn at once.
+  _sort(column: ModelColumn): void {
+    if (!this._spec) return;
+    this._sorting = nextSort(this._sorting ?? this._spec.sort, column);
+    this._focus = `sort:${column.id}`;
+    this._render();
+  }
+
+  // A group heading's click: the group opens or closes, drawn at once.
+  _toggle(group: ModelGroup): void {
+    this._toggled.set(group.id, !group.expanded);
+    this._focus = `group:${group.id}`;
+    this._render();
+  }
+
+  _setBadge(e: unknown): void {
+    const badge = this._part('.badge');
+    badge.hidden = !e;
+    badge.textContent = e ? `⚠ ${errorText(e)}` : '';
+    badge.title = e ? `${CARD_TAG}: ${errorText(e)}` : '';
+  }
+
+  // With a table on screen the error is a badge over it (a transient failure such as a Home Assistant restart must
+  // not wipe a working table); without one it replaces the table.
+  _showError(e: unknown): void {
+    console.error(CARD_TAG, e);
+    if (!this.shadowRoot) return;
+    if (this._model) {
+      this._setBadge(e);
+      return;
+    }
+    this._setBadge(null);
+    const box = this._part('.table');
+    box.className = 'table error';
+    box.textContent = `${CARD_TAG}: ${errorText(e)}`;
+  }
+}

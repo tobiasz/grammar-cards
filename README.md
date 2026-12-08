@@ -17,7 +17,8 @@ Documentation, examples and issues of a card are in its repository; their source
 src/core/        what every card needs: datasets (`data:`) and their checks, fetching from Home Assistant, the
                  pipeline, formatting in the user's locale, the header
 src/chart/       the chart card
-test/            mirrors src/ (test/core, test/chart), with a fake Home Assistant in test/fixtures
+src/table/       the table card (not released yet)
+test/            mirrors src/ (test/core, test/chart, test/table), with a fake Home Assistant in test/fixtures
 hacs/<card>/     what the card's HACS repository holds: README, MIGRATION, examples, images, hacs.json
 demo/            every chart example in a page, light and dark, for screenshots
 scripts/         publish.mjs: docs and releases to a card's repository
