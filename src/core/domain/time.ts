@@ -160,6 +160,69 @@ export function addCalendar(t: number, d: CalendarDuration, sign: 1 | -1 = 1): n
   return addDuration(addMonths(t, sign * d.months), sign * d.ms);
 }
 
+// --- Checks of the options read as durations (setConfig) ----------------------------------------------------------
+
+/**
+ * What an option takes: a `length` (unsigned: a span), an `offset` (signed or not), a `step` (unsigned and more than
+ * no time: a resample bucket) or an `interval` (unsigned, of a fixed length: no months or years; the refresh).
+ */
+export type DurationKind = 'length' | 'offset' | 'step' | 'interval';
+
+const DURATION_HELP: Readonly<Record<DurationKind, string>> = {
+  length: 's, min, h, d, w, mo, y: 1mo, 24h, 30d',
+  offset: 's, min, h, d, w, mo, y, with a sign: -1d, -1mo, +2h',
+  step: 's, min, h, d, w, mo, y, more than 0: 15min, 1h, 1mo',
+  interval: 's, min, h, d, w: 30s, 5min, 1h',
+};
+
+const quote = (v: unknown): string => JSON.stringify(v) ?? String(v);
+// An option without a value (`span:` in YAML reads null) is an option not set.
+const isSet = (v: unknown): boolean => v !== undefined && v !== null;
+
+/**
+ * The option `path` (`span`, `dataset "a": offset`) as a duration of its kind: a value the readers above would
+ * replace by their default (a text that does not parse, a number, a sign on a length, a month on the refresh) is an
+ * error that names the option and the value. Not set (undefined, null) is not checked.
+ */
+export function checkDuration(path: string, value: unknown, kind: DurationKind): void {
+  if (!isSet(value)) return;
+  const d = typeof value === 'string' ? durationParts(value) : null;
+  const ok = d !== null && (kind === 'offset' || (!d.sign
+    && (kind !== 'step' || !isNoDuration(d.duration))
+    && (kind !== 'interval' || !d.duration.months)));
+  if (!ok) throw new Error(`${path}: ${quote(value)} is not a duration (${DURATION_HELP[kind]})`);
+}
+
+/** The options of a card config read as durations: its window and its refresh interval. */
+export interface TimeOptionsConfig extends WindowConfig {
+  refresh?: Duration | false;
+}
+
+/**
+ * The checks setConfig makes on `span` (a duration, or {length, start, end, offset}), `graph_span` and `refresh`
+ * (a duration of a fixed length, or false), in every card of the family. A dataset's own `span`, `offset` and
+ * `resample` are checkDatasets'.
+ */
+export function checkTimeOptions(config: TimeOptionsConfig): void {
+  const span: unknown = config.span;
+  if (span !== null && typeof span === 'object' && !Array.isArray(span)) {
+    const o = span as Readonly<Record<string, unknown>>;
+    checkDuration('span.length', o['length'], 'length');
+    for (const key of ['start', 'end'] as const) {
+      // chartWindow ignores an empty one; any other value that is no period would fail there.
+      const unit = o[key];
+      if (unit && !(PERIOD_UNITS as readonly unknown[]).includes(unit)) {
+        throw new Error(`span.${key}: ${quote(unit)} is not a period (${PERIOD_UNITS.join(', ')})`);
+      }
+    }
+    checkDuration('span.offset', o['offset'], 'offset');
+  } else {
+    checkDuration('span', span, 'length');
+  }
+  checkDuration('graph_span', config.graph_span, 'length');
+  if (config.refresh !== false) checkDuration('refresh', config.refresh, 'interval');
+}
+
 // --- Times in data (list items, forecasts) ------------------------------------------------------------------------
 
 // "2026-12-06", "2026-12-06T10:15", "2026-12-06 10:15:00.5", each time optionally with "Z" or an offset.

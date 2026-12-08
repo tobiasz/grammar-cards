@@ -9,7 +9,8 @@
 // (`label:` in YAML, which reads null) is an option not set, everywhere.
 //
 // The `data:` option is the shared datasets.ts (with its checks), header items are header.ts; `span`, `refresh` and
-// `live` mean what they mean in every card of the family (core/ui/data-feed.ts).
+// `live` mean what they mean in every card of the family (core/ui/data-feed.ts); every card checks `span` and
+// `refresh` the same way (checkTimeOptions, core/domain/time.ts).
 
 import { checkDatasets, datasetExpressions, type DatasetsConfig } from '../../core/domain/datasets.ts';
 import { compileExpression, entitiesReadIn, type Expression, type ExpressionFormat, isExpression } from '../../core/domain/expression.ts';
@@ -17,7 +18,9 @@ import type { HeaderItemConfig } from '../../core/domain/header.ts';
 import { isRecord, ownValue } from '../../core/domain/objects.ts';
 import { parseRange, type RangeConfig, type RangeSpec } from '../../core/domain/range.ts';
 import type { Row, TimeFields } from '../../core/domain/rows.ts';
-import { type Duration, hasTimePatternToken, type SpanConfig, TIME_PATTERN_TOKENS } from '../../core/domain/time.ts';
+import {
+  checkTimeOptions, type Duration, hasTimePatternToken, type SpanConfig, TIME_PATTERN_TOKENS,
+} from '../../core/domain/time.ts';
 
 // --- Vocabulary --------------------------------------------------------------------------------------------------
 
@@ -237,6 +240,7 @@ export function parseTableConfig(raw: unknown): TableSpec {
   // The trust boundary: past these checks the config is read as typed.
   const config = raw as CardConfig;
   if (!isRecord(config.data)) throw new Error('Missing `data:` (datasets)');
+  checkTimeOptions(config);
   checkDatasets(config.data);
   const names = Object.keys(config.data);
   if (!names.length) throw new Error('data: needs a dataset');

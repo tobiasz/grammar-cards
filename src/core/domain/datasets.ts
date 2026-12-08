@@ -8,7 +8,8 @@
 import type { Expression } from './expression.ts';
 import { isRecord, ownValue } from './objects.ts';
 import {
-  type CalendarDuration, calendarDuration, calendarOffset, DAY, type Duration, HOUR, isNoDuration, MINUTE, WEEK,
+  type CalendarDuration, calendarDuration, calendarOffset, checkDuration, DAY, type Duration, HOUR, isNoDuration,
+  MINUTE, WEEK,
 } from './time.ts';
 
 /** One entity, a list of entities (long rows with `series`) or a map column → entity (wide rows). */
@@ -104,6 +105,7 @@ export type DatasetsConfig = Readonly<Record<string, DatasetConfig>>;
 
 const SOURCES = ['history', 'statistics', 'rows', 'list', 'forecast', 'state'] as const;
 export type SourceKind = (typeof SOURCES)[number] | 'from';
+const SOURCE_LIST = `${SOURCES.join(', ')} or from`;
 /** Options of a derived dataset (`from:`); everything else shapes a source's rows. */
 const DERIVED_OPTIONS: readonly string[] = ['from', 'filter', 'pipeline', 'names', 'unit', 'units'];
 
@@ -125,12 +127,17 @@ export function fromKeys(dataset: DatasetConfig | undefined): string[] {
 
 const quote = (v: unknown): string => JSON.stringify(v) ?? String(v);
 
-/** The problems setConfig reports for `data:`: conflicting sources, unknown or cyclic `from:`, missing options. */
+/**
+ * The problems setConfig reports for `data:`: no source or conflicting ones, unknown or cyclic `from:`, missing
+ * options, and a `span`, `offset` or `resample` that is no duration.
+ */
 export function checkDatasets(datasets: DatasetsConfig | undefined): void {
   if (!isRecord(datasets)) return;
   for (const [key, dataset] of Object.entries(datasets)) {
     if (!isRecord(dataset)) throw new Error(`dataset "${key}": expected a mapping of options`);
     const d = dataset as DatasetConfig;
+    // A dataset whose rows come from nowhere would stay empty (`{entity: sensor.a}`, `history:` without a value).
+    if (sourceOf(d) === null) throw new Error(`dataset "${key}": no source: give one of ${SOURCE_LIST}`);
     const given = SOURCES.filter((s) => d[s] !== undefined);
     const exclusive = given.filter((s) => s === 'list' || s === 'forecast' || s === 'state');
     if (d.from !== undefined) {
@@ -166,8 +173,19 @@ export function checkDatasets(datasets: DatasetsConfig | undefined): void {
       throw new Error(`dataset "${key}": fields: maps output fields to item keys or "= expressions"`);
     }
     checkPipelineNames(key, d.pipeline);
+    checkDuration(`dataset "${key}": span`, d.span, 'length');
+    checkDuration(`dataset "${key}": offset`, d.offset, 'offset');
+    checkResample(key, d.resample);
   }
   datasetOrder(datasets);
+}
+
+// `resample: 15min` or {every, func, fill}: the bucket length, when given, is a duration (resampleOptions would
+// read anything else as 15 min). `false` is no resample, as it always was.
+function checkResample(key: string, resample: unknown): void {
+  if (resample === false) return;
+  if (isRecord(resample)) checkDuration(`dataset "${key}": resample.every`, resample['every'], 'step');
+  else checkDuration(`dataset "${key}": resample`, resample, 'step');
 }
 
 // The shape of `pipeline:` and its transform names; the options are checked when the steps run (domain/pipeline.ts).

@@ -562,6 +562,20 @@ describe('months and years', () => {
     assert.deepEqual(domainOf(sceneOf(builder(config('year'), data, years)), 'x'), [2024, 2025, 2026]);
   });
 
+  it('keeps a list item\u2019s own month or hour on a category axis, and the slots for derived ones', () => {
+    const list = (x: string, data: Datasets): readonly unknown[] => domainOf(sceneOf(builder(
+      { data: { b: { list: 'sensor.bills', attribute: 'bills', fields: { t: 'issued' } } }, marks: [{ barY: { data: 'b', x, y: 'v' } }] },
+      data,
+      YEAR,
+    )), 'x');
+    // The items' own `month` (the billing month, as text) wins over the derived one: their values, not the window's.
+    const own = { b: [{ month: '2025-12', v: 1 }, { month: '2026-01', v: 2 }] };
+    assert.deepEqual(list('month', own), ['2025-12', '2026-01']);
+    // Derived months, and own hours that are hours of the day, keep a slot for every one.
+    assert.equal(list('month', { b: [{ month: PL.month(new Date(2026, 1, 1)), v: 1 }] }).length, 12);
+    assert.equal(list('hour', { b: [{ hour: 7, v: 1 }] }).length, 24);
+  });
+
   it('formats day, month and year slots by a time pattern', () => {
     const bars = (x: string, format: string, range: ChartWindow): string[] => ticksOf(sceneOf(builder(
       { data: { e: { statistics: 'sensor.t', period: 'day' } }, marks: [{ barY: { x, y: 'v' } }], scales: { x: { format } } },

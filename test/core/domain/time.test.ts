@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  addCalendar, addDuration, addMonths, calendarDuration, calendarOffset, chartWindow, parseDuration, parseTime,
-  type SpanConfig, windowWords,
+  addCalendar, addDuration, addMonths, calendarDuration, calendarOffset, chartWindow, checkDuration, checkTimeOptions,
+  parseDuration, parseTime, type SpanConfig, type TimeOptionsConfig, windowWords,
 } from '../../../src/core/domain/time.ts';
 
 const MIN = 6e4;
@@ -42,6 +42,55 @@ describe('duration parsing', () => {
     // A month has no fixed length in ms.
     assert.equal(parseDuration('1mo', 42), 42);
     assert.equal(parseDuration('15m', 0), 15 * MIN);
+  });
+});
+
+describe('duration checks (setConfig)', () => {
+  it('accepts what the readers read, of each kind, and options not set', () => {
+    for (const v of ['24h', '1mo', '12mo', '1y', '1.5h', '7 d', ' 30min ', '15m', '0h']) assert.doesNotThrow(() => checkDuration('span', v, 'length'), v);
+    for (const v of ['-1d', '+2h', '-1y', '30min', '0d']) assert.doesNotThrow(() => checkDuration('offset', v, 'offset'), v);
+    for (const v of ['15min', '1h', '1mo', '1y']) assert.doesNotThrow(() => checkDuration('resample', v, 'step'), v);
+    for (const v of ['10s', '5min', '1h', '30d', '0s']) assert.doesNotThrow(() => checkDuration('refresh', v, 'interval'), v);
+    for (const kind of ['length', 'offset', 'step', 'interval'] as const) {
+      assert.doesNotThrow(() => checkDuration('x', undefined, kind));
+      assert.doesNotThrow(() => checkDuration('x', null, kind), 'an option without a value is not set');
+    }
+  });
+
+  it('rejects a value the readers would replace by their default, naming the option and the value', () => {
+    assert.throws(() => checkDuration('span', '1month', 'length'), /^Error: span: "1month" is not a duration \(s, min, h, d, w, mo, y: 1mo, 24h, 30d\)$/);
+    for (const v of ['1 hour', '5minutes', '24', 'h', '', '1.5mo', '-24h', '+1d']) {
+      assert.throws(() => checkDuration('span', v, 'length'), new RegExp(`^Error: span: ${JSON.stringify(v).replace(/[.+]/g, '\\$&')} is not a duration`), v);
+    }
+    for (const v of [24, true, ['24h'], { length: '24h' }]) assert.throws(() => checkDuration('span', v, 'length'), /span: .* is not a duration/, JSON.stringify(v));
+    assert.throws(() => checkDuration('dataset "a": offset', '-1month', 'offset'),
+      /^Error: dataset "a": offset: "-1month" is not a duration \(s, min, h, d, w, mo, y, with a sign: -1d, -1mo, \+2h\)$/);
+    assert.throws(() => checkDuration('offset', 0, 'offset'), /offset: 0 is not a duration/);
+    assert.throws(() => checkDuration('resample', '0min', 'step'), /^Error: resample: "0min" is not a duration \(s, min, h, d, w, mo, y, more than 0: 15min, 1h, 1mo\)$/);
+    assert.throws(() => checkDuration('refresh', '1mo', 'interval'), /^Error: refresh: "1mo" is not a duration \(s, min, h, d, w: 30s, 5min, 1h\)$/);
+    assert.throws(() => checkDuration('refresh', '1y', 'interval'), /refresh: "1y" is not a duration/);
+    assert.throws(() => checkDuration('refresh', '-5min', 'interval'), /refresh: "-5min" is not a duration/);
+  });
+
+  it('checks span (a duration or its mapping), graph_span and refresh of a card', () => {
+    const check = (config: unknown): void => checkTimeOptions(config as TimeOptionsConfig);
+    for (const config of [
+      {}, { span: '24h' }, { span: '12mo' }, { span: null }, { span: {} }, { span: { start: 'day' } },
+      { span: { length: '24h', start: 'day', offset: '-1d' } }, { span: { length: '1y', end: 'month' } },
+      { span: { length: '48h', offset: '+24h' } }, { span: { length: '7d', start: '', end: null } },
+      { graph_span: '30d', span: { end: 'day' } }, { refresh: false }, { refresh: '30s' }, { refresh: null },
+    ]) assert.doesNotThrow(() => check(config), JSON.stringify(config));
+    assert.throws(() => check({ span: '1month' }), /^Error: span: "1month" is not a duration \(s, min, h, d, w, mo, y: 1mo, 24h, 30d\)$/);
+    assert.throws(() => check({ span: '-24h' }), /^Error: span: "-24h" is not a duration/);
+    assert.throws(() => check({ span: 24 }), /^Error: span: 24 is not a duration/);
+    assert.throws(() => check({ span: { length: '1 hour', start: 'day' } }), /^Error: span\.length: "1 hour" is not a duration/);
+    assert.throws(() => check({ span: { length: '24h', offset: '-1month' } }), /^Error: span\.offset: "-1month" is not a duration/);
+    assert.throws(() => check({ span: { length: '24h', start: 'today' } }), /^Error: span\.start: "today" is not a period \(minute, hour, day, week, month, year\)$/);
+    assert.throws(() => check({ span: { length: '24h', end: 'days' } }), /^Error: span\.end: "days" is not a period/);
+    assert.throws(() => check({ graph_span: '1 day' }), /^Error: graph_span: "1 day" is not a duration/);
+    assert.throws(() => check({ refresh: '5minutes' }), /^Error: refresh: "5minutes" is not a duration \(s, min, h, d, w: 30s, 5min, 1h\)$/);
+    assert.throws(() => check({ refresh: true }), /^Error: refresh: true is not a duration/);
+    assert.throws(() => check({ refresh: 0 }), /^Error: refresh: 0 is not a duration/);
   });
 });
 

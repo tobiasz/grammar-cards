@@ -23,6 +23,19 @@ describe('table config', () => {
     throws({ columns: [] }, 'columns: expected a list of columns');
     throws({ columns: 'number' }, 'columns: expected a list of columns');
     assert.throws(() => parseTableConfig({ data: { a: { list: 'sensor.x', from: 'b' } }, columns: ['v'] }), /dataset "a"/);
+    assert.throws(() => parseTableConfig({ data: { a: { entity: 'sensor.x' } }, columns: ['v'] }),
+      { message: 'dataset "a": no source: give one of history, statistics, rows, list, forecast, state or from' });
+    throws({ data: { a: { history: 'sensor.x', resample: '1 hour' } } }, 'dataset "a": resample: "1 hour" is not a duration (s, min, h, d, w, mo, y, more than 0: 15min, 1h, 1mo)');
+  });
+
+  it('checks span and refresh as every card of the family does', () => {
+    for (const extra of [{ span: '12mo' }, { span: { length: '12mo', end: 'month' } }, { span: null }, { refresh: false }, { refresh: '1h' }]) {
+      assert.doesNotThrow(() => parse(extra), JSON.stringify(extra));
+    }
+    throws({ span: '1month' }, 'span: "1month" is not a duration (s, min, h, d, w, mo, y: 1mo, 24h, 30d)');
+    throws({ span: { length: '1 year', end: 'month' } }, /^span\.length: "1 year" is not a duration/);
+    throws({ span: { length: '12mo', end: 'months' } }, /^span\.end: "months" is not a period/);
+    throws({ refresh: '1mo' }, 'refresh: "1mo" is not a duration (s, min, h, d, w: 30s, 5min, 1h)');
   });
 
   it('reads a column: a field for short, its id, label and options with one meaning each', () => {

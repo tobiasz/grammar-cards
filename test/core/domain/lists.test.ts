@@ -69,6 +69,25 @@ describe('itemRows', () => {
     assert.deepEqual([row?.['start'], row?.['value'], row?.['area']], [iso(start), 0.25, 'PL']);
   });
 
+  it('keeps an item key named like a derived field: the item\u2019s own value wins, the derived one fills in without it', () => {
+    const start = START + 10 * H;
+    const own = { start: iso(start), value: 1, hour: 'peak', day: 'Mon', weekday: 7, month: '2024-01', year: 2024, date: '2026-12-01' };
+    const [row] = rows([own]);
+    assert.deepEqual(Object.keys(row ?? {}), ['t', 'v', 'hour', 'day', 'weekday', 'month', 'year', 'date', 'entity', 'series', 'start', 'value'], 'in the place of the derived fields');
+    assert.deepEqual(['hour', 'day', 'weekday', 'month', 'year', 'date'].map((k) => row?.[k]), ['peak', 'Mon', 7, '2024-01', 2024, '2026-12-01']);
+    const [some] = rows([{ start: iso(start), value: 1, month: '2024-01', hour: null }]);
+    assert.deepEqual([some?.['month'], some?.['hour'], some?.['year'], some?.['day']], ['2024-01', null, 2026, '6.12'], 'only the keys the item has');
+    const [none] = rows([{ start: iso(start), value: 1 }]);
+    assert.deepEqual([none?.['month'], none?.['hour']], ['gru 2026', 10]);
+    // `fields` still come first, and entity / series are still the card's.
+    const fields = compileFields({ t: 'start', v: 'value', month: '= d.month.slice(0, 4)' });
+    const [mapped] = rows([{ ...own, entity: 'sensor.other', series: 'Other' }], { fields });
+    assert.deepEqual([mapped?.['month'], mapped?.['year'], mapped?.['entity'], mapped?.['series']], ['2024', 2024, 'sensor.price', 'Price']);
+    // An object map of objects (tables): the value's own key too.
+    const [entry] = rows(attributeItems({ '2026-11': { month: 'November', net: 1 } }), { fields: compileFields(undefined), bounds: null });
+    assert.deepEqual([entry?.['month'], entry?.['year'], entry?.['net']], ['November', 2026, 1]);
+  });
+
   it('maps fields by expression over the item, and copied keys never overwrite mapped ones', () => {
     const fields = compileFields({ t: 'period_start', v: '= d.pv_estimate * 1000', series: "= d.kind ?? 'forecast'", hour: '= 99' });
     const out = rows([

@@ -13,7 +13,7 @@ import { entitiesReadIn, type Expression } from '../../core/domain/expression.ts
 import type { HeaderItemConfig } from '../../core/domain/header.ts';
 import { isRecord } from '../../core/domain/objects.ts';
 import { parseRange, type RangeConfig } from '../../core/domain/range.ts';
-import type { Duration, SpanConfig } from '../../core/domain/time.ts';
+import { checkTimeOptions, type Duration, type SpanConfig } from '../../core/domain/time.ts';
 
 // --- Marks -------------------------------------------------------------------------------------------------------
 
@@ -371,16 +371,37 @@ export interface CardConfig {
   range?: RangeConfig;
 }
 
+// Options of other chart cards that people (and AI assistants) bring along, with the card they come from: without
+// `data:`, the error says so rather than only that `data:` is missing.
+const FOREIGN_OPTIONS: readonly (readonly [option: string, origin: string])[] = [
+  ['series', 'apexcharts-card syntax'],
+  ['entities', 'mini-graph-card and history graph syntax'],
+  ['entity', 'the syntax of one-entity cards (sensor, gauge)'],
+];
+const MIGRATION_URL = 'https://github.com/tobiasz/chart-grammar-card/blob/main/MIGRATION.md';
+
+// The error for a config without `data:` (and without a definition).
+function missingData(config: Readonly<Record<string, unknown>>): Error {
+  const foreign = FOREIGN_OPTIONS.find(([option]) => Object.hasOwn(config, option) && config[option] != null);
+  if (!foreign) return new Error('Missing `data:` (datasets)');
+  const [option, origin] = foreign;
+  const where = option === 'entity' ? 'a top-level `entity:`' : `\`${option}:\``;
+  return new Error(`${where} is ${origin}: this card takes datasets (\`data:\`) and layers (\`marks:\`), `
+    + `see ${MIGRATION_URL}`);
+}
+
 /**
- * The checks setConfig makes before anything else: a config, with datasets and marks (or a definition), and
- * datasets that make sense on their own (see checkDatasets). Pipeline steps are checked when they run.
+ * The checks setConfig makes before anything else: a config, with datasets and marks (or a definition), datasets
+ * that make sense on their own (see checkDatasets) and durations that are durations (checkTimeOptions). Pipeline
+ * steps are checked when they run.
  */
 export function parseCardConfig(raw: unknown): CardConfig {
   if (!raw) throw new Error('Invalid configuration');
   // The trust boundary: past these checks the config is read as typed, defensively where it matters.
   const config = raw as CardConfig;
-  if (!config.data && !config.definition) throw new Error('Missing `data:` (datasets)');
+  if (!config.data && !config.definition) throw missingData(config as Readonly<Record<string, unknown>>);
   if (!config.marks && !config.definition) throw new Error('Missing `marks:` (chart layers)');
+  checkTimeOptions(config);
   checkDatasets(config.data);
   checkAccessibility(config.accessibility);
   highlightMode(config);

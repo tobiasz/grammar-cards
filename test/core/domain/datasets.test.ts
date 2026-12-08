@@ -69,6 +69,36 @@ describe('dataset checks', () => {
       /dataset "a", pipeline step 2: unknown transform "movingAverage" \(rollingWindow, cumulative, normalize, binX, binY, binTimeX, groupBy, rank, select, fold, stackRowsY, waterfall\)/);
     assert.throws(() => check({ a: { history: 'sensor.a', pipeline: [{}] } }), /pipeline step 1: a step is one transform/);
   });
+
+  it('rejects a dataset without a source, which would stay empty', () => {
+    const message = /^Error: dataset "x": no source: give one of history, statistics, rows, list, forecast, state or from$/;
+    for (const dataset of [{}, { entity: 'sensor.a' }, { entities: ['sensor.a'] }, { history: null }, { history: '' }, { attribute: 'x', fields: { t: 'start' } }]) {
+      assert.throws(() => check({ a: { history: 'sensor.a' }, x: dataset }), message, JSON.stringify(dataset));
+    }
+    // Every source counts, an empty list of rows too.
+    for (const source of ['history', 'statistics', 'state', 'forecast']) assert.doesNotThrow(() => check({ x: { [source]: 'sensor.a' } }), source);
+    assert.doesNotThrow(() => check({ x: { list: 'sensor.a', attribute: 'x' }, r: { rows: [] }, d: { from: 'r' } }));
+  });
+
+  it('rejects a dataset span, offset or resample that is no duration, naming the dataset and the option', () => {
+    assert.doesNotThrow(() => check({
+      a: { history: 'sensor.a', span: '7d', offset: '-1y', resample: '15min' },
+      b: { history: 'sensor.a', offset: '+24h', resample: { every: '1mo', func: 'max' } },
+      c: { history: 'sensor.a', resample: { func: 'sum' }, span: null, offset: null },
+      d: { history: 'sensor.a', resample: false },
+      e: { statistics: 'sensor.a', offset: '30min', span: '12mo' },
+    }));
+    assert.throws(() => check({ a: { history: 'sensor.a', span: '1month' } }),
+      /^Error: dataset "a": span: "1month" is not a duration \(s, min, h, d, w, mo, y: 1mo, 24h, 30d\)$/);
+    assert.throws(() => check({ a: { history: 'sensor.a', span: '-7d' } }), /^Error: dataset "a": span: "-7d" is not a duration/);
+    assert.throws(() => check({ a: { history: 'sensor.a', offset: '-1 day' } }),
+      /^Error: dataset "a": offset: "-1 day" is not a duration \(s, min, h, d, w, mo, y, with a sign: -1d, -1mo, \+2h\)$/);
+    assert.throws(() => check({ a: { history: 'sensor.a', resample: '15 minutes' } }), /^Error: dataset "a": resample: "15 minutes" is not a duration/);
+    assert.throws(() => check({ a: { history: 'sensor.a', resample: '0min' } }), /^Error: dataset "a": resample: "0min" is not a duration \(.*more than 0/);
+    assert.throws(() => check({ a: { history: 'sensor.a', resample: { every: '1hour', func: 'avg' } } }),
+      /^Error: dataset "a": resample\.every: "1hour" is not a duration/);
+    assert.throws(() => check({ a: { history: 'sensor.a', resample: true } }), /^Error: dataset "a": resample: true is not a duration/);
+  });
 });
 
 describe('dataset readers', () => {

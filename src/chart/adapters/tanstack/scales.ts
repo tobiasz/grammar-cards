@@ -243,8 +243,17 @@ interface DerivedSlots {
 // Full category domain for the derived fields of fetched rows (history / statistics): every hour, every weekday
 // from Monday, every local day, month and year the window touches (a rolling 7 d window that does not start at
 // midnight touches 8 days, a rolling 12 months 13 months), with or without data. Fields of `rows` / `values` /
-// literal data are the user's own values.
+// literal data are the user's own values, and so are a list item's own keys of those names (`month: "2024-01"`
+// wins over the derived month, core/domain/lists.ts): values none of which is a slot are not derived ones.
 function derivedSlots(ctx: CardContext, found: AxisSample | null): DerivedSlots | null {
+  const slots = windowSlots(ctx, found);
+  if (!slots || !found) return null;
+  const known = new Set(slots.values);
+  return found.values.some((v) => known.has(v)) ? slots : null;
+}
+
+// The slots of a derived field over the window, for fetched rows (see derivedSlots).
+function windowSlots(ctx: CardContext, found: AxisSample | null): DerivedSlots | null {
   if (!found || !isFetchedDataset(ctx.config.data, found.key)) return null;
   const { field } = found;
   if (field === 'hour') return { values: [...Array(24).keys()], dates: null };
@@ -270,7 +279,7 @@ function periods({ start, end }: ChartWindow, unit: 'day' | 'month' | 'year', la
 
 // The derived `hour` of fetched rows (history / statistics) on the scale: the user's own rows keep their extent.
 function isDerivedHour(ctx: CardContext, found: AxisSample | null): boolean {
-  return found?.field === 'hour' && isFetchedDataset(ctx.config.data, found.key);
+  return found?.field === 'hour' && derivedSlots(ctx, found) !== null;
 }
 
 // `domain: [0, null]` (end from the data) or `["= min - 5", "= max + 5"]` (expressions over the data extent of the

@@ -1,5 +1,6 @@
-// The checks setConfig makes (parseCardConfig): datasets (their own checks are datasets.test.ts), `accessibility:`,
-// `highlight:`, `interactions:` and `legend:`; the entities the config's expressions read by name.
+// The checks setConfig makes (parseCardConfig): datasets (their own checks are datasets.test.ts), durations (their
+// own are time.test.ts), habits of other cards, `accessibility:`, `highlight:`, `interactions:` and `legend:`; the
+// entities the config's expressions read by name.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
@@ -13,6 +14,21 @@ describe('datasets in the card config', () => {
   it('checks datasets at setConfig', () => {
     assert.throws(() => parseCardConfig(card({ a: { from: 'missing' } })), /dataset "a": from: no dataset "missing" in data:/);
     assert.throws(() => parseCardConfig(card({ a: { list: 'sensor.a' } })), /dataset "a": list: needs attribute:/);
+    assert.throws(() => parseCardConfig(card({ x: { entity: 'sensor.a' } })),
+      /^Error: dataset "x": no source: give one of history, statistics, rows, list, forecast, state or from$/);
+    assert.throws(() => parseCardConfig(card({ a: { history: 'sensor.a', offset: '-1month' } })), /^Error: dataset "a": offset: "-1month" is not a duration/);
+  });
+
+  it('checks the durations of the card: span, graph_span, refresh', () => {
+    const config = (options: Record<string, unknown>): unknown => ({ data: { a: { history: 'sensor.a' } }, marks: [], ...options });
+    for (const options of [{ span: '12mo' }, { span: { length: '24h', start: 'day', offset: '-1d' } }, { graph_span: '48h' }, { refresh: false }, { refresh: '30s' }]) {
+      assert.doesNotThrow(() => parseCardConfig(config(options)), JSON.stringify(options));
+    }
+    assert.throws(() => parseCardConfig(config({ span: '1month' })), /^Error: span: "1month" is not a duration \(s, min, h, d, w, mo, y: 1mo, 24h, 30d\)$/);
+    assert.throws(() => parseCardConfig(config({ span: '1 hour' })), /^Error: span: "1 hour" is not a duration/);
+    assert.throws(() => parseCardConfig(config({ span: { length: '7d', offset: '-1month' } })), /^Error: span\.offset: "-1month" is not a duration/);
+    assert.throws(() => parseCardConfig(config({ refresh: '5minutes' })), /^Error: refresh: "5minutes" is not a duration/);
+    assert.throws(() => parseCardConfig(config({ graph_span: '1day' })), /^Error: graph_span: "1day" is not a duration/);
   });
 
   it('finds the entities that expressions read by name, for live redraws', () => {
@@ -32,6 +48,27 @@ describe('datasets in the card config', () => {
     assert.deepEqual(expressionEntities(config), ['input_number.factor', 'input_number.fee', 'input_number.limit', 'input_number.target', 'sun.sun']);
     const built = { data: { a: { history: 'sensor.a', filter: "hass.states['sensor.' + room]" } }, marks: [] } as unknown as CardConfig;
     assert.deepEqual(expressionEntities(built), [], 'a name built at run time');
+  });
+});
+
+describe('habits of other cards', () => {
+  const url = 'https://github.com/tobiasz/chart-grammar-card/blob/main/MIGRATION.md';
+
+  it('names the card an option comes from when `data:` is missing', () => {
+    const message = '`series:` is apexcharts-card syntax: this card takes datasets (`data:`) and layers (`marks:`), see ' + url;
+    assert.throws(() => parseCardConfig({ series: [{ entity: 'sensor.a' }] }), (e: unknown) => e instanceof Error && e.message === message);
+    assert.throws(() => parseCardConfig({ entities: ['sensor.a'], marks: [] }), /^Error: `entities:` is mini-graph-card and history graph syntax: this card takes datasets/);
+    assert.throws(() => parseCardConfig({ entity: 'sensor.a', name: 'Power' }), /^Error: a top-level `entity:` is the syntax of one-entity cards \(sensor, gauge\): this card takes datasets/);
+    assert.throws(() => parseCardConfig({ series: [], entities: [] }), /^Error: `series:` is apexcharts-card syntax/, 'the first habit found');
+  });
+
+  it('keeps the plain messages without such an option, and ignores one next to data and marks', () => {
+    assert.throws(() => parseCardConfig({ marks: [] }), /^Error: Missing `data:` \(datasets\)$/);
+    assert.throws(() => parseCardConfig({ series: null, marks: [] }), /^Error: Missing `data:` \(datasets\)$/, 'an option without a value');
+    assert.throws(() => parseCardConfig({ data: { a: { history: 'sensor.a' } }, series: [] }), /^Error: Missing `marks:` \(chart layers\)$/);
+    const stray = { data: { a: { history: 'sensor.a' } }, marks: [], series: [{ entity: 'sensor.a' }], entities: ['sensor.a'], entity: 'sensor.a' };
+    assert.doesNotThrow(() => parseCardConfig(stray));
+    assert.doesNotThrow(() => parseCardConfig({ definition: 'return {marks: []}', entity: 'sensor.a' }));
   });
 });
 

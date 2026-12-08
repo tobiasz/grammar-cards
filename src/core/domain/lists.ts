@@ -3,13 +3,15 @@
 //   fields: {t: start, v: value, price: "= d.value * 100"}   # output field ← item key, or "= expression" over `d`
 //
 // A row holds the mapped fields first, then the fields derived from `t` (hour, day, weekday, month, year, date),
-// `entity` and `series`, then every other key of the item unchanged; none of them overwrites an earlier one. `t`,
-// and `start` / `end` when they are mapped, are times (parseTime). In a window (charts), a row without a valid time
-// is dropped, and rows are kept when `t` lies in the window [start, end) (an item at the window end belongs to the
-// next window), or, with `start` and `end` mapped, when the interval [start, end) overlaps it, sorted by `t`.
-// Without a window (tables), every item is a row, in list order; a time that is not valid is null. An entry of an
-// object map there also keeps its key as `key` and a text value as it is in `v` ({"Paper": "2026-12-09"} → key
-// "Paper", v "2026-12-09"), so a table shows them without `fields:`; in a window (charts) rows are as they were.
+// `entity` and `series`, then every other key of the item unchanged; none of them overwrites an earlier one. An item
+// key named like a derived field is the exception: the item's own value wins over the derived one (`month:
+// "2024-01"` stays "2024-01"), which fills in only for an item without that key. `t`, and `start` / `end` when they
+// are mapped, are times (parseTime). In a window (charts), a row without a valid time is dropped, and rows are kept
+// when `t` lies in the window [start, end) (an item at the window end belongs to the next window), or, with `start`
+// and `end` mapped, when the interval [start, end) overlaps it, sorted by `t`. Without a window (tables), every item
+// is a row, in list order; a time that is not valid is null. An entry of an object map there also keeps its key as
+// `key` and a text value as it is in `v` ({"Paper": "2026-12-09"} → key "Paper", v "2026-12-09"), so a table shows
+// them without `fields:`; in a window (charts) rows are as they were.
 
 import { compileFieldExpression, type ExpressionScope, isExpression, NO_SCOPE } from './expression.ts';
 import { hasOwn, isRecord, ownValue, setOwn } from './objects.ts';
@@ -110,7 +112,10 @@ export function itemRows(items: readonly Item[], o: ItemRowsOptions): Row[] {
     }
     if (o.bounds && (!valid || t === null || !inWindow(row, t, interval, o.bounds))) continue;
     if (mapped.has('v')) row['v'] = value(row['v']);
-    const derived = date ? Object.entries(timeFields(date, o.labels)) : [];
+    // The item's own key of a derived field's name wins over the field derived from `t` (see the top of this file).
+    const derived = date
+      ? Object.entries(timeFields(date, o.labels)).map(([key, v]): [string, unknown] => [key, hasOwn(item, key) ? ownValue(item, key) : v])
+      : [];
     const rest: [string, unknown][] = [...derived, ['entity', o.entity], ['series', o.series]];
     // An entry of an object map without a window: its key, and a text value as it is (see the top of this file).
     const mapKey = o.bounds ? undefined : mapKeys.get(item);

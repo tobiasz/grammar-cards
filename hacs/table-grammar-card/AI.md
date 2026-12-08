@@ -107,7 +107,8 @@ range: {group: house}               # follow the time range buttons of every car
 A column, `sort` and `group_by` read these fields by name:
 
 - `list:` with a list of objects: the `fields` first, then the time fields (see the last item), `entity` and
-  `series`, then every key of the item as it is. A later field never overwrites an earlier one.
+  `series`, then every key of the item as it is. A later field never overwrites an earlier one, except an item key
+  named like a time field: the item's own value wins over the time field.
 - `list:` with a map: one row per entry, in order. `key` is the key as text, `t` the key as a time when it is one, and
   `v` the value when it is a number or a text. When the value is an object, its keys are fields of the row
   (`{"2026-11": {paid: 147.6}}` gives `key: "2026-11"`, `t`, `paid`).
@@ -118,7 +119,7 @@ A column, `sort` and `group_by` read these fields by name:
 - `forecast:`: `t`, then the item's keys: `temperature`, `templow` (daily only), `precipitation`,
   `precipitation_probability`, `humidity`, `wind_speed`, `condition`. There is no `v`.
 - Rows with a time `t` also get `hour` (0–23), `day` ("12/6"), `weekday` ("Sun"), `month` ("Dec 2026"), `year`
-  (2026) and `date` (local midnight).
+  (2026) and `date` (local midnight), unless the item has a key of that name: then the field is the item's value.
 - A time is ISO 8601, a date `2026-12-05` (local midnight), a month `2026-11` (the 1st), a local time
   `2026-12-06 00:15`, or epoch seconds or milliseconds. Give a list item's time to `t` with `fields: {t: <key>}`.
 
@@ -168,10 +169,13 @@ A column, `sort` and `group_by` read these fields by name:
 - `limit: 0`, `limit: all`: `limit` is a whole number above 0. Leave it out for every row.
 - `sort: {by: t, direction: desc}`: only `by`, `order` and `desc` exist. `group_by` takes only `by`, `open`, `count`.
 - `open: last` or `open: true`: write `all`, `first` or `none`.
-- An item key named like a time field (`month`, `year`, `day`, `hour`, `weekday`, `date`) is hidden by that time field
-  when the row has a `t`. Rename it: `fields: {t: issued, billing_month: month}`.
+- An item key named like a time field (`month`, `year`, `day`, `hour`, `weekday`, `date`) is the item's own value,
+  not the one from `t`: bills with `month: "2024-01"` and `group_by: month` group by that text.
 - `group_by: year` on rows without `t`: there is no `year` field. Map the time with `fields: {t: <key>}`.
-- `list:` without `attribute:`, or two sources in one dataset (`list:` and `state:`): an error.
+- `list:` without `attribute:`, two sources in one dataset (`list:` and `state:`), or none (`{entity: sensor.x}`): an
+  error.
+- `span: 1month`, `span: 1 year`, `refresh: 5minutes`: an error that names the option (`span: "1month" is not a
+  duration`). Write `1mo`, `1y`, `5min`; `refresh` takes no `mo` or `y`.
 - `span` and a list: lists show every item whatever the span. Use `limit`, or a dataset
   `filter: "= +d.t >= range.now"` for future items only.
 - `digit_grouping` on a column of `year` or `hour`: not needed, they are never grouped ("2026").
