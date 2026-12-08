@@ -9,7 +9,7 @@ import { load } from 'js-yaml';
 import { createFakeHass } from '../test/fixtures/fake-hass.js';
 import '../dist/chart-grammar-card.js';
 
-// examples/*.yaml in page order (test/examples.test.js checks that the list is complete).
+// hacs/chart-grammar-card/examples/*.yaml in page order (test/chart/examples.test.ts checks that the list is complete).
 const EXAMPLES = [
   'humidity-and-humidifier.yaml',
   'solar-vs-house.yaml',
@@ -67,7 +67,7 @@ const hass = createFakeHass();
 const status = document.getElementById('status');
 
 async function fetchExample(file) {
-  const res = await fetch(new URL(`../examples/${file}`, import.meta.url));
+  const res = await fetch(new URL(`../hacs/chart-grammar-card/examples/${file}`, import.meta.url));
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return load(await res.text());
 }

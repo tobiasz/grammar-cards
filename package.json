@@ -1,21 +1,22 @@
 {
-  "name": "chart-grammar-card",
-  "version": "0.7.1",
-  "description": "Home Assistant card: TanStack Charts marks and transforms in YAML, fed by history, statistics, lists and forecasts",
+  "name": "grammar-cards",
+  "description": "Declarative Home Assistant cards on TanStack: a shared data core and the cards built on it (chart-grammar-card)",
   "scripts": {
     "build": "node build.mjs",
     "dev": "node build.mjs --dev",
     "typecheck": "tsc -p . && tsc -p test",
-    "test": "TZ=Europe/Warsaw node --test \"test/**/*.test.ts\" && TZ=America/New_York node --test \"test/**/*.test.ts\" && TZ=Asia/Kolkata node --test \"test/**/*.test.ts\""
+    "pretest": "node build.mjs",
+    "test": "TZ=Europe/Warsaw node --test \"test/**/*.test.ts\" && TZ=America/New_York node --test \"test/**/*.test.ts\" && TZ=Asia/Kolkata node --test \"test/**/*.test.ts\"",
+    "publish-card": "node scripts/publish.mjs"
   },
   "license": "MIT",
   "type": "module",
+  "private": true,
   "dependencies": {
     "@tanstack/charts": "^1.5.0",
     "d3-shape": "3.2.0",
     "esbuild": "^0.28.2"
   },
-  "private": true,
   "devDependencies": {
     "@types/node": "^24.19.4",
     "js-yaml": "^5.5.0",

@@ -1,5 +1,5 @@
-// Just enough DOM to run the card element in Node (test/chart/ui/card.test.ts, test/dist.test.ts): a custom element
-// registry, a shadow root built from the card's template (a flat list of elements, found by tag or by class), text,
+// Just enough DOM to run the card element in Node (test/chart/ui/card.test.ts, test/chart/dist.test.ts): a custom
+// element registry, a shadow root built from the card's template (a flat list of elements, found by tag or by class), text,
 // attributes, classes, inline style (also what getComputedStyle reads), a tree (parents, siblings, insertBefore,
 // remove, contains), event listeners (`dispatch` calls them with any event fields, a listener may stop the event going
 // on to `stopped` and cancel it to `prevented`; no propagation), focus (`focus.element`), events the card element
@@ -227,7 +227,7 @@ Object.assign(globalThis, {
 });
 
 /**
- * Lets TanStack's real mountChart run in the shim (test/dist.test.ts): elements get an ownerDocument without a
+ * Lets TanStack's real mountChart run in the shim (test/chart/dist.test.ts): elements get an ownerDocument without a
  * window (no canvas, so text is estimated) whose <template> keeps the SVG markup the host renders instead of
  * parsing it. Returns that markup, newest last; the chart area keeps only the host's controls (legend buttons) and
  * a stand-in root the surface paints focus on.

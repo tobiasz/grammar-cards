@@ -1,7 +1,9 @@
 # Architecture
 
-The card is strict TypeScript in two packages of four layers each. Node 24 runs the sources and the tests directly
-(type stripping); esbuild bundles `src/chart/index.ts` into `dist/chart-grammar-card.js`.
+The cards are strict TypeScript in packages of four layers each: `core` and one package per card. Node 24 runs the
+sources and the tests directly (type stripping); esbuild bundles `src/chart/index.ts` into
+`dist/chart-grammar-card.js`. What a card's HACS repository holds (README, examples, images) is in `hacs/<card>/`,
+and `scripts/publish.mjs` sends it there with the bundle (see README.md).
 
 ```
 src/
@@ -133,7 +135,8 @@ config, zoom windows, the table view's grid), `adapters/` (the chart builder on 
 minimal DOM, `test/fixtures/dom.ts`, with a recording chart host: fetches, forecast subscriptions, list rebuilds,
 live history, the table view; with `recorder.scenes` the host lays its definition out and resolves pointers, for
 the interactions: more-info, zoom, brush, legend and sync), the zoom gestures and press policy without a DOM,
-`examples.test.ts` (every card in `examples/`, README.md and MIGRATION.md against the fake Home Assistant in
+`chart/examples.test.ts` (every card in `hacs/chart-grammar-card/`: its `examples/`, README.md and MIGRATION.md,
+against the fake Home Assistant in
 `test/fixtures/fake-hass.js`, which stays JavaScript for the demo page; each card's description and table view, which
-holds the value of every tooltip line) and `dist.test.ts` (the built bundle in
-the same DOM). `npm test` runs them in three time zones.
+holds the value of every tooltip line) and `chart/dist.test.ts` (the built bundle in
+the same DOM). `npm test` builds the bundles and runs them in three time zones.

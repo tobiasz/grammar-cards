@@ -1,22 +1,22 @@
 // Smoke test of the built bundle (dist/chart-grammar-card.js, as HACS installs it): loaded into the DOM shim, it
 // registers the element, the card picker entry and window.chartGrammarCard, and draws a documented card through
-// TanStack's real chart host from the same rows the sources load. Rebuild (npm run build) after changing src/.
+// TanStack's real chart host from the same rows the sources load. npm test builds the bundle first (pretest).
 
 import { load } from 'js-yaml';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it, mock } from 'node:test';
-import type { CardConfig } from '../src/chart/domain/config.ts';
-import { chartWindow } from '../src/core/domain/time.ts';
-import { CARD_TAG, GLOBAL_NAME, VERSION } from '../src/chart/names.ts';
-import type { ChartGrammarCard } from '../src/chart/ui/card.ts';
-import { captureChartMarkup, type ShadowRoot } from './fixtures/dom.ts';
-import { createFakeHass } from './fixtures/fake-hass.js';
-import { fetchData } from './fixtures/pipeline.ts';
+import type { CardConfig } from '../../src/chart/domain/config.ts';
+import { chartWindow } from '../../src/core/domain/time.ts';
+import { CARD_TAG, GLOBAL_NAME, VERSION } from '../../src/chart/names.ts';
+import type { ChartGrammarCard } from '../../src/chart/ui/card.ts';
+import { captureChartMarkup, type ShadowRoot } from '../fixtures/dom.ts';
+import { createFakeHass } from '../fixtures/fake-hass.js';
+import { fetchData } from '../fixtures/pipeline.ts';
 
 const markup = captureChartMarkup();
 // By URL: the bundle is JavaScript without types, and only its effects (the registrations) are used.
-await import(new URL('../dist/chart-grammar-card.js', import.meta.url).href);
+await import(new URL('../../dist/chart-grammar-card.js', import.meta.url).href);
 // A fixed clock: Sunday 2026-12-06, 14:45 in Warsaw.
 const NOW = Date.parse('2026-12-06T13:45:00Z');
 const page = window as unknown as Record<string, unknown> & { customCards?: { type: string }[] };
@@ -37,7 +37,7 @@ describe('dist/chart-grammar-card.js', () => {
   it('draws a documented card from the rows the sources load', async () => {
     mock.method(Date, 'now', () => NOW);
     mock.method(console, 'warn', () => {}); // TanStack: no unique row key in the example's marks
-    const config = load(readFileSync(new URL('../examples/room-temperatures.yaml', import.meta.url), 'utf8')) as CardConfig;
+    const config = load(readFileSync(new URL('../../hacs/chart-grammar-card/examples/room-temperatures.yaml', import.meta.url), 'utf8')) as CardConfig;
     const Card = customElements.get(CARD_TAG) as typeof ChartGrammarCard;
     const card = new Card();
     card.setConfig(config);
@@ -61,7 +61,7 @@ describe('dist/chart-grammar-card.js', () => {
   it('draws an interactive card: legend buttons over the chart, in its sync group while mounted', async () => {
     mock.method(Date, 'now', () => NOW);
     mock.method(console, 'warn', () => {});
-    const config = load(readFileSync(new URL('../examples/rooms-zoom-sync.yaml', import.meta.url), 'utf8')) as CardConfig;
+    const config = load(readFileSync(new URL('../../hacs/chart-grammar-card/examples/rooms-zoom-sync.yaml', import.meta.url), 'utf8')) as CardConfig;
     const Card = customElements.get(CARD_TAG) as typeof ChartGrammarCard;
     const card = new Card();
     card.setConfig(config);
@@ -84,7 +84,7 @@ describe('dist/chart-grammar-card.js', () => {
 
   it('subscribes to forecasts and draws them, and ends the subscriptions when detached', async () => {
     mock.method(Date, 'now', () => NOW);
-    const config = load(readFileSync(new URL('../examples/weather-forecast.yaml', import.meta.url), 'utf8')) as CardConfig;
+    const config = load(readFileSync(new URL('../../hacs/chart-grammar-card/examples/weather-forecast.yaml', import.meta.url), 'utf8')) as CardConfig;
     const Card = customElements.get(CARD_TAG) as typeof ChartGrammarCard;
     const card = new Card();
     const hass = createFakeHass({ now: NOW });
