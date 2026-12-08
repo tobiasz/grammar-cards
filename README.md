@@ -20,7 +20,7 @@ src/chart/       the chart card
 src/table/       the table card (not released yet)
 test/            mirrors src/ (test/core, test/chart, test/table), with a fake Home Assistant in test/fixtures
 hacs/<card>/     what the card's HACS repository holds: README, MIGRATION, examples, images, hacs.json
-demo/            every chart example in a page, light and dark, for screenshots
+demo/            every example in a page, light and dark, for screenshots; home.html: a home dashboard on a fake year
 scripts/         publish.mjs: docs and releases to a card's repository
 ```
 
@@ -40,7 +40,8 @@ npm run build      # dist/chart-grammar-card.js (minified, third-party licenses 
 npm run dev        # dist/chart-grammar-card-dev.js, element <chart-grammar-card-dev>, next to an installed card
 ```
 
-The demo: `npm run build && python3 -m http.server 8765`, then http://localhost:8765/demo/.
+The demo: `npm run build && python3 -m http.server 8765`, then http://localhost:8765/demo/ (every example) or
+http://localhost:8765/demo/home.html (four cards on one time range, as on a dashboard; `?theme=light` for the light theme).
 
 ## Publishing
 
