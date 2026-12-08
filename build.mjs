@@ -1,7 +1,7 @@
 // Builds dist/<card>.js: one ES module with the third-party license notices appended (MIT/ISC require them,
 // and HACS installs only this file). `node build.mjs --dev` writes an unminified dist/<card>-dev.js under the
 // element name from CARD_TAG (default <card>-dev), so it can be loaded next to the installed card.
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as esbuild from 'esbuild';
 import { CARD_TAG, VERSION } from './src/chart/names.ts';
@@ -55,6 +55,7 @@ const header = `/*! ${CARD_TAG} ${VERSION} | ${license.split('\n')[0]} | see the
 const footer = `\n/*! Bundled third-party code:\n\n${notices.join('\n\n---\n\n').replaceAll('*/', '* /')}\n*/\n`;
 
 const code = result.outputFiles[0].text;
+mkdirSync('dist', { recursive: true }); // not in git: a fresh checkout has none
 writeFileSync(outfile, header + code + footer);
 const list = packages.map(({ pkg, bytes }) => `${pkg.name}@${pkg.version} ${kB(bytes)}`).join(', ');
 console.log(`${outfile}  ${kB(code.length)} + licenses (${list})`);
