@@ -207,8 +207,9 @@ describe('documented table cards', () => {
 
 describe('demo page', () => {
   it('lists every table example', () => {
-    const demo = readFileSync(new URL('../../demo/table-demo.js', import.meta.url), 'utf8');
-    const listed = [...demo.matchAll(/'([\w-]+\.yaml)'/g)].map((m) => m[1]).sort();
-    assert.deepEqual(listed, examples, 'demo/table-demo.js EXAMPLES must match examples/*.yaml');
+    const text = readFileSync(new URL('../../demo/examples.js', import.meta.url), 'utf8');
+    const block = /export const TABLES = \[([^\]]*)\]/.exec(text)?.[1] ?? '';
+    const listed = [...block.matchAll(/'([\w-]+\.yaml)'/g)].map((m) => m[1]).sort();
+    assert.deepEqual(listed, examples, 'demo/examples.js TABLES must match examples/*.yaml');
   });
 });

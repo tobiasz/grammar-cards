@@ -8,61 +8,11 @@
 import { load } from 'js-yaml';
 import { createFakeHass } from '../test/fixtures/fake-hass.js';
 import '../dist/chart-grammar-card.js';
+import './ha-elements.js';
+import { CHARTS } from './examples.js';
 
-// hacs/chart-grammar-card/examples/*.yaml in page order (test/chart/examples.test.ts checks that the list is complete).
-const EXAMPLES = [
-  'humidity-and-humidifier.yaml',
-  'solar-vs-house.yaml',
-  'today-vs-yesterday.yaml',
-  'grid-energy-bought-sold.yaml',
-  'energy-today-vs-yesterday-hourly.yaml',
-  'room-temperatures.yaml',
-  'rooms-zoom-sync.yaml',
-  'house-power-sparkline.yaml',
-  'energy-heatmap.yaml',
-  'humidifier-runtime-definition.yaml',
-  'electricity-price.yaml',
-  'weather-forecast.yaml',
-  'pv-forecast-vs-actual.yaml',
-  'outdoor-rolling-average.yaml',
-  'energy-cumulative.yaml',
-  'bedroom-temperature-distribution.yaml',
-  'typical-day.yaml',
-  'device-energy-share.yaml',
-  'energy-year-over-year.yaml',
-  'energy-month-forecast.yaml',
-  'energy-time-range.yaml',
-];
-
-// Minimal stand-ins for the Home Assistant elements the card uses.
-class HaCard extends HTMLElement {
-  constructor() {
-    super();
-    this.attachShadow({ mode: 'open' }).innerHTML = `<style>
-      :host {
-        display: block; position: relative; box-sizing: border-box;
-        background: var(--ha-card-background, var(--card-background-color, #fff));
-        color: var(--primary-text-color);
-        border-radius: var(--ha-card-border-radius, 12px);
-        border: var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--divider-color, #e0e0e0));
-        box-shadow: var(--ha-card-box-shadow, none);
-        padding: var(--ha-card-padding, 0);
-      }
-    </style><slot></slot>`;
-  }
-}
-
-// Draws nothing (no icon font here); the icon name is kept as a tooltip.
-class HaIcon extends HTMLElement {
-  static observedAttributes = ['icon'];
-
-  attributeChangedCallback() {
-    this.title = this.getAttribute('icon') || '';
-  }
-}
-
-if (!customElements.get('ha-card')) customElements.define('ha-card', HaCard);
-if (!customElements.get('ha-icon')) customElements.define('ha-icon', HaIcon);
+// The list is shared with the other demo pages; so are the stand-ins for Home Assistant's elements.
+const EXAMPLES = CHARTS;
 
 const hass = createFakeHass();
 const status = document.getElementById('status');

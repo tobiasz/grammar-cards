@@ -1,22 +1,16 @@
 // The table cards of the demo page, after the charts: every table example twice (light and dark theme), fed by the
 // same deterministic fake Home Assistant. A module of its own, so the chart part of the page stays as it was; demo.js
-// defines the stand-ins for Home Assistant's elements.
+// loads the stand-ins for Home Assistant's elements (ha-elements.js).
 //
 // When every table has drawn (or failed), <html data-tables-ready="true"> is set, for screenshot tools.
 
 import { load } from 'js-yaml';
 import { createFakeHass } from '../test/fixtures/fake-hass.js';
 import '../dist/table-grammar-card.js';
+import { TABLES } from './examples.js';
 
-// hacs/table-grammar-card/examples/*.yaml in page order (test/table/examples.test.ts checks that the list is complete).
-const EXAMPLES = [
-  'energy-bills.yaml',
-  'energy-per-month.yaml',
-  'energy-by-year.yaml',
-  'weather-forecast.yaml',
-  'waste-collection.yaml',
-  'energy-in-range.yaml',
-];
+// The list is shared with the other demo pages.
+const EXAMPLES = TABLES;
 
 const hass = createFakeHass();
 const status = document.getElementById('table-status');

@@ -8,6 +8,9 @@ dates, bold and colors. Its **datasets** (`data:`) are those of
 
 ![Four example tables in a dark theme: energy bills grouped by year with sums, energy per month from statistics, a daily weather forecast and the next waste pickups](https://raw.githubusercontent.com/tobiasz/table-grammar-card/main/docs/images/overview-dark.png)
 
+**[Live demo](https://tobiasz.github.io/grammar-cards/)**: every example of both cards, drawn in your browser from
+made-up data, with its YAML to copy.
+
 Status: early (0.x). Built on TanStack Table 9. Not affiliated with TanStack.
 
 A table follows the time range buttons of a dashboard together with its charts (see

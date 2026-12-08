@@ -3,6 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Crect width=%2724%27 height=%2724%27 rx=%275%27 fill=%27%2303a9f4%27/%3E%3Cpath d=%27M6 17V11M10 17V7M14 17v-4M18 17V9%27 stroke=%27white%27 stroke-width=%272.4%27 stroke-linecap=%27round%27/%3E%3C/svg%3E"
+    />
     <title>Home dashboard demo</title>
     <!-- Served from the repository root: npm install && npm run build && python3 -m http.server 8765 -->
     <style>
@@ -115,6 +119,9 @@
         font-size: 12px;
         color: var(--secondary-text-color);
       }
+      .note a {
+        color: var(--primary-color);
+      }
     </style>
   </head>
   <body>
@@ -138,7 +145,7 @@
     <p class="note">
       Chart Grammar Card and Table Grammar Card in one <code>range</code> group: the buttons of the grid card set the
       range of all four, and the moment you point at in one chart shows in all three (<code>interactions.sync</code>).
-      Made-up data from <code>demo/home-hass.js</code>. <span id="status"></span>
+      Made-up data from <code>demo/home-hass.js</code>. <a href="./">All examples</a>. <span id="status"></span>
     </p>
     <script type="module" src="home-demo.js"></script>
   </body>

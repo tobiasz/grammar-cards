@@ -4,6 +4,7 @@
   "scripts": {
     "build": "node build.mjs",
     "dev": "node build.mjs --dev",
+    "pages": "node build.mjs && node scripts/pages.mjs",
     "typecheck": "tsc -p . && tsc -p test",
     "lint": "oxlint --type-aware --deny-warnings",
     "format": "oxfmt src test scripts demo build.mjs",

@@ -156,12 +156,10 @@ describe('documented cards', () => {
 
 describe('demo page', () => {
   it('lists every example', () => {
-    const listed = [
-      ...readFileSync(new URL('../../demo/demo.js', import.meta.url), 'utf8').matchAll(/'([\w-]+\.yaml)'/g),
-    ]
-      .map((m) => m[1])
-      .sort();
-    assert.deepEqual(listed, examples, 'demo/demo.js EXAMPLES must match examples/*.yaml');
+    const text = readFileSync(new URL('../../demo/examples.js', import.meta.url), 'utf8');
+    const block = /export const CHARTS = \[([^\]]*)\]/.exec(text)?.[1] ?? '';
+    const listed = [...block.matchAll(/'([\w-]+\.yaml)'/g)].map((m) => m[1]).sort();
+    assert.deepEqual(listed, examples, 'demo/examples.js CHARTS must match examples/*.yaml');
   });
 });
 
