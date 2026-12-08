@@ -1,5 +1,5 @@
 // Keeps the documented cards working: every examples/*.yaml and every complete card (a ```yaml block with
-// `type: custom:chart-grammar-card`) in README.md and MIGRATION.md is fetched from the fake Home Assistant,
+// `type: custom:chart-grammar-card`) in README.md, MIGRATION.md and AI.md is fetched from the fake Home Assistant,
 // built and laid out as a scene, as the card does in the browser. Each card's description and table view are made
 // too, and the table holds the value of every tooltip line.
 
@@ -13,6 +13,7 @@ import { createFormatter } from '../../src/core/adapters/format.ts';
 import type { ChartBuilder } from '../../src/chart/adapters/tanstack/chart-builder.ts';
 import type { CardConfig } from '../../src/chart/domain/config.ts';
 import { chartWindow } from '../../src/core/domain/time.ts';
+import { VERSION } from '../../src/chart/names.ts';
 import { createFakeHass, type FakeHistory, type FakeStatistics } from '../fixtures/fake-hass.js';
 import { builderFor, fetchData } from '../fixtures/pipeline.ts';
 
@@ -47,6 +48,7 @@ const cards = [
   ...examples.map((f) => ({ name: `examples/${f}`, yaml: read(`examples/${f}`) })),
   ...cardsIn('README.md'),
   ...cardsIn('MIGRATION.md'),
+  ...cardsIn('AI.md'),
 ];
 
 async function render(config: CardConfig) {
@@ -91,6 +93,11 @@ describe('documented cards', () => {
   it('finds the examples and the cards in the docs', () => {
     assert.ok(examples.length >= 7, `only ${examples.length} examples`);
     assert.ok(cards.length > examples.length, 'no cards found in README.md / MIGRATION.md');
+    assert.ok(cardsIn('AI.md').filter((c) => !c.yaml.includes('…')).length >= 3, 'no complete cards in AI.md');
+  });
+
+  it('AI.md names the card version it describes', () => {
+    assert.match(read('AI.md'), new RegExp(`^For chart-grammar-card ${VERSION.replaceAll('.', '\\.')}$`, 'm'));
   });
 
   for (const card of cards) {

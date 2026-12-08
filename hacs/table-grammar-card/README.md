@@ -10,6 +10,10 @@ dates, bold and colors. Its **datasets** (`data:`) are those of
 
 Status: early (0.x). Built on TanStack Table 9. Not affiliated with TanStack.
 
+Using an AI assistant to write your cards? Give it [AI.md](AI.md)
+([raw](https://raw.githubusercontent.com/tobiasz/table-grammar-card/main/AI.md)): every option, the usual mistakes and
+tested examples in one file.
+
 ## Installation
 
 **HACS**: add this repository as a custom repository (category *Dashboard*), install *Table Grammar Card*, reload the

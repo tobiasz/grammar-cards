@@ -1,5 +1,5 @@
 // Keeps the documented table cards working: every examples/*.yaml and every complete card (a ```yaml block with
-// `type: custom:table-grammar-card`) in README.md is parsed, loaded from the fake Home Assistant with every list item
+// `type: custom:table-grammar-card`) in README.md and AI.md (the guide for AI assistants) is parsed, loaded from the fake Home Assistant with every list item
 // and the first forecast (as the card's feed loads them) and turned into a table with rows, in English and in Polish.
 // Some examples are checked cell by cell, and the demo page lists every example.
 
@@ -14,6 +14,7 @@ import { loadDatasets } from '../../src/core/application/load-datasets.ts';
 import { chartWindow } from '../../src/core/domain/time.ts';
 import { type TableModel, tableModel } from '../../src/table/adapters/table-model.ts';
 import { parseTableConfig } from '../../src/table/domain/config.ts';
+import { VERSION } from '../../src/table/names.ts';
 import { createFakeHass } from '../fixtures/fake-hass.js';
 import { firstForecasts } from '../fixtures/pipeline.ts';
 
@@ -24,10 +25,13 @@ const NOW = Date.parse('2026-12-06T13:45:00Z');
 const CARD = /^type:\s*custom:table-grammar-card\s*$/m;
 
 const examples = readdirSync(new URL('examples/', ROOT)).filter((f) => f.endsWith('.yaml')).sort();
-const readme = [...read('README.md').matchAll(/^```yaml\n([\s\S]*?)^```/gm)]
-  .map((m, i) => ({ name: `README.md, card ${i + 1}`, yaml: m[1] ?? '' }))
+// The complete cards of a Markdown file: its ```yaml blocks with the card's type.
+const cardsIn = (file: string): { name: string; yaml: string }[] => [...read(file).matchAll(/^```yaml\n([\s\S]*?)^```/gm)]
+  .map((m, i) => ({ name: `${file}, card ${i + 1}`, yaml: m[1] ?? '' }))
   .filter((c) => CARD.test(c.yaml));
-const cards = [...examples.map((f) => ({ name: `examples/${f}`, yaml: read(`examples/${f}`) })), ...readme];
+const readme = cardsIn('README.md');
+const guide = cardsIn('AI.md');
+const cards = [...examples.map((f) => ({ name: `examples/${f}`, yaml: read(`examples/${f}`) })), ...readme, ...guide];
 
 /** A card's table as the card draws it at NOW: its dataset's rows (list items, statistics, the first forecast). */
 async function drawn(yaml: string, language: string, rows?: []): Promise<{ model: TableModel; rows: number }> {
@@ -52,6 +56,11 @@ describe('documented table cards', () => {
   it('has examples and a quick start', () => {
     assert.ok(examples.length >= 5, examples.join(', '));
     assert.ok(readme.length >= 1, 'no complete card in README.md');
+  });
+
+  it('has an AI guide for the version released, with its option reference and examples', () => {
+    assert.equal(read('AI.md').match(/^For table-grammar-card (\S+?)\.\s/m)?.[1], VERSION, 'AI.md names another version than src/table/names.ts');
+    assert.ok(guide.length >= 4, `only ${guide.length} complete cards in AI.md`);
   });
 
   for (const { name, yaml } of cards) {
