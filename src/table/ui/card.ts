@@ -101,9 +101,10 @@ export class TableGrammarCard extends HTMLElement {
   }
 
   connectedCallback(): void {
-    // The width now, if the card is laid out already: a table drawn before the observer's first call already hides
-    // the columns it should.
-    this._width = this.clientWidth || this._width;
+    // The width now, if the card is laid out already. A table drawn before the card was attached (the rows came
+    // first) is drawn again when it shows other columns than this width does; the observer's first call reports the
+    // same width and would change nothing.
+    if (this.clientWidth > 0) this._resized(this.clientWidth);
     this._observe();
     this._feed.attach();
   }
@@ -123,14 +124,15 @@ export class TableGrammarCard extends HTMLElement {
     this._resize.observe(this);
   }
 
-  /** A new card width: drawn again when it hides or shows a column. */
+  /** A new card width: drawn again when the table on screen hides other columns than this width does. */
   _resized(width: number): void {
-    const spec = this._spec;
-    const before = spec ? hiddenColumns(spec.columns, this._width) : null;
     this._width = width > 0 ? width : null;
-    if (!spec || !before || !this._model) return;
-    const after = hiddenColumns(spec.columns, this._width);
-    if (after.size !== before.size || [...after].some((id) => !before.has(id))) this._render();
+    const spec = this._spec;
+    const model = this._model;
+    if (!spec || !model) return;
+    const drawn = new Set(model.columns.filter((c) => c.hidden).map((c) => c.id));
+    const wanted = hiddenColumns(spec.columns, this._width);
+    if (wanted.size !== drawn.size || [...wanted].some((id) => !drawn.has(id))) this._render();
   }
 
   _part(selector: string): HTMLElement {

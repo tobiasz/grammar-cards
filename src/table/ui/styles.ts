@@ -2,8 +2,8 @@
 // `P`) let a theme restyle just this card. The card, its header, states, error view and badge look as every card of
 // the family does (cardCss).
 //
-// The table fills the card: text wraps (anywhere, long words too), numbers and dates do not and line up in tabular
-// figures. Columns with `hide_below` hide below a measured card width (card.ts), so a 390 px phone shows the rest
+// The table fills the card: text wraps (anywhere, long words too), headings between words, numbers and dates not at
+// all; numbers line up in tabular figures. Columns with `hide_below` hide below a measured card width (card.ts), so a 390 px phone shows the rest
 // without scrolling; should a table still be too wide, it scrolls inside the card rather than being cut off.
 
 import { cardCss, HEADER_HTML } from '../../core/ui/card-styles.ts';
@@ -22,9 +22,11 @@ export const STYLE = `${cardCss(P)}
   .table tr > :first-child { padding-inline-start: 0; }
   .table tr > :last-child { padding-inline-end: 0; }
   .table .end { text-align: end; white-space: nowrap; overflow-wrap: normal; }
+  .table .nowrap { white-space: nowrap; overflow-wrap: normal; }
   .table .center { text-align: center; }
   .table .strong { font-weight: 600; }
-  .table thead th { padding-top: 4px; font-size: 12px; font-weight: 500; line-height: 16px;
+  /* Headings break between words only: a column is at least as wide as its longest word. */
+  .table thead th { overflow-wrap: normal; padding-top: 4px; font-size: 12px; font-weight: 500; line-height: 16px;
     color: var(${P}-header-color, var(--secondary-text-color));
     border-bottom: 1px solid var(${P}-divider-color, var(--divider-color, rgba(0, 0, 0, 0.12))); }
   /* A sortable header is a button that looks like its text; the arrow shows the current sort. */

@@ -45,7 +45,8 @@ function split(columns: readonly ModelColumn[], cells: readonly ModelCell[]): { 
 }
 
 function cellNode(tag: 'td' | 'th', column: ModelColumn, cell: ModelCell): HTMLElement {
-  const node = element(tag, [alignClass(column), cell.strong ? 'strong' : ''].filter(Boolean).join(' '), cell.text);
+  // Numbers and dates stay on one line wherever they align; text wraps.
+  const node = element(tag, [alignClass(column), column.kind === 'text' ? '' : 'nowrap', cell.strong ? 'strong' : ''].filter(Boolean).join(' '), cell.text);
   if (tag === 'th') node.setAttribute('scope', 'row');
   if (cell.color) node.style.setProperty('color', THEME_COLORS[cell.color] ?? cell.color);
   return node;

@@ -144,6 +144,19 @@ describe('table card', () => {
     assert.equal(all(box(card), 'tr').filter((tr) => tr.className === 'detail').length, 0);
   });
 
+  it('a table drawn before the card was attached hides the columns of its width once attached', async () => {
+    const card = await drawn(BILLS);
+    const head = (): unknown[] => all(box(card), 'th').filter((th) => th.getAttribute('scope') === 'col').map((th) => th.textContent);
+    assert.equal(head().length, 5, 'no width yet: every column');
+    Object.defineProperty(card, 'clientWidth', { value: 390, configurable: true });
+    card.connectedCallback();
+    assert.deepEqual(head(), ['Wystawiona', 'Energia', 'Kwota']);
+    // The observer's first call reports the same width: nothing changes, nothing is drawn again.
+    const table = box(card).children[0];
+    card._resized(390);
+    assert.equal(box(card).children[0], table);
+  });
+
   it('follows the user\u2019s language: a new locale writes the table again', async () => {
     const hass = createFakeHass({ now: NOW, language: 'pl' }) as unknown as Hass;
     const card = await drawn(BILLS, hass);
