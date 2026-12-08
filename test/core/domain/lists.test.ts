@@ -180,4 +180,18 @@ describe('itemRows', () => {
     assert.deepEqual(out.map((r) => [(r['t'] as Date).getTime(), r['gross'], r['v']]), [[local(2026, 10, 1), 147.6, null], [local(2026, 9, 1), 123, null]]);
     assert.equal(out[0]?.['year'], 2026);
   });
+
+  it('keeps the key of an object map entry and a text value as it is (tables); in a window rows are as they were', () => {
+    const map = attributeItems({ Paper: '2026-12-09', Glass: 'next week', Bio: '3', '2026-12-07': 498 });
+    const out = rows(map, { fields: compileFields(undefined), bounds: null, transform: (v) => v * 10 });
+    assert.deepEqual(out.map((r) => [r['key'], r['t'] instanceof Date ? r['t'].getTime() : r['t'], r['v']]), [
+      ['Paper', null, '2026-12-09'], ['Glass', null, 'next week'], ['Bio', null, 30], ['2026-12-07', local(2026, 11, 7), 4980],
+    ], 'a number is a value (transformed), a text stays text');
+    const windowed = rows(attributeItems({ [iso(START)]: 'high', Paper: '2026-12-09' }), { fields: compileFields(undefined) });
+    assert.deepEqual(windowed.map((r) => [Object.hasOwn(r, 'key'), r['v']]), [[false, null]], 'no key, v a number or a gap');
+    const list = rows([{ start: iso(START), value: 'high' }], { bounds: null });
+    assert.deepEqual([Object.hasOwn(list[0] ?? {}, 'key'), list[0]?.['v']], [false, null], 'a list item is not a map entry');
+    const named = rows(attributeItems({ Paper: { key: 'own', day: 'Mon' } }), { fields: compileFields(undefined), bounds: null });
+    assert.deepEqual([named[0]?.['key'], named[0]?.['day'], named[0]?.['v']], ['Paper', 'Mon', null], 'the entry\u2019s key first; an object value is not v');
+  });
 });

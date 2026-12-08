@@ -632,6 +632,7 @@ describe('every item (items: all, for a table)', () => {
       { issued: '2026-12-01', number: 'A/3', gross: 120 },
     ] } },
     'sensor.settlement': { state: '1', attributes: { months: { '2026-11': { paid: 147.6, deposit: 20 }, '2026-10': { paid: 123 } } } },
+    'sensor.waste': { state: '2', attributes: { next: { Paper: '2026-12-09', Glass: '2026-12-15' } } },
   } as Hass['states'];
   const build = (data: Record<string, DatasetConfig>, items?: 'window' | 'all') => buildDatasets(data, { window: range, histories: new Map(), statistics: new Map() }, {
     entities: homeAssistantEntities({ states }), labels: PL, transforms: tanstackTransforms, ...(items ? { items } : {}),
@@ -646,6 +647,12 @@ describe('every item (items: all, for a table)', () => {
     assert.deepEqual(all['bills']?.map((r) => [r['number'], r.t === null ? null : r.t.getTime()]), [['A/1', local(2019, 2, 15)], ['A/2', null], ['A/3', local(2026, 11, 1)]]);
     assert.deepEqual(all['months']?.map((r) => [r.t.getTime(), r['paid'], r['deposit']]), [[local(2026, 10, 1), 147.6, 20], [local(2026, 9, 1), 123, undefined]],
       'month keys, the fields of each month, filter and order kept');
+  });
+
+  it('keeps the keys and text values of a map whose keys are no times', () => {
+    const waste = { waste: { list: 'sensor.waste', attribute: 'next' } };
+    assert.deepEqual(build(waste, 'all')['waste']?.map((r) => [r['key'], r.t, r['v']]), [['Paper', null, '2026-12-09'], ['Glass', null, '2026-12-15']]);
+    assert.deepEqual(build(waste)['waste'], [], 'a chart has no row without a time');
   });
 
   it('keeps only the window by default (charts)', () => {

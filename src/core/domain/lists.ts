@@ -7,7 +7,9 @@
 // and `start` / `end` when they are mapped, are times (parseTime). In a window (charts), a row without a valid time
 // is dropped, and rows are kept when `t` lies in the window [start, end) (an item at the window end belongs to the
 // next window), or, with `start` and `end` mapped, when the interval [start, end) overlaps it, sorted by `t`.
-// Without a window (tables), every item is a row, in list order; a time that is not valid is null.
+// Without a window (tables), every item is a row, in list order; a time that is not valid is null. An entry of an
+// object map there also keeps its key as `key` and a text value as it is in `v` ({"Paper": "2026-12-09"} → key
+// "Paper", v "2026-12-09"), so a table shows them without `fields:`; in a window (charts) rows are as they were.
 
 import { compileFieldExpression, type ExpressionScope, isExpression, NO_SCOPE } from './expression.ts';
 import { hasOwn, isRecord, ownValue, setOwn } from './objects.ts';
@@ -38,6 +40,9 @@ export function compileFields(fields: FieldsConfig | undefined, defaults: Fields
   });
 }
 
+// The key of each item made from an entry of an object map (attributeItems), for the rows without a window.
+const mapKeys = new WeakMap<Item, string>();
+
 /**
  * The items of an attribute value: the objects of a list, or one {t: key, v: value} per entry of an object map
  * ({"2026-12-06T10:00:00+01:00": 512}), with the keys of a value that is an object as well, after `t` and `v`
@@ -49,6 +54,7 @@ export function attributeItems(value: unknown): Item[] {
   return Object.entries(value).map(([t, v]) => {
     const item: Record<string, unknown> = { t, v };
     if (isRecord(v)) for (const [key, field] of Object.entries(v)) if (!hasOwn(item, key)) setOwn(item, key, field);
+    mapKeys.set(item, t);
     return item;
   });
 }
@@ -106,7 +112,11 @@ export function itemRows(items: readonly Item[], o: ItemRowsOptions): Row[] {
     if (mapped.has('v')) row['v'] = value(row['v']);
     const derived = date ? Object.entries(timeFields(date, o.labels)) : [];
     const rest: [string, unknown][] = [...derived, ['entity', o.entity], ['series', o.series]];
-    for (const [key, v] of Object.entries(item)) rest.push([key, key === 'v' ? value(v) : v]);
+    // An entry of an object map without a window: its key, and a text value as it is (see the top of this file).
+    const mapKey = o.bounds ? undefined : mapKeys.get(item);
+    if (mapKey !== undefined) rest.push(['key', mapKey]);
+    const itemValue = (v: unknown): unknown => (mapKey !== undefined && typeof v === 'string' && numberOrNull(v) === null ? v : value(v));
+    for (const [key, v] of Object.entries(item)) rest.push([key, key === 'v' ? itemValue(v) : v]);
     for (const [key, v] of rest) if (!hasOwn(row, key)) setOwn(row, key, v);
     out.push([t ?? NaN, row]);
   }
