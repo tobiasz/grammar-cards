@@ -77,10 +77,10 @@ export const THEME_COLORS: Readonly<Record<string, string>> = {
 };
 
 /**
- * The card's shadow DOM: header (icon, name), the corner (the error badge), header states and the table. The
- * table box is filled by table-view.ts.
+ * The card's shadow DOM: header (icon, name), the corner (the error badge), header states, the time range buttons
+ * and the table. The table box is filled by table-view.ts.
  */
 export const TEMPLATE = `<style>${STYLE}</style><ha-card>
       ${HEADER_HTML}
       <div class="corner"><div class="badge" hidden></div></div>
-      <div class="states"></div><div class="table"></div></ha-card>`;
+      <div class="states"></div><div class="range" hidden></div><div class="table"></div></ha-card>`;

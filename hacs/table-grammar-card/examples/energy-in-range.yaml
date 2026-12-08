@@ -1,0 +1,23 @@
+# The energy of the time range picked on the dashboard, from long-term statistics: the days by month (the latest
+# open) and the totals below. The table follows the range buttons of every card with `range: {group: house}`
+# (chart-grammar-card's examples/energy-time-range.yaml has them), and their `period`: a row per month for a year.
+# Without a selection it shows the last 7 days.
+type: custom:table-grammar-card
+name: Energy in the range
+icon: mdi:sigma
+span: {length: 7d, end: day}
+range: {group: house}
+data:
+  energy:
+    statistics: {used: sensor.house_energy, solar: sensor.solar_energy, bought: sensor.grid_import_energy, sold: sensor.grid_export_energy}
+    period: day
+    stat: change
+columns:
+  - {value: t, label: Day, format: date}
+  - {value: used, label: Used, unit: kWh, precision: 1, aggregate: sum, strong: true}
+  - {value: solar, label: Solar, unit: kWh, precision: 1, aggregate: sum}
+  - {value: bought, label: Bought, unit: kWh, precision: 1, aggregate: sum, hide_below: 460}
+  - {value: sold, label: Sold, unit: kWh, precision: 1, aggregate: sum, hide_below: 460}
+sort: {by: t, order: desc}
+group_by: {by: month, open: first}
+footer: true

@@ -31,6 +31,7 @@ const EXAMPLES = [
   'device-energy-share.yaml',
   'energy-year-over-year.yaml',
   'energy-month-forecast.yaml',
+  'energy-time-range.yaml',
 ];
 
 // Minimal stand-ins for the Home Assistant elements the card uses.

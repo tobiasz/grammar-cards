@@ -1,5 +1,6 @@
 // The CSS every card of the family shares: the card (ha-card, restyled by the card's own variables, prefix `p`),
-// its header (a 42 px icon circle, the name in 18 px / 600), the header states, the error view and the error badge.
+// its header (a 42 px icon circle, the name in 18 px / 600), the header states, the error view, the error badge and
+// the time range buttons (`range.options`).
 // Every visual default comes from Home Assistant theme variables.
 
 /** The header in the card's shadow DOM: the icon circle and the name (filled by the card). */
@@ -37,5 +38,17 @@ export function cardCss(p: string): string {
     color: var(--error-color, #db4437); background: var(--card-background-color, #fff);
     box-shadow: 0 0 0 1px var(--divider-color, rgba(0, 0, 0, 0.12)); }
   .badge[hidden] { display: none; }
+  /* range.options: the group's time range, a row of toggle buttons under the header (range-picker.ts). */
+  .range { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 8px 16px 0; }
+  .range[hidden] { display: none; }
+  .range button { box-sizing: border-box; flex: 0 0 auto; min-width: 44px; height: 32px; margin: 0; padding: 0 12px;
+    border: 1px solid var(${p}-range-border-color, var(--divider-color, rgba(127, 127, 127, 0.3))); border-radius: 16px;
+    background: transparent; color: var(${p}-range-color, var(--primary-text-color));
+    font: 500 13px/1 var(--ha-font-family-body, Roboto, sans-serif); white-space: nowrap; cursor: pointer; }
+  .range button:hover { background: rgba(127, 127, 127, 0.12); }
+  .range button:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
+  .range button[aria-pressed="true"] { border-color: transparent;
+    background: var(${p}-range-active-background, var(--primary-color, #03a9f4));
+    color: var(${p}-range-active-color, var(--text-primary-color, #fff)); }
 `;
 }

@@ -5,8 +5,9 @@
 // badge.
 
 import assert from 'node:assert/strict';
-import { afterEach, describe, it, mock } from 'node:test';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import type { Hass } from '../../../src/core/adapters/home-assistant.ts';
+import { rangeGroups, setRangeStorage } from '../../../src/core/ui/range.ts';
 import type { CardConfig } from '../../../src/table/domain/config.ts';
 import type { TableGrammarCard } from '../../../src/table/ui/card.ts';
 import { type Element, focus, frames, runFrames, type ShadowRoot } from '../../fixtures/dom.ts';
@@ -273,5 +274,85 @@ describe('table card', () => {
     const card = await drawn({ ...BILLS, group_by: undefined, columns: ['number', { value: 'gross', aggregate: 'sum', color: 'constructor' }] });
     const cell = all(box(card), 'td')[0] ?? assert.fail();
     assert.equal(cell.style.getPropertyValue('color'), 'constructor', 'a CSS color as written');
+  });
+});
+
+describe('table card: shared time range', () => {
+  const DAILY: CardConfig = {
+    name: 'Energia dziennie',
+    span: '7d',
+    data: { e: { statistics: 'sensor.house_energy', period: 'day', stat: 'change' } },
+    columns: [
+      { value: 't', label: 'Dzień', format: 'date' },
+      { value: 'v', label: 'Energia', unit: 'kWh', precision: 1 },
+    ],
+    sort: { by: 't', order: 'desc' },
+    group_by: { by: 'month', open: 'first' },
+    range: { group: 'house', options: ['7d', { span: '30d', label: '30 dni' }, { span: { length: '12mo', end: 'month' }, label: 'Rok', period: 'month' }] },
+  };
+  const FOLLOWER: CardConfig = { ...DAILY, name: 'Energia', range: { group: 'house' } };
+  beforeEach(() => setRangeStorage(null));
+  afterEach(() => setRangeStorage(undefined));
+
+  const row = (card: TableGrammarCard): Element => (card.shadowRoot as unknown as ShadowRoot).querySelector('.range') ?? assert.fail('no .range');
+  const pressed = (card: TableGrammarCard): (string | null)[] => row(card).children.map((b) => b.getAttribute('aria-pressed'));
+  const press = (card: TableGrammarCard, label: string): void => {
+    (row(card).children.find((b) => b.textContent === label) ?? assert.fail(`no button ${label}`)).dispatch('click');
+  };
+  // The group tells its cards in a microtask; then they fetch.
+  const fetchedAll = async (...cards: TableGrammarCard[]): Promise<void> => {
+    await new Promise((resolve) => setImmediate(resolve));
+    await Promise.all(cards.map((c) => c._feed._loading));
+  };
+  const days = (card: TableGrammarCard): number => {
+    const w = card._feed.window ?? assert.fail('no window');
+    return Math.round((w.end - w.start) / 864e5);
+  };
+
+  it('shows the buttons, fetches every card of the group for a press, keeps the sort and the open groups', async () => {
+    const picker = await drawn(DAILY);
+    const follower = await drawn(FOLLOWER);
+    const alone = await drawn({ ...DAILY, range: undefined });
+    assert.equal(row(picker).hidden, false);
+    assert.equal(row(picker).getAttribute('role'), 'group');
+    assert.equal(row(picker).getAttribute('aria-label'), 'Zakres czasu');
+    assert.deepEqual(row(picker).children.map((b) => [b.getAttribute('type'), b.textContent]), [['button', '7d'], ['button', '30 dni'], ['button', 'Rok']]);
+    assert.deepEqual(pressed(picker), ['false', 'false', 'false']);
+    assert.equal(row(follower).hidden, true);
+    assert.equal(row(alone).hidden, true);
+    assert.equal(days(follower), 7);
+    button(follower, 'Energia').dispatch('click');
+    button(follower, 'lis 2026').dispatch('click');
+    const sorting = follower._sorting;
+    const toggled = [...follower._toggled];
+    const table = box(follower);
+    press(picker, 'Rok');
+    await fetchedAll(picker, follower, alone);
+    assert.deepEqual(pressed(picker), ['false', 'false', 'true']);
+    assert.ok(days(follower) >= 365 && days(follower) <= 366, 'the option’s span');
+    // Grouped by month: twelve groups of one row each (two open: the first and the one the user opened).
+    assert.equal(rows(follower).filter((r) => r.length === 1).length, 12, 'twelve months');
+    assert.equal(rows(follower).filter((r) => r.length > 1).length, 2, 'a row per month: the option’s period');
+    assert.equal(follower._sorting, sorting, 'the user’s sort stays');
+    assert.deepEqual([...follower._toggled], toggled, 'and the groups opened or closed');
+    assert.equal(box(follower), table, 'no new DOM');
+    assert.equal(days(alone), 7, 'a card without range: its own span');
+    press(picker, '30 dni');
+    await fetchedAll(picker, follower);
+    assert.deepEqual(pressed(picker), ['false', 'true', 'false']);
+    assert.equal(days(follower), 30);
+    press(picker, '30 dni');
+    await fetchedAll(picker, follower);
+    assert.deepEqual(pressed(picker), ['false', 'false', 'false'], 'a second press clears it');
+    assert.equal(days(follower), 7);
+    for (const c of [picker, follower, alone]) c.disconnectedCallback();
+    assert.deepEqual(rangeGroups(), [], 'nothing left behind');
+  });
+
+  it('rejects a bad range in setConfig, naming the option', () => {
+    assert.throws(() => new Card().setConfig({ ...DAILY, range: { group: 'house', options: [{ span: '30d', period: 'days' }] } }), {
+      message: /^range option "30d": period: /,
+    });
+    assert.throws(() => new Card().setConfig({ ...DAILY, range: { options: ['7d'] } }), { message: /^range\.group: / });
   });
 });

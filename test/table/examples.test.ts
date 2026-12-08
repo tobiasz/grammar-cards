@@ -1,7 +1,8 @@
 // Keeps the documented table cards working: every examples/*.yaml and every complete card (a ```yaml block with
 // `type: custom:table-grammar-card`) in README.md and AI.md (the guide for AI assistants) is parsed, loaded from the fake Home Assistant with every list item
 // and the first forecast (as the card's feed loads them) and turned into a table with rows, in English and in Polish.
-// Some examples are checked cell by cell, and the demo page lists every example.
+// Some examples are checked cell by cell, a card with time range buttons for each of them, and the demo page lists
+// every example.
 
 import { load } from 'js-yaml';
 import assert from 'node:assert/strict';
@@ -11,6 +12,7 @@ import { createFormatter } from '../../src/core/adapters/format.ts';
 import { type Hass, homeAssistantEntities, homeAssistantHistory } from '../../src/core/adapters/home-assistant.ts';
 import { tanstackTransforms } from '../../src/core/adapters/tanstack/transforms.ts';
 import { loadDatasets } from '../../src/core/application/load-datasets.ts';
+import { applyRange, type RangeOption } from '../../src/core/domain/range.ts';
 import { chartWindow } from '../../src/core/domain/time.ts';
 import { type TableModel, tableModel } from '../../src/table/adapters/table-model.ts';
 import { parseTableConfig } from '../../src/table/domain/config.ts';
@@ -34,13 +36,15 @@ const guide = cardsIn('AI.md');
 const cards = [...examples.map((f) => ({ name: `examples/${f}`, yaml: read(`examples/${f}`) })), ...readme, ...guide];
 
 /** A card's table as the card draws it at NOW: its dataset's rows (list items, statistics, the first forecast). */
-async function drawn(yaml: string, language: string, rows?: []): Promise<{ model: TableModel; rows: number }> {
+async function drawn(yaml: string, language: string, rows?: [], option: RangeOption | null = null): Promise<{ model: TableModel; rows: number }> {
   const spec = parseTableConfig(load(yaml));
   const hass = createFakeHass({ now: NOW, language }) as unknown as Hass;
-  const range = chartWindow(spec.config, NOW);
-  const data = await loadDatasets(spec.config.data, range, {
+  // A range button's span and period (core/domain/range.ts), as the card's feed fetches them.
+  const config = applyRange(spec.config, option);
+  const range = chartWindow(config, NOW);
+  const data = await loadDatasets(config.data, range, {
     source: homeAssistantHistory(hass), entities: homeAssistantEntities(hass), labels: createFormatter(hass.locale),
-    transforms: tanstackTransforms, hass, items: 'all', forecasts: await firstForecasts(hass, spec.config.data),
+    transforms: tanstackTransforms, hass, items: 'all', forecasts: await firstForecasts(hass, config.data),
   });
   const shown = rows ?? data[spec.dataset] ?? [];
   const model = tableModel({
@@ -76,6 +80,10 @@ describe('documented table cards', () => {
           assert.ok(leaves(model).some((r) => r.cells[i]?.text), `${name}: column ${c.id} is empty`);
         });
         if (model.footer) assert.ok(model.footer.cells.some((c) => c.text), `${name}: an empty footer`);
+      }
+      for (const option of parseTableConfig(load(yaml)).range?.options ?? []) {
+        const { model } = await drawn(yaml, 'en', undefined, option);
+        assert.ok(leaves(model).length, `${name}: no rows for the range button "${option.label}"`);
       }
     });
   }

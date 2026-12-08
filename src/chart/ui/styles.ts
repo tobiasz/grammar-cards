@@ -36,6 +36,9 @@ export const STYLE = `${cardCss(P)}
   @media (hover: none) { .actions.overlay .action { opacity: 1; } }
   .actions.overlay .action.zoom-reset { opacity: 1; }
   .header.with-actions.two { padding-right: 100px; }
+  /* Without a header the time range buttons are the top row: they leave the corner's buttons their room. */
+  .range.with-actions { padding-right: 56px; }
+  .range.with-actions.two { padding-right: 100px; }
   .chart[hidden], .table[hidden] { display: none; }
   /* interactions.zoom: vertical swipes scroll the page, the rest (horizontal, pinch) is the chart's. */
   .chart.zoomable { touch-action: pan-y; }
@@ -90,10 +93,11 @@ const TABLE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false
 const RESET_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.5 4.75a5.75 5.75 0 1 0 0 11.5a5.75 5.75 0 1 0 0-11.5z M14.6 14.6l4.9 4.9 M7.75 10.5h5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>';
 
 /**
- * The card's shadow DOM: header (icon, name), the corner (error badge, buttons), header states, the chart area and
- * the table view in its place. The corner comes before the chart, so its buttons come first in the tab order.
+ * The card's shadow DOM: header (icon, name), the corner (error badge, buttons), header states, the time range
+ * buttons, the chart area and the table view in its place. The corner comes before the chart, so its buttons come
+ * first in the tab order.
  */
 export const TEMPLATE = `<style>${STYLE}</style><ha-card>
       ${HEADER_HTML}
       <div class="actions"><div class="badge" hidden></div><button class="action table-toggle" type="button" aria-pressed="false" hidden>${TABLE_ICON}</button><button class="action zoom-reset" type="button" hidden>${RESET_ICON}</button></div>
-      <div class="states"></div><div class="chart"></div><div class="table" role="region" tabindex="0" hidden></div></ha-card>`;
+      <div class="states"></div><div class="range" hidden></div><div class="chart"></div><div class="table" role="region" tabindex="0" hidden></div></ha-card>`;

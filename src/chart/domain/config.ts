@@ -12,6 +12,7 @@ import { checkDatasets, datasetExpressions, type DatasetsConfig } from '../../co
 import { entitiesReadIn, type Expression } from '../../core/domain/expression.ts';
 import type { HeaderItemConfig } from '../../core/domain/header.ts';
 import { isRecord } from '../../core/domain/objects.ts';
+import { parseRange, type RangeConfig } from '../../core/domain/range.ts';
 import type { Duration, SpanConfig } from '../../core/domain/time.ts';
 
 // --- Marks -------------------------------------------------------------------------------------------------------
@@ -366,6 +367,8 @@ export interface CardConfig {
   interactions?: InteractionsConfig;
   /** How the legend (`color.legend`) behaves. */
   legend?: CardLegendConfig;
+  /** A time range shared with the other cards of a group, and the buttons that pick it (core/domain/range.ts). */
+  range?: RangeConfig;
 }
 
 /**
@@ -383,6 +386,7 @@ export function parseCardConfig(raw: unknown): CardConfig {
   highlightMode(config);
   checkInteractions(config);
   checkLegend(config.legend);
+  parseRange(config.range);
   return config;
 }
 

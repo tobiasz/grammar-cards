@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import type { Hass, HassConnection, HassEntity } from '../../../src/core/adapters/home-assistant.ts';
 import type { CardConfig } from '../../../src/chart/domain/config.ts';
 import { durationKey, NO_DURATION } from '../../../src/core/domain/time.ts';
+import { rangeGroups, type RangeStorage, setRangeStorage } from '../../../src/core/ui/range.ts';
 import type { ChartGrammarCard } from '../../../src/chart/ui/card.ts';
 import { type Element, focus, runFrames, type ShadowRoot, stats } from '../../fixtures/dom.ts';
 import { createFakeHass } from '../../fixtures/fake-hass.js';
@@ -902,5 +903,124 @@ describe('card: accessibility', () => {
     const titled = card({ ...A, icon: 'mdi:thermometer' }, { hass: makeHass() });
     assert.equal($(titled, '.actions').className, 'actions');
     assert.equal($(titled, '.table').className, 'table');
+  });
+});
+
+describe('card: shared time range', () => {
+  const ENERGY: CardConfig = {
+    name: 'Energy',
+    data: { e: { statistics: 'sensor.house_energy', period: 'hour', stat: 'change' } },
+    marks: [{ lineY: { data: 'e', x: 't', y: 'v' } }],
+    range: { group: 'house', options: ['24h', { span: '7d', label: '7 days', period: 'day', resample: '1h' }] },
+  };
+  const ROOM: CardConfig = { ...A, range: { group: 'house' } };
+  const stored = new Map<string, string>();
+  const memory: RangeStorage = {
+    getItem: (key) => stored.get(key) ?? null,
+    setItem: (key, value) => { stored.set(key, value); },
+    removeItem: (key) => { stored.delete(key); },
+  };
+  beforeEach(() => {
+    stored.clear();
+    setRangeStorage(memory);
+  });
+  afterEach(() => setRangeStorage(undefined));
+
+  const days = (c: ChartGrammarCard): number => (c._range ? Math.round((c._range.end - c._range.start) / 864e5) : Number.NaN);
+  const buttons = (c: ChartGrammarCard): Element[] => $(c, '.range').children;
+  const pressed = (c: ChartGrammarCard): (string | null)[] => buttons(c).map((b) => b.getAttribute('aria-pressed'));
+  const press = (c: ChartGrammarCard, label: string): void => {
+    (buttons(c).find((b) => b.textContent === label) ?? assert.fail(`no button ${label}`)).dispatch('click');
+  };
+  const fetched = (hass: TestHass, entity: string): Message[] => hass.requests.filter((m) => (m['entity_ids'] as string[] | undefined)?.includes?.(entity) || (m['statistic_ids'] as string[] | undefined)?.includes?.(entity));
+
+  it('shows the options as toggle buttons in a row of their own, named in the user’s language', () => {
+    const hass = makeHass();
+    const c = card(ENERGY, { hass });
+    const row = $(c, '.range');
+    assert.equal(row.hidden, false);
+    assert.equal(row.getAttribute('role'), 'group');
+    assert.equal(row.getAttribute('aria-label'), 'Time range');
+    assert.deepEqual(buttons(c).map((b) => [b.tagName, b.getAttribute('type'), b.textContent]), [['BUTTON', 'button', '24h'], ['BUTTON', 'button', '7 days']]);
+    assert.deepEqual(pressed(c), ['false', 'false'], 'no selection: the card’s own span');
+    c.hass = { ...hass, locale: { language: 'pl' } };
+    assert.equal(row.getAttribute('aria-label'), 'Zakres czasu');
+    const follower = card(ROOM, { hass });
+    assert.equal($(follower, '.range').hidden, true, 'without options: no buttons');
+    assert.equal($(follower, '.range').children.length, 0);
+    assert.equal(row.className, 'range', 'under the header: no room for the corner needed');
+    const bare = card({ ...ENERGY, name: undefined, accessibility: { table: true } }, { hass });
+    assert.equal($(bare, '.range').className, 'range with-actions', 'the top row: room for the corner’s button');
+  });
+
+  it('a press fetches every card of the group for the option, in the charts on screen; a second press clears it', async () => {
+    const hass = makeHass();
+    const picker = card(ENERGY, { hass });
+    const room = card(ROOM, { hass });
+    const alone = card(B, { hass });
+    await until(() => [picker, room, alone].every((c) => c._data !== null && hosts.length === 3));
+    assert.deepEqual([days(picker), days(room)], [1, 1]);
+    const host = picker._host;
+    const row = $(picker, '.range');
+    picker._hidden.add('sensor.house_energy');
+    picker._zoom = [1, 2];
+    press(picker, '7 days');
+    await until(() => days(picker) === 7 && days(room) === 7);
+    assert.deepEqual(pressed(picker), ['false', 'true']);
+    assert.equal(fetched(hass, 'sensor.house_energy').at(-1)?.['period'], 'day', 'the option’s period');
+    assert.equal(room._config?.data?.['a']?.resample, '1h', 'the option’s resample');
+    assert.equal(ROOM.data?.['a']?.resample, undefined, 'the config as set stays');
+    assert.equal(fetched(hass, 'sensor.bedroom_temperature').length, 1, 'a card without range: not fetched again');
+    assert.equal(days(alone), 1);
+    assert.equal(picker._host, host, 'the same chart host, updated');
+    assert.equal($(picker, '.range'), row, 'no new DOM');
+    assert.equal(hosts.length, 3);
+    assert.equal(picker._zoom, null, 'the zoom starts over');
+    assert.deepEqual([...picker._hidden], ['sensor.house_energy'], 'hidden series stay');
+    assert.match(picker._description, /7 days/, 'described for the new window');
+    press(picker, '7 days');
+    await until(() => days(picker) === 1 && days(room) === 1);
+    assert.deepEqual(pressed(picker), ['false', 'false']);
+    assert.equal(fetched(hass, 'sensor.house_energy').at(-1)?.['period'], 'hour', 'the dataset’s own period again');
+    assert.equal(room._config?.data?.['a']?.resample, undefined);
+  });
+
+  it('follows the group only while a card with buttons is attached; the pick is remembered for the next one', async () => {
+    const hass = makeHass();
+    const picker = card(ENERGY, { hass });
+    const room = card(ROOM, { hass });
+    await until(() => picker._data !== null && room._data !== null);
+    press(picker, '7 days');
+    await until(() => days(room) === 7);
+    assert.match(stored.get('grammar-cards.range.house') ?? '', /"span":"7d"/);
+    picker.disconnectedCallback();
+    await until(() => days(room) === 1);
+    picker.connectedCallback();
+    await until(() => days(room) === 7 && days(picker) === 7);
+    // Every card gone, the group too; a new page restores the pick when its first picker joins.
+    picker.disconnectedCallback();
+    room.disconnectedCallback();
+    assert.deepEqual(rangeGroups(), []);
+    const next = card(ENERGY, { hass });
+    await until(() => days(next) === 7);
+    assert.deepEqual(pressed(next), ['false', 'true'], 'restored');
+  });
+
+  it('a card configured again leaves its group; a card attached later learns the selection', async () => {
+    const hass = makeHass();
+    const picker = card(ENERGY, { hass });
+    const late = card(ROOM, { hass, attach: false });
+    await until(() => picker._data !== null && late._data !== null);
+    press(picker, '7 days');
+    await until(() => days(picker) === 7);
+    assert.equal(days(late), 1, 'detached: not in the group');
+    late.connectedCallback();
+    await until(() => days(late) === 7);
+    picker.setConfig(A);
+    assert.equal($(picker, '.range').hidden, true);
+    await until(() => days(late) === 1);
+    assert.deepEqual(rangeGroups(), ['house']);
+    late.setConfig(B);
+    assert.deepEqual(rangeGroups(), [], 'nothing left behind');
   });
 });

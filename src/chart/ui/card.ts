@@ -16,6 +16,10 @@
 //   reattachment (not setConfig); the zoom follows a window that moved on (followWindow). A zoom gesture redraws once
 //   per animation frame, without describing the chart again. A card in a sync group joins it when it mounts its
 //   chart and leaves when it destroys it.
+// - `range:` (core/domain/range.ts): the card joins its range group while attached (and leaves when detached or
+//   configured again). _config is the config as set with the group's selection applied: a new selection fetches at
+//   once, in the chart on screen (no new DOM); the zoom starts over, hidden series stay. With `range.options` the
+//   card shows the group's buttons in a row under the header.
 //
 // Members starting with "_" are internal; the lifecycle tests read some of them.
 
@@ -31,6 +35,7 @@ import {
   tableOption,
 } from '../domain/config.ts';
 import { ownValue } from '../../core/domain/objects.ts';
+import { applyRange, parseRange, type RangeOption, type RangeSpec, sameRange } from '../../core/domain/range.ts';
 import type { Datasets } from '../../core/domain/rows.ts';
 import { type ChartWindow, chartWindow } from '../../core/domain/time.ts';
 import { followWindow, sameWindow, zoomedWindow, type ZoomWindow } from '../domain/zoom.ts';
@@ -39,6 +44,8 @@ import { DataFeed } from '../../core/ui/data-feed.ts';
 import { errorText } from '../../core/ui/error-text.ts';
 import type { ZoomFrame } from './gestures.ts';
 import { Header } from '../../core/ui/header.ts';
+import { joinRange, type RangeMembership } from '../../core/ui/range.ts';
+import { RangePicker } from '../../core/ui/range-picker.ts';
 import { ChartInteractions, type InteractionsCard } from './interactions.ts';
 import { TEMPLATE } from './styles.ts';
 import { joinSync, type SyncMembership } from './sync.ts';
@@ -53,7 +60,17 @@ export class ChartGrammarCard extends HTMLElement {
   /** Custom marks by name, read on every draw (index.ts points it at window.chartGrammarCard.marks). */
   static customMarks: () => Readonly<Record<string, unknown>> = () => ({});
 
+  /** The config drawn: the one set (_ownConfig) with the range group's selection applied. */
   _config: CardConfig | null = null;
+  /** The config as set. */
+  _ownConfig: CardConfig | null = null;
+  /** `range:` of the config; null without one. */
+  _rangeSpec: RangeSpec | null = null;
+  /** The card in its range group, while attached. */
+  _rangeGroup: RangeMembership | null = null;
+  _rangePicker: RangePicker | null = null;
+  /** The group's selection the feed fetches for; null: the card's own span. */
+  _rangeShown: RangeOption | null = null;
   _hass: Hass | null = null;
   _header: Header | null = null;
   /** Fetches, refreshes and rebuilds the rows: they are drawn by _render, failures shown by _showError. */
@@ -93,15 +110,56 @@ export class ChartGrammarCard extends HTMLElement {
 
   setConfig(raw: unknown): void {
     const config = parseCardConfig(raw);
-    this._config = config;
-    this._zoom = null;
-    this._zoomExtent = null;
-    this._zoomAdopted = false;
+    this._leaveRange();
+    this._ownConfig = config;
+    this._rangeSpec = parseRange(config.range);
+    this._forgetZoom();
     this._hidden = new Set();
     this._build(config);
     this._header?.render(this._hass);
+    if (this._attached) this._joinRange();
     // Rows of the previous config may not fit this one (other dataset names): the feed drops them.
+    this._configureFeed(this._rangeGroup?.selection() ?? null);
+  }
+
+  // The zoom of a new config or range: the first draw shows `scales.x.viewport` as written.
+  _forgetZoom(): void {
+    this._zoom = null;
+    this._zoomExtent = null;
+    this._zoomAdopted = false;
+  }
+
+  // The feed fetches the config with the range group's `selection` applied (null: the card's own span).
+  _configureFeed(selection: RangeOption | null): void {
+    const own = this._ownConfig;
+    if (!own) return;
+    const config = applyRange(own, selection);
+    this._config = config;
+    this._rangeShown = selection;
+    this._rangePicker?.show(selection);
     this._feed.configure(config, { window: (now) => chartWindow(config, now), expressionEntities: expressionEntities(config) });
+  }
+
+  // The group's selection now: a new one is fetched at once and drawn in the chart on screen.
+  _rangeChanged(selection: RangeOption | null): void {
+    if (sameRange(selection, this._rangeShown)) {
+      this._rangePicker?.show(selection);
+      return;
+    }
+    this._forgetZoom();
+    this._configureFeed(selection);
+  }
+
+  // The config's range group, while attached: it tells the selection after every card of the view has joined.
+  _joinRange(): void {
+    const spec = this._rangeSpec;
+    if (!spec || this._rangeGroup) return;
+    this._rangeGroup = joinRange(spec.group, { options: spec.options, changed: (s) => this._rangeChanged(s) });
+  }
+
+  _leaveRange(): void {
+    this._rangeGroup?.leave();
+    this._rangeGroup = null;
   }
 
   set hass(hass: Hass) {
@@ -109,6 +167,7 @@ export class ChartGrammarCard extends HTMLElement {
     this._feed.setHass(hass);
     if (!this._config) return;
     this._header?.render(hass);
+    this._rangePicker?.name(textsFor(hass.locale?.language).timeRange);
     // Theme switch (or dark mode): colors come from CSS variables, so draw again. Checked when the frame runs:
     // a setConfig in between drops the chart and its rows, and the next fetch draws with the new theme anyway.
     const themeKey = `${hass.themes?.theme}|${hass.themes?.darkMode}|${hass.selectedTheme?.theme}`;
@@ -130,12 +189,14 @@ export class ChartGrammarCard extends HTMLElement {
 
   connectedCallback(): void {
     this._attached = true;
+    this._joinRange();
     if (this._config && this._hass && !this._host && this._feed.data) this._render();
     this._feed.attach();
   }
 
   disconnectedCallback(): void {
     this._attached = false;
+    this._leaveRange();
     this._feed.detach();
     this._destroyHost();
   }
@@ -178,6 +239,8 @@ export class ChartGrammarCard extends HTMLElement {
     else this.style.removeProperty(`${CSS_PREFIX}-icon-color`);
     // Header nodes are made once per config; render only sets their text.
     this._header = new Header(c.header, this._part('.states'));
+    this._rangePicker = new RangePicker(this._part('.range'), this._rangeSpec?.options ?? [], (option) => this._rangeGroup?.pick(option));
+    this._rangePicker.name(textsFor(this._hass?.locale?.language).timeRange);
     this._buildTable(c);
   }
 
@@ -187,6 +250,8 @@ export class ChartGrammarCard extends HTMLElement {
     const buttons = Number(tableOption(c)) + Number(interactionOptions(c).zoom);
     this._part('.header').className = `header${buttons ? ' with-actions' : ''}${buttons > 1 ? ' two' : ''}`;
     this._part('.actions').className = `actions${header ? '' : ' overlay'}`;
+    // Without a header the range buttons are the top row, beside the corner's buttons.
+    this._part('.range').className = `range${!header && buttons ? ' with-actions' : ''}${!header && buttons > 1 ? ' two' : ''}`;
     const box = this._part('.table');
     box.className = `table${header ? '' : ' overlay'}`;
     const toggle = this._part('.table-toggle');

@@ -22,7 +22,8 @@ export type FillMode = 'last' | 'null' | 'zero';
 
 export type ResampleConfig = Duration | { every?: Duration; func?: ReducerName; fill?: FillMode | null };
 
-export type StatisticsPeriod = '5minute' | 'hour' | 'day' | 'week' | 'month';
+export const STATISTICS_PERIODS = ['5minute', 'hour', 'day', 'week', 'month'] as const;
+export type StatisticsPeriod = (typeof STATISTICS_PERIODS)[number];
 export type StatisticType = 'mean' | 'min' | 'max' | 'sum' | 'state' | 'change';
 
 /** A state an interval matches; an unquoted on / off is a boolean in a YAML-mode dashboard (YAML 1.1). */

@@ -15,6 +15,7 @@ import { checkDatasets, datasetExpressions, type DatasetsConfig } from '../../co
 import { compileExpression, entitiesReadIn, type Expression, type ExpressionFormat, isExpression } from '../../core/domain/expression.ts';
 import type { HeaderItemConfig } from '../../core/domain/header.ts';
 import { isRecord, ownValue } from '../../core/domain/objects.ts';
+import { parseRange, type RangeConfig, type RangeSpec } from '../../core/domain/range.ts';
 import type { Row, TimeFields } from '../../core/domain/rows.ts';
 import { type Duration, hasTimePatternToken, type SpanConfig, TIME_PATTERN_TOKENS } from '../../core/domain/time.ts';
 
@@ -133,6 +134,8 @@ export interface CardConfig {
   empty?: string;
   /** Thousands grouping of every column without its own. */
   digit_grouping?: DigitGrouping;
+  /** A time range shared with the other cards of a group, and the buttons that pick it (core/domain/range.ts). */
+  range?: RangeConfig;
 }
 
 // --- The parsed card ---------------------------------------------------------------------------------------------
@@ -202,6 +205,8 @@ export interface TableSpec {
   /** null: no footer; true: labelled in the user's language. */
   footer: string | true | null;
   limit: number | null;
+  /** `range:`, checked; null without one. */
+  range: RangeSpec | null;
   empty: string | null;
 }
 
@@ -282,6 +287,7 @@ export function parseTableConfig(raw: unknown): TableSpec {
     footer: footer === true ? true : isText(footer) ? footer : null,
     limit: typeof limit === 'number' ? limit : null,
     empty: typeof config.empty === 'string' ? config.empty : null,
+    range: parseRange(config.range),
   };
 }
 

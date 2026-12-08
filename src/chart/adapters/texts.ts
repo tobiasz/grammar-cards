@@ -64,6 +64,8 @@ export interface Texts {
   legend: string;
   /** Announced when every series of the legend is hidden. */
   noSeries: string;
+  /** The accessible name of the time range buttons (`range.options`). */
+  timeRange: string;
 }
 
 const en: Texts = {
@@ -101,6 +103,7 @@ const en: Texts = {
   zoomKeys: 'Plus and minus zoom in and out, Shift and the arrow keys pan.',
   legend: 'Show or hide series',
   noSeries: 'No series shown',
+  timeRange: 'Time range',
 };
 
 // "Ostatnia minuta", "Ostatni miesiąc": the gender of the unit with one; "Ostatnie 24 godziny", "Ostatnie 30 dni"
@@ -145,6 +148,7 @@ const pl: Texts = {
   zoomKeys: 'Plus i minus powiększają i pomniejszają, Shift ze strzałkami przesuwa.',
   legend: 'Pokaż lub ukryj serie',
   noSeries: 'Żadna seria nie jest pokazana',
+  timeRange: 'Zakres czasu',
 };
 
 /** The texts by language (the language part of a code: "pl" for "pl-PL"). */

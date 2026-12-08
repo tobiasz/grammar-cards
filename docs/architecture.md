@@ -9,10 +9,11 @@ and `scripts/publish.mjs` sends it there with the bundle (see README.md).
 src/
   core/               what any card fed by Home Assistant data needs; imports nothing outside core
     domain/           pure logic: datasets (`data:`), time and the window, rows, resampling, intervals, lists,
-                      pipeline steps, expressions, header items
+                      pipeline steps, expressions, header items, the shared time range (`range:`)
     application/      the use case "datasets for a window", forecast subscriptions, and the ports they need
     adapters/         Home Assistant (ports over hass), formatting (Intl), pipeline transforms on TanStack
-    ui/               the header, the card's shared CSS (card, header, states, error view, badge), error texts
+    ui/               the header, the card's shared CSS (card, header, states, error view, badge, range buttons),
+                      error texts, the page's time range groups and their buttons
   chart/              the chart card; imports itself and core
     index.ts          entry: the custom element, window.customCards, window.chartGrammarCard
     names.ts          every public name (element, CSS prefix, registry, version)
@@ -48,7 +49,9 @@ needs, and which columns a card width hides; `adapters/table-model.ts` runs TanS
   vocabulary (transform, reducer and interval names, forecast types), its checks with the messages users see
   (`checkDatasets`: sources, `from:` and its cycles) and the readers that give every dataset option one meaning
   (`resampleOptions`, `intervalStates`, `entitiesOf`, `sourceOf`, `datasetOrder`, `rowStep`, …); `header.ts` the
-  header items. In chart, `config.ts` has the types of the rest of the card config, its vocabulary (mark, curve and
+  header items; `range.ts` the shared time range: `range:` checked (`parseRange`, errors that name the option),
+  options compared by their range (`sameRange`) and the config a selection gives (`applyRange`: the span, the
+  statistics period, the history resample). In chart, `config.ts` has the types of the rest of the card config, its vocabulary (mark, curve and
   scale names) and its checks (`parseCardConfig`, which runs `checkDatasets`). The rest is core: `time.ts` (durations, local calendar periods, the chart window and `windowWords`, the window as words
   describe it, `parseTime` for times in data), `table.ts` (chart: the grid of the table view: series merged into rows by
   key, pivot columns, step-wise fill, the row cap, each series' extent and value now),
@@ -97,8 +100,11 @@ needs, and which columns a card width hides; `adapters/table-model.ts` runs TanS
   (what a click, a tap or Enter does: more-info, else TanStack's pin) and `gestures.ts` (zoom, pan, brush, pinch,
   double click, keys; DOM-free); `sync.ts` is the page's registry of sync groups (one TanStack cursor controller per
   group while its cards' charts are mounted); `styles.ts`, `theme.ts` and `table-view.ts` are its parts, with
-  core's `header.ts` (the header items), `card-styles.ts` (the CSS and header markup every card shares) and
-  `error-text.ts` (whatever a promise rejects with, as text). The
+  core's `header.ts` (the header items), `card-styles.ts` (the CSS and header markup every card shares),
+  `range.ts` (the page's time range groups: members, the selection that applies while a card with buttons is in the
+  group, remembered in localStorage, told in a microtask; kept on the window, since each card is a bundle of its
+  own), `range-picker.ts` (the row of toggle buttons) and `error-text.ts` (whatever a promise rejects with, as
+  text). The
   feed composes the layers for the data (the Home Assistant ports, the TanStack transform runner); the card hands
   its rows to `ChartBuilder`.
 

@@ -10,18 +10,22 @@ export interface Texts {
   empty: string;
   /** The plural forms (one, few, many) of "row", for `group_by.count: true`. */
   rows: readonly string[];
+  /** The accessible name of the time range buttons (`range.options`). */
+  timeRange: string;
 }
 
 const en: Texts = {
   total: 'Total',
   empty: 'No data',
   rows: ['row', 'rows'],
+  timeRange: 'Time range',
 };
 
 const pl: Texts = {
   total: 'Razem',
   empty: 'Brak danych',
   rows: ['wiersz', 'wiersze', 'wierszy'],
+  timeRange: 'Zakres czasu',
 };
 
 const TEXTS: Readonly<Record<string, Texts>> = { en, pl };

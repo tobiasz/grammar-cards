@@ -56,6 +56,7 @@ Every file in [`examples/`](examples) is a complete card (tested in CI against a
 | [energy-by-year](examples/energy-by-year.yaml) | `limit`, a column computed from the row (the price), a `mean` in the footer, thousands grouped in every language (years never) |
 | [weather-forecast](examples/weather-forecast.yaml) | a daily `forecast:`, condition names in words from a `format` expression, `min` and `max` in the footer |
 | [waste-collection](examples/waste-collection.yaml) | upcoming items without groups: `limit`, `empty`, a column computed from `range.now`, `strong` and `color` from an expression |
+| [energy-in-range](examples/energy-in-range.yaml) | a table that follows the dashboard's [time range buttons](#shared-time-range): the days by month and the totals of the range |
 
 Colors follow your Home Assistant theme; two of them in the default light theme:
 
@@ -97,6 +98,7 @@ footer: true                      # see Footer and aggregates
 limit: 24                         # see Limit
 empty: No bills yet               # see Empty text
 digit_grouping: auto              # see Number formatting
+range: {group: house}             # see Shared time range
 ```
 
 `name`, `icon`, `icon_color`, `header`, `span`, `refresh` and `live` mean what they mean in
@@ -252,6 +254,44 @@ group_by:
 - Groups come in the order of their first row in the current sort, or by their aggregate (see
   [Sorting](#sorting)). `group_by: month` (the derived "Dec 2026") gives the months in time order when the table is
   sorted by `t`.
+
+## Shared time range
+
+The table follows the time range buttons of a dashboard, as charts of
+[Chart Grammar Card](https://github.com/tobiasz/chart-grammar-card#shared-time-range) do: every card with the same
+`range.group`, charts and tables alike, fetches the range pressed. A card with `options` shows the buttons, a table
+too:
+
+```yaml
+type: custom:table-grammar-card
+name: Energy per day
+span: {length: 7d, end: day}
+range:
+  group: house                    # the cards that share a range
+  options:                        # this card shows the buttons; without options it only follows them
+    - {span: {length: 7d, end: day}, label: 7 days}
+    - {span: {length: 30d, end: day}, label: 30 days}
+    - {span: {length: 12mo, end: month}, label: Year, period: month}
+data:
+  days: {statistics: {used: sensor.house_energy, solar: sensor.solar_energy}, period: day, stat: change}
+columns:
+  - {value: t, label: Day, format: date}
+  - {value: used, label: Used, unit: kWh, precision: 1, aggregate: sum}
+  - {value: solar, label: Solar, unit: kWh, precision: 1, aggregate: sum}
+sort: {by: t, order: desc}
+group_by: {by: month, open: first}
+footer: true
+```
+
+- At first nothing is selected and every card shows its own `span`. A press selects that option for the group, and
+  a second press on it clears the selection.
+- An option is a span or `{span, label, period, resample}`: `period` replaces the `period` of statistics datasets,
+  `resample` the `resample` of history datasets, when the option sets them. Lists, states, forecasts and literal
+  rows are not changed: a list shows every item whatever the range.
+- A new range fills the table on screen: the sort the user chose and the groups opened or closed stay.
+- The selection applies while a card with buttons of the group is on screen. The browser remembers it per group (the
+  same group name on two dashboards shares it). Every detail is in
+  [Chart Grammar Card's README](https://github.com/tobiasz/chart-grammar-card#shared-time-range).
 
 ## Footer and aggregates
 
@@ -414,6 +454,8 @@ colors of `color:` are `--success-color`, `--warning-color`, `--error-color`, `-
 | `table-grammar-header-color` | `secondary-text-color`: the column headers |
 | `table-grammar-divider-color` | `divider-color`: the lines under the headers, between groups and above the footer |
 | `table-grammar-detail-color` | `secondary-text-color`: group counts and the line under a row |
+| `table-grammar-range-color`, `-range-border-color` | `primary-text-color`, `divider-color`: the time range buttons |
+| `table-grammar-range-active-background`, `-range-active-color` | `primary-color`, `text-primary-color`: the pressed one |
 
 ```yaml
 # configuration.yaml
@@ -426,11 +468,12 @@ frontend:
 
 ## Languages
 
-The card writes three texts of its own: "Total" (`footer: true`), "No data" (a table without rows and without
-`empty`) and "row" / "rows" (`count: true`). They come in English and Polish, in the language of the user's Home
-Assistant profile; other languages get the English ones. Numbers, dates, month and weekday names and the order of
-text follow the profile's language, number format and time format in every language. Labels, `empty`, a `footer`
-label and `count` forms are yours: write them in the language of your dashboard. Configuration errors are in English.
+The card writes four texts of its own: "Total" (`footer: true`), "No data" (a table without rows and without
+`empty`), "row" / "rows" (`count: true`) and "Time range" (what screen readers call the range buttons). They come in
+English and Polish, in the language of the user's Home Assistant profile; other languages get the English ones.
+Numbers, dates, month and weekday names and the order of text follow the profile's language, number format and time
+format in every language. Labels, `empty`, a `footer` label, `count` forms and range labels are yours: write them in
+the language of your dashboard. Configuration errors are in English.
 
 ## Security
 

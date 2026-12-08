@@ -14,6 +14,10 @@
 //   card has a width (laid out when attached, or measured), every column shows.
 // - Every draw keeps the keyboard focus on the button that had it (a live update while the user tabs through the
 //   headers), or puts it on the one just clicked.
+// - `range:` (core/domain/range.ts): the card joins its range group while attached (and leaves when detached or
+//   configured again). The feed fetches the config with the group's selection applied: a new selection fetches at
+//   once, into the table on screen (no new DOM); the user's sort and open or closed groups stay. With
+//   `range.options` the card shows the group's buttons in a row under the header.
 // - A failed refresh keeps the last table and shows a small badge; the full error view is for "no table yet". A cell
 //   that cannot be written (see adapters/table-model.ts) reads "⚠", its error in the badge.
 //
@@ -21,11 +25,15 @@
 
 import { createFormatter } from '../../core/adapters/format.ts';
 import type { Hass } from '../../core/adapters/home-assistant.ts';
+import { applyRange, type RangeOption, sameRange } from '../../core/domain/range.ts';
 import { chartWindow } from '../../core/domain/time.ts';
 import { DataFeed } from '../../core/ui/data-feed.ts';
 import { errorText } from '../../core/ui/error-text.ts';
 import { Header } from '../../core/ui/header.ts';
+import { joinRange, type RangeMembership } from '../../core/ui/range.ts';
+import { RangePicker } from '../../core/ui/range-picker.ts';
 import { nextSort, type ModelColumn, type ModelGroup, type TableModel, tableModel } from '../adapters/table-model.ts';
+import { textsFor } from '../adapters/texts.ts';
 import { hiddenColumns } from '../domain/cells.ts';
 import { type CardConfig, expressionEntities, parseTableConfig, type SortKey, type TableSpec } from '../domain/config.ts';
 import { CARD_TAG, CSS_PREFIX } from '../names.ts';
@@ -54,6 +62,12 @@ export class TableGrammarCard extends HTMLElement {
   _resizePending = false;
   /** The button to focus in the next drawn table ("sort:id", "group:id"): the one clicked. */
   _focus: string | null = null;
+  _attached = false;
+  /** The card in its range group, while attached. */
+  _rangeGroup: RangeMembership | null = null;
+  _rangePicker: RangePicker | null = null;
+  /** The group's selection the feed fetches for; null: the card's own span. */
+  _rangeShown: RangeOption | null = null;
 
   static getStubConfig(): CardConfig {
     return {
@@ -71,18 +85,47 @@ export class TableGrammarCard extends HTMLElement {
 
   setConfig(raw: unknown): void {
     const spec = parseTableConfig(raw);
-    const config = spec.config;
+    this._leaveRange();
     this._spec = spec;
     this._sorting = null;
     this._toggled = new Map();
-    this._build(config);
+    this._build(spec.config);
     this._header?.render(this._hass);
+    if (this._attached) this._joinRange();
     // Rows of the previous config may not fit this one (other dataset names): the feed drops them.
+    this._configureFeed(this._rangeGroup?.selection() ?? null);
+  }
+
+  // The feed fetches the config with the range group's `selection` applied (null: the card's own span).
+  _configureFeed(selection: RangeOption | null): void {
+    const spec = this._spec;
+    if (!spec) return;
+    const config = applyRange(spec.config, selection);
+    this._rangeShown = selection;
+    this._rangePicker?.show(selection);
     this._feed.configure(config, {
       window: (now) => chartWindow(config, now),
       expressionEntities: expressionEntities(config),
       items: 'all',
     });
+  }
+
+  // The group's selection now: a new one is fetched at once and drawn into the table on screen.
+  _rangeChanged(selection: RangeOption | null): void {
+    if (sameRange(selection, this._rangeShown)) this._rangePicker?.show(selection);
+    else this._configureFeed(selection);
+  }
+
+  // The config's range group, while attached: it tells the selection after every card of the view has joined.
+  _joinRange(): void {
+    const range = this._spec?.range;
+    if (!range || this._rangeGroup) return;
+    this._rangeGroup = joinRange(range.group, { options: range.options, changed: (s) => this._rangeChanged(s) });
+  }
+
+  _leaveRange(): void {
+    this._rangeGroup?.leave();
+    this._rangeGroup = null;
   }
 
   set hass(hass: Hass) {
@@ -91,6 +134,7 @@ export class TableGrammarCard extends HTMLElement {
     this._feed.setHass(hass);
     if (!this._spec) return;
     this._header?.render(hass);
+    this._rangePicker?.name(textsFor(hass.locale?.language).timeRange);
     // The user's language or number format changed: write the table again (new rows draw on their own).
     if (previous && previous.locale !== hass.locale && this._model) this._render();
   }
@@ -107,6 +151,8 @@ export class TableGrammarCard extends HTMLElement {
   }
 
   connectedCallback(): void {
+    this._attached = true;
+    this._joinRange();
     // The width now, if the card is laid out already. A table drawn before the card was attached (the rows came
     // first) is drawn again when it shows other columns than this width does; the observer's first call reports the
     // same width and would change nothing.
@@ -116,6 +162,8 @@ export class TableGrammarCard extends HTMLElement {
   }
 
   disconnectedCallback(): void {
+    this._attached = false;
+    this._leaveRange();
     this._feed.detach();
     this._resize?.disconnect();
     this._resize = null;
@@ -172,6 +220,8 @@ export class TableGrammarCard extends HTMLElement {
     else this.style.removeProperty(`${CSS_PREFIX}-icon-color`);
     // Header nodes are made once per config; render only sets their text.
     this._header = new Header(c.header, this._part('.states'));
+    this._rangePicker = new RangePicker(this._part('.range'), this._spec?.range?.options ?? [], (option) => this._rangeGroup?.pick(option));
+    this._rangePicker.name(textsFor(this._hass?.locale?.language).timeRange);
   }
 
   // Draws the kept rows of the shown dataset (detached too: the table is plain DOM, ready when attached).

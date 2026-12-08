@@ -15,6 +15,7 @@ const EXAMPLES = [
   'energy-by-year.yaml',
   'weather-forecast.yaml',
   'waste-collection.yaml',
+  'energy-in-range.yaml',
 ];
 
 const hass = createFakeHass();

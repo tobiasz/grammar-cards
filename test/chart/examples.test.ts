@@ -1,7 +1,7 @@
 // Keeps the documented cards working: every examples/*.yaml and every complete card (a ```yaml block with
 // `type: custom:chart-grammar-card`) in README.md, MIGRATION.md and AI.md is fetched from the fake Home Assistant,
 // built and laid out as a scene, as the card does in the browser. Each card's description and table view are made
-// too, and the table holds the value of every tooltip line.
+// too, and the table holds the value of every tooltip line. A card with time range buttons is drawn for each of them.
 
 import * as tc from '@tanstack/charts';
 import { renderChartSvg } from '@tanstack/charts/svg';
@@ -12,6 +12,7 @@ import { describe, it } from 'node:test';
 import { createFormatter } from '../../src/core/adapters/format.ts';
 import type { ChartBuilder } from '../../src/chart/adapters/tanstack/chart-builder.ts';
 import type { CardConfig } from '../../src/chart/domain/config.ts';
+import { applyRange, parseRange } from '../../src/core/domain/range.ts';
 import { chartWindow } from '../../src/core/domain/time.ts';
 import { VERSION } from '../../src/chart/names.ts';
 import { createFakeHass, type FakeHistory, type FakeStatistics } from '../fixtures/fake-hass.js';
@@ -123,6 +124,11 @@ describe('documented cards', () => {
       assert.ok(model.rows.every((r) => r.cells.length === model.columns.length - 1), 'a cell per column');
       const description = builder.description();
       assert.match(description, /^(Last|Past|Today|Yesterday|This|From)\b[^.]*\./);
+      for (const option of parseRange(config.range)?.options ?? []) {
+        const applied = await render(applyRange(config, option));
+        assert.ok(applied.scene.points.length > 0, `no points for the range button "${option.label}"`);
+        assert.match(applied.builder.description(), /^(Last|Past|Today|Yesterday|This|From)\b/);
+      }
       if (config.definition) return;
       for (const s of builder.series().slice(0, 5)) assert.ok(description.includes(`${s.label}:`), `${s.label} in "${description}"`);
       assert.ok(scene.points.length > 0, 'no points');
