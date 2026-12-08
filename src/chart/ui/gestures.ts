@@ -115,7 +115,11 @@ export class ZoomGestures {
       const [a, b] = [...this.#touches.values()];
       if (!a || !b) return false;
       this.#drag = null;
-      this.#pinch = { distance: Math.max(1, Math.abs(a.x - b.x)), anchor: valueAt(f, f.window, (a.x + b.x) / 2), window: f.window };
+      this.#pinch = {
+        distance: Math.max(1, Math.abs(a.x - b.x)),
+        anchor: valueAt(f, f.window, (a.x + b.x) / 2),
+        window: f.window,
+      };
       this.#effects.pause();
       return true;
     }
@@ -136,7 +140,12 @@ export class ZoomGestures {
       const [a, b] = [...this.#touches.values()];
       if (!a || !b) return true;
       const pinch = this.#pinch;
-      const zoomed = zoomAround(pinch.window, f.extent, pinch.anchor, pinch.distance / Math.max(1, Math.abs(a.x - b.x)));
+      const zoomed = zoomAround(
+        pinch.window,
+        f.extent,
+        pinch.anchor,
+        pinch.distance / Math.max(1, Math.abs(a.x - b.x)),
+      );
       // The value that was between the fingers stays between them.
       const drift = pinch.anchor - valueAt(f, zoomed, (a.x + b.x) / 2);
       this.#show(f, panWindow(zoomed, f.extent, drift));
@@ -149,7 +158,8 @@ export class ZoomGestures {
       drag.active = true;
       this.#effects.pause();
     }
-    if (drag.kind === 'pan') this.#show(f, panWindow(drag.window, f.extent, (-(p.x - drag.startX) / f.plotWidth) * span(drag.window)));
+    if (drag.kind === 'pan')
+      this.#show(f, panWindow(drag.window, f.extent, (-(p.x - drag.startX) / f.plotWidth) * span(drag.window)));
     else this.#effects.brush([clampToPlot(f, drag.startX), clampToPlot(f, p.x)]);
     return true;
   }
@@ -174,7 +184,14 @@ export class ZoomGestures {
     if (drag.kind === 'brush') {
       this.#effects.brush(null);
       if (f && Math.abs(p.x - drag.startX) >= MIN_BRUSH) {
-        this.#show(f, brushWindow(valueAt(f, drag.window, clampToPlot(f, drag.startX)), valueAt(f, drag.window, clampToPlot(f, p.x)), f.extent));
+        this.#show(
+          f,
+          brushWindow(
+            valueAt(f, drag.window, clampToPlot(f, drag.startX)),
+            valueAt(f, drag.window, clampToPlot(f, p.x)),
+            f.extent,
+          ),
+        );
       }
     }
     return true;
@@ -228,7 +245,8 @@ export class ZoomGestures {
       return false;
     }
     const last = this.#lastTap;
-    const double = last !== null && p.time - last.time < DOUBLE_TAP_TIME && Math.abs(p.x - last.x) < DOUBLE_TAP_DISTANCE;
+    const double =
+      last !== null && p.time - last.time < DOUBLE_TAP_TIME && Math.abs(p.x - last.x) < DOUBLE_TAP_DISTANCE;
     this.#lastTap = double ? null : { x: p.x, time: p.time };
     if (!double || !f || isFullWindow(f.window, f.extent)) return false;
     this.#effects.zoom(null);

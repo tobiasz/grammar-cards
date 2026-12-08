@@ -91,11 +91,14 @@ function fixedGrid(step: number): BucketGrid {
 }
 
 function wallClockGrid(step: number): BucketGrid {
-  const wall = (d: Date): number => ((d.getHours() * 60 + d.getMinutes()) * 60 + d.getSeconds()) * 1e3 + d.getMilliseconds();
+  const wall = (d: Date): number =>
+    ((d.getHours() * 60 + d.getMinutes()) * 60 + d.getSeconds()) * 1e3 + d.getMilliseconds();
   // The instant of wall-clock time `w` (ms after midnight) on the day of `d`; a time skipped by DST moves forward.
-  const at = (d: Date, w: number): number => (w >= DAY
-    ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)
-    : new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, w)).getTime();
+  const at = (d: Date, w: number): number =>
+    (w >= DAY
+      ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)
+      : new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, w)
+    ).getTime();
   return {
     floor(t) {
       const d = new Date(t);
@@ -127,7 +130,12 @@ export interface ResampleWindow {
  * with only nulls is null. A bucket without points takes the state at the end of the previous one (fill: last,
  * because in Home Assistant history no change means unchanged), or null / 0 (fill: null / zero).
  */
-export function resample(points: readonly Point[], step: CalendarDuration, func: ReducerName, { start, end, fill, live }: ResampleWindow): Point[] {
+export function resample(
+  points: readonly Point[],
+  step: CalendarDuration,
+  func: ReducerName,
+  { start, end, fill, live }: ResampleWindow,
+): Point[] {
   const reduce = REDUCERS[func];
   const grid = bucketGrid(step);
   const out: Point[] = [];

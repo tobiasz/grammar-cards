@@ -47,7 +47,10 @@ const tick = (feed: DataFeed): void => {
   timer.fn();
 };
 
-const flush = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 0); });
+const flush = (): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
 async function until(condition: () => boolean): Promise<void> {
   for (let i = 0; i < 100 && !condition(); i++) await flush();
   assert.ok(condition(), `not reached: ${condition}`);
@@ -75,19 +78,28 @@ interface TestHass extends Hass {
  * Fake hass that counts websocket requests; `gated`: each answer waits for `hass.waiting[i].release()`. `states` are
  * added to the fake's. Updates in a test copy it ({...hass, connected: false}), as Home Assistant replaces the object.
  */
-function makeHass({ gated = false, states = {} }: { gated?: boolean; states?: Record<string, HassEntity> } = {}): TestHass {
+function makeHass({
+  gated = false,
+  states = {},
+}: { gated?: boolean; states?: Record<string, HassEntity> } = {}): TestHass {
   const fake = createFakeHass();
   const hass: TestHass = { ...fake, states: { ...fake.states, ...states }, connected: true, requests: [], waiting: [] };
   hass.callWS = (msg) => {
     hass.requests.push(msg);
     if (!gated) return fake.callWS(msg);
     return new Promise((resolve, reject) => {
-      hass.waiting.push({ release: () => { fake.callWS(msg).then(resolve, reject); }, fail: reject });
+      hass.waiting.push({
+        release: () => {
+          fake.callWS(msg).then(resolve, reject);
+        },
+        fail: reject,
+      });
     });
   };
   return hass;
 }
-const waiting = (hass: TestHass, i: number): { release(): void; fail(e: unknown): void } => hass.waiting[i] ?? assert.fail(`no request ${i} waiting`);
+const waiting = (hass: TestHass, i: number): { release(): void; fail(e: unknown): void } =>
+  hass.waiting[i] ?? assert.fail(`no request ${i} waiting`);
 
 /** The card's side: counts draws, keeps failures. */
 interface TestView {
@@ -97,7 +109,16 @@ interface TestView {
   failed(e: unknown): void;
 }
 function makeView(): TestView {
-  const view: TestView = { draws: 0, failures: [], draw: () => { view.draws += 1; }, failed: (e) => { view.failures.push(e); } };
+  const view: TestView = {
+    draws: 0,
+    failures: [],
+    draw: () => {
+      view.draws += 1;
+    },
+    failed: (e) => {
+      view.failures.push(e);
+    },
+  };
   return view;
 }
 
@@ -106,7 +127,10 @@ const OPTIONS: FeedOptions = { window: (t) => chartWindow({}, t), expressionEnti
 
 const feeds: DataFeed[] = [];
 /** A feed configured with `config`, then given `hass` (when there is one), then attached (unless `attach: false`). */
-function feedOf(config: FeedConfig, { hass, attach = true, options }: { hass?: Hass; attach?: boolean; options?: Partial<FeedOptions> } = {}): { feed: DataFeed; view: TestView } {
+function feedOf(
+  config: FeedConfig,
+  { hass, attach = true, options }: { hass?: Hass; attach?: boolean; options?: Partial<FeedOptions> } = {},
+): { feed: DataFeed; view: TestView } {
   const view = makeView();
   const feed = new DataFeed(view);
   feeds.push(feed);
@@ -166,7 +190,10 @@ describe('data feed: fetches', () => {
     assert.equal(feed.window, null);
     await settled(feed);
     assert.deepEqual(Object.keys(feed.data ?? {}), ['b']);
-    assert.deepEqual(hass.requests.map((m) => m['entity_ids']), [[T], ['sensor.bedroom_temperature']]);
+    assert.deepEqual(
+      hass.requests.map((m) => m['entity_ids']),
+      [[T], ['sensor.bedroom_temperature']],
+    );
     assert.equal(view.draws, 2);
   });
 
@@ -287,7 +314,8 @@ describe('data feed: refresh timer', () => {
   });
 
   it('every 5 min by default, at least every 10 s; refresh: false has none; configure replaces it', () => {
-    const interval = (refresh: FeedConfig['refresh']): number | null => timerOf(feedOf({ ...A, refresh }, { hass: makeHass() }).feed)?.ms ?? null;
+    const interval = (refresh: FeedConfig['refresh']): number | null =>
+      timerOf(feedOf({ ...A, refresh }, { hass: makeHass() }).feed)?.ms ?? null;
     assert.equal(interval(undefined), 3e5);
     assert.equal(interval('2min'), 12e4);
     assert.equal(interval('30s'), 3e4);
@@ -295,13 +323,21 @@ describe('data feed: refresh timer', () => {
     assert.equal(interval('1s'), 1e4);
     assert.equal(interval('0s'), 1e4);
     assert.equal(interval('soon'), 3e5, 'a duration that does not parse: the default');
-    assert.equal(interval('30d'), 2 ** 31 - 1, 'at most the longest timer delay (24.8 days), never one that fires at once');
+    assert.equal(
+      interval('30d'),
+      2 ** 31 - 1,
+      'at most the longest timer delay (24.8 days), never one that fires at once',
+    );
     assert.equal(interval(false), null);
     feeds.splice(0).forEach((f) => f.detach());
     assert.equal(intervals.size, 0);
     const { feed } = feedOf({ ...A, refresh: '30s' }, { hass: makeHass() });
     feed.configure({ ...A, refresh: '1min' }, OPTIONS);
-    assert.deepEqual([...intervals.values()].map((t) => t.ms), [6e4], 'the timer of the new interval only');
+    assert.deepEqual(
+      [...intervals.values()].map((t) => t.ms),
+      [6e4],
+      'the timer of the new interval only',
+    );
     feed.configure({ ...A, refresh: false }, OPTIONS);
     assert.equal(intervals.size, 0);
     assert.equal(feed._timer, null);
@@ -405,11 +441,19 @@ describe('data feed: rebuilds without a query', () => {
     attributes: { prices: values.map((value, k) => ({ start: iso(T0 - 12 * H + k * H), value })) },
   });
   const temperature = (state: string, at: number): HassEntity => ({
-    state, attributes: { unit_of_measurement: '°C' }, last_changed: iso(at), last_updated: iso(at),
+    state,
+    attributes: { unit_of_measurement: '°C' },
+    last_changed: iso(at),
+    last_updated: iso(at),
   });
   const LIVE: FeedConfig = {
     data: {
-      p: { list: 'sensor.price', attribute: 'prices', fields: { t: 'start', v: 'value' }, filter: "d.v <= Number(hass.states['input_number.limit'].state)" },
+      p: {
+        list: 'sensor.price',
+        attribute: 'prices',
+        fields: { t: 'start', v: 'value' },
+        filter: "d.v <= Number(hass.states['input_number.limit'].state)",
+      },
       a: { history: T },
       s: { state: 'sensor.goal' },
       yesterday: { history: 'sensor.bedroom_temperature', offset: '-1d' },
@@ -421,13 +465,17 @@ describe('data feed: rebuilds without a query', () => {
     'input_number.limit': { state: '9', attributes: {} },
   };
   const values = (feed: DataFeed, key = 'p'): unknown[] => (feed.data?.[key] ?? []).map((r) => r['v']);
-  const tail = (feed: DataFeed, key: string, n: number): [number, unknown][] => (feed.data?.[key] ?? []).slice(-n).map((r) => [Number(r['t']), r['v']]);
+  const tail = (feed: DataFeed, key: string, n: number): [number, unknown][] =>
+    (feed.data?.[key] ?? []).slice(-n).map((r) => [Number(r['t']), r['v']]);
 
   /** A fetched feed over `config` whose hass changes like Home Assistant's: a new states object, the changed entities replaced. */
   async function liveFeed(config: FeedConfig = LIVE) {
     const hass = makeHass({ states: STATES });
     let states = hass.states;
-    const { feed, view } = feedOf(config, { hass: { ...hass, states }, options: { expressionEntities: ['input_number.limit'] } });
+    const { feed, view } = feedOf(config, {
+      hass: { ...hass, states },
+      options: { expressionEntities: ['input_number.limit'] },
+    });
     await settled(feed);
     const set = (changes: Record<string, HassEntity>): void => {
       states = { ...states, ...changes };
@@ -441,7 +489,11 @@ describe('data feed: rebuilds without a query', () => {
     assert.deepEqual(values(feed), [1, 2]);
     set({ 'sensor.price': prices([1, 2, 3]) });
     set({ 'sensor.price': prices([1, 2, 3, 4]) });
-    assert.deepEqual(timeouts.map((t) => t.ms), [30e3], 'one rebuild, 30 s after the fetch built the rows');
+    assert.deepEqual(
+      timeouts.map((t) => t.ms),
+      [30e3],
+      'one rebuild, 30 s after the fetch built the rows',
+    );
     now += 30e3;
     fireTimeouts();
     assert.deepEqual(values(feed), [1, 2, 3, 4], 'the latest list');
@@ -463,11 +515,22 @@ describe('data feed: rebuilds without a query', () => {
 
   it('a history, state or expression entity change rebuilds at most once per 10 s', async () => {
     const cases: [string, HassEntity, (feed: DataFeed) => void][] = [
-      [T, temperature('30.5', T0 + 1e3), (feed) => {
-        assert.deepEqual(tail(feed, 'a', 2), [[T0 + 1e3, 30.5], [T0 + 10e3, 30.5]], 'the new state, held until now');
-        assert.equal(feed.window?.now, T0 + 10e3, 'the window moved on to now');
-        assert.equal(feed._liveStates.length, 0);
-      }],
+      [
+        T,
+        temperature('30.5', T0 + 1e3),
+        (feed) => {
+          assert.deepEqual(
+            tail(feed, 'a', 2),
+            [
+              [T0 + 1e3, 30.5],
+              [T0 + 10e3, 30.5],
+            ],
+            'the new state, held until now',
+          );
+          assert.equal(feed.window?.now, T0 + 10e3, 'the window moved on to now');
+          assert.equal(feed._liveStates.length, 0);
+        },
+      ],
       ['sensor.goal', { state: '425', attributes: {} }, (feed) => assert.deepEqual(values(feed, 's'), [425])],
       ['input_number.limit', { state: '1', attributes: {} }, (feed) => assert.deepEqual(values(feed), [1])],
     ];
@@ -475,7 +538,11 @@ describe('data feed: rebuilds without a query', () => {
       now = T0;
       const { feed, view, hass, set, requests } = await liveFeed();
       set({ [entity]: state });
-      assert.deepEqual(timeouts.map((t) => t.ms), [10e3], entity);
+      assert.deepEqual(
+        timeouts.map((t) => t.ms),
+        [10e3],
+        entity,
+      );
       assert.equal(view.draws, 1);
       now += 10e3;
       fireTimeouts();
@@ -493,32 +560,55 @@ describe('data feed: rebuilds without a query', () => {
     assert.equal(timeouts.length, 1);
     now += 10e3;
     fireTimeouts();
-    assert.deepEqual(tail(feed, 'a', 3), [[T0 + 1e3, 30.5], [T0 + 2e3, 31], [T0 + 10e3, 31]]);
+    assert.deepEqual(tail(feed, 'a', 3), [
+      [T0 + 1e3, 30.5],
+      [T0 + 2e3, 31],
+      [T0 + 10e3, 31],
+    ]);
     assert.equal(feed._liveStates.length, 0);
   });
 
   it('a history change brings a pending list rebuild forward; a later list change joins it', async () => {
     const { feed, set } = await liveFeed();
     set({ 'sensor.price': prices([1, 2, 3]) });
-    assert.deepEqual(timeouts.map((t) => t.ms), [30e3]);
+    assert.deepEqual(
+      timeouts.map((t) => t.ms),
+      [30e3],
+    );
     now += 5e3;
     set({ [T]: temperature('30.5', now) });
-    assert.deepEqual(timeouts.map((t) => t.ms), [5e3], 'one rebuild, 10 s after the last build');
+    assert.deepEqual(
+      timeouts.map((t) => t.ms),
+      [5e3],
+      'one rebuild, 10 s after the last build',
+    );
     set({ 'sensor.price': prices([1, 2, 3, 4]) });
-    assert.deepEqual(timeouts.map((t) => t.ms), [5e3], 'not put off to 30 s');
+    assert.deepEqual(
+      timeouts.map((t) => t.ms),
+      [5e3],
+      'not put off to 30 s',
+    );
     now += 5e3;
     fireTimeouts();
     assert.deepEqual(values(feed), [1, 2, 3, 4]);
-    assert.deepEqual(tail(feed, 'a', 2), [[T0 + 5e3, 30.5], [T0 + 10e3, 30.5]]);
+    assert.deepEqual(tail(feed, 'a', 2), [
+      [T0 + 5e3, 30.5],
+      [T0 + 10e3, 30.5],
+    ]);
   });
 
   it('a rebuild due during a fetch that fails runs when it settles; one due during a fetch that succeeds is its own', async () => {
     const hass = makeHass({ gated: true, states: STATES });
     let states = hass.states;
-    const { feed, view } = feedOf({ data: { p: LIVE.data?.['p'] ?? {}, a: { history: T } } }, { hass: { ...hass, states } });
+    const { feed, view } = feedOf(
+      { data: { p: LIVE.data?.['p'] ?? {}, a: { history: T } } },
+      { hass: { ...hass, states } },
+    );
     const answer = async (fail?: unknown): Promise<void> => {
       await until(() => hass.waiting.length > 0);
-      for (const w of hass.waiting.splice(0)) if (fail) w.fail(fail); else w.release();
+      for (const w of hass.waiting.splice(0))
+        if (fail) w.fail(fail);
+        else w.release();
     };
     const change = async (list: readonly number[]): Promise<void> => {
       states = { ...states, 'sensor.price': prices(list) };
@@ -579,7 +669,10 @@ describe('data feed: rebuilds without a query', () => {
 
 describe('data feed: items', () => {
   const BILLS: FeedConfig = { data: { bills: { list: 'sensor.bills', attribute: 'bills', fields: { t: 'issued' } } } };
-  const bills = (...items: [string, string][]): HassEntity => ({ state: String(items.length), attributes: { bills: items.map(([issued, number]) => ({ issued, number })) } });
+  const bills = (...items: [string, string][]): HassEntity => ({
+    state: String(items.length),
+    attributes: { bills: items.map(([issued, number]) => ({ issued, number })) },
+  });
   const numbers = (feed: DataFeed): unknown[] => (feed.data?.['bills'] ?? []).map((r) => r['number']);
 
   it("items: 'all' keeps list items outside the window, in rebuilds too; the default only those in it", async () => {
@@ -590,7 +683,13 @@ describe('data feed: items', () => {
     await settled(windowed);
     assert.deepEqual(numbers(all), ['A/1', 'A/2']);
     assert.deepEqual(numbers(windowed), ['A/2']);
-    all.setHass({ ...hass, states: { ...hass.states, 'sensor.bills': bills(['2019-03-15', 'A/1'], [iso(T0 - H), 'A/2'], ['2020-01-10', 'A/3']) } });
+    all.setHass({
+      ...hass,
+      states: {
+        ...hass.states,
+        'sensor.bills': bills(['2019-03-15', 'A/1'], [iso(T0 - H), 'A/2'], ['2020-01-10', 'A/3']),
+      },
+    });
     now += 30e3;
     fireTimeouts();
     assert.deepEqual(numbers(all), ['A/1', 'A/2', 'A/3']);

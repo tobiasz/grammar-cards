@@ -9,7 +9,10 @@ import * as esbuild from 'esbuild';
 const dev = process.argv.includes('--dev');
 const wanted = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const cards = [];
-for (const pkg of readdirSync('src', { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort()) {
+for (const pkg of readdirSync('src', { withFileTypes: true })
+  .filter((e) => e.isDirectory())
+  .map((e) => e.name)
+  .sort()) {
   if (!existsSync(join('src', pkg, 'index.ts'))) continue; // core: no entry
   const { CARD_TAG, VERSION } = await import(`./src/${pkg}/names.ts`);
   if (!wanted.length || wanted.includes(CARD_TAG)) cards.push({ entry: `src/${pkg}/index.ts`, CARD_TAG, VERSION });
@@ -56,14 +59,18 @@ async function build({ entry, CARD_TAG, VERSION }) {
   // (package.json), so npm installs it once.
   for (const [name, copies] of Map.groupBy(packages, ({ pkg }) => pkg.name)) {
     if (copies.length > 1) {
-      console.warn(`warning: ${name} is bundled ${copies.length} times: ${copies.map((c) => `${c.pkg.version} (${c.dir}, ${kB(c.bytes)})`).join(', ')}`);
+      console.warn(
+        `warning: ${name} is bundled ${copies.length} times: ${copies.map((c) => `${c.pkg.version} (${c.dir}, ${kB(c.bytes)})`).join(', ')}`,
+      );
     }
   }
-  const notices = [...new Map(packages.map((p) => [`${p.pkg.name}@${p.pkg.version}`, p])).values()].map(({ dir, pkg }) => {
-    const file = readdirSync(dir).find((f) => /^licen[cs]e(\.(md|txt))?$/i.test(f));
-    const text = file ? readFileSync(join(dir, file), 'utf8').trim() : `License: ${pkg.license}`;
-    return `${pkg.name}@${pkg.version} (${pkg.license})\n\n${text}`;
-  });
+  const notices = [...new Map(packages.map((p) => [`${p.pkg.name}@${p.pkg.version}`, p])).values()].map(
+    ({ dir, pkg }) => {
+      const file = readdirSync(dir).find((f) => /^licen[cs]e(\.(md|txt))?$/i.test(f));
+      const text = file ? readFileSync(join(dir, file), 'utf8').trim() : `License: ${pkg.license}`;
+      return `${pkg.name}@${pkg.version} (${pkg.license})\n\n${text}`;
+    },
+  );
   const header = `/*! ${CARD_TAG} ${VERSION} | ${license.split('\n')[0]} | see the end of this file for bundled licenses */\n`;
   const footer = `\n/*! Bundled third-party code:\n\n${notices.join('\n\n---\n\n').replaceAll('*/', '* /')}\n*/\n`;
 

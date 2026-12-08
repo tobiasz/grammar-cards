@@ -31,7 +31,12 @@ import { ChartBuilder, type ChartView } from '../adapters/tanstack/chart-builder
 import { stepCursorHost, syncBinding } from '../adapters/tanstack/cursor.ts';
 import { textsFor } from '../adapters/texts.ts';
 import {
-  type CardConfig, descriptionOption, expressionEntities, interactionOptions, type Interactions, parseCardConfig,
+  type CardConfig,
+  descriptionOption,
+  expressionEntities,
+  interactionOptions,
+  type Interactions,
+  parseCardConfig,
   tableOption,
 } from '../domain/config.ts';
 import { ownValue } from '../../core/domain/objects.ts';
@@ -137,7 +142,10 @@ export class ChartGrammarCard extends HTMLElement {
     this._config = config;
     this._rangeShown = selection;
     this._rangePicker?.show(selection);
-    this._feed.configure(config, { window: (now) => chartWindow(config, now), expressionEntities: expressionEntities(config) });
+    this._feed.configure(config, {
+      window: (now) => chartWindow(config, now),
+      expressionEntities: expressionEntities(config),
+    });
   }
 
   // The group's selection now: a new one is fetched at once and drawn in the chart on screen.
@@ -202,13 +210,27 @@ export class ChartGrammarCard extends HTMLElement {
   }
 
   // The feed's state, read by _render and the lifecycle tests.
-  get _data(): Datasets | null { return this._feed.data; }
-  get _range(): ChartWindow | null { return this._feed.window; }
-  get _recorded(): Recorded | null { return this._feed._recorded; }
-  get _liveStates(): LiveState[] { return this._feed._liveStates; }
-  get _loading(): Promise<void> | null { return this._feed._loading; }
-  get _timer(): ReturnType<typeof setInterval> | null { return this._feed._timer; }
-  _refresh(): Promise<void> { return this._feed.refresh(); }
+  get _data(): Datasets | null {
+    return this._feed.data;
+  }
+  get _range(): ChartWindow | null {
+    return this._feed.window;
+  }
+  get _recorded(): Recorded | null {
+    return this._feed._recorded;
+  }
+  get _liveStates(): LiveState[] {
+    return this._feed._liveStates;
+  }
+  get _loading(): Promise<void> | null {
+    return this._feed._loading;
+  }
+  get _timer(): ReturnType<typeof setInterval> | null {
+    return this._feed._timer;
+  }
+  _refresh(): Promise<void> {
+    return this._feed.refresh();
+  }
 
   _destroyHost(): void {
     const host = this._host;
@@ -239,7 +261,9 @@ export class ChartGrammarCard extends HTMLElement {
     else this.style.removeProperty(`${CSS_PREFIX}-icon-color`);
     // Header nodes are made once per config; render only sets their text.
     this._header = new Header(c.header, this._part('.states'));
-    this._rangePicker = new RangePicker(this._part('.range'), this._rangeSpec?.options ?? [], (option) => this._rangeGroup?.pick(option));
+    this._rangePicker = new RangePicker(this._part('.range'), this._rangeSpec?.options ?? [], (option) =>
+      this._rangeGroup?.pick(option),
+    );
     this._rangePicker.name(textsFor(this._hass?.locale?.language).timeRange);
     this._buildTable(c);
   }
@@ -251,7 +275,8 @@ export class ChartGrammarCard extends HTMLElement {
     this._part('.header').className = `header${buttons ? ' with-actions' : ''}${buttons > 1 ? ' two' : ''}`;
     this._part('.actions').className = `actions${header ? '' : ' overlay'}`;
     // Without a header the range buttons are the top row, beside the corner's buttons.
-    this._part('.range').className = `range${!header && buttons ? ' with-actions' : ''}${!header && buttons > 1 ? ' two' : ''}`;
+    this._part('.range').className =
+      `range${!header && buttons ? ' with-actions' : ''}${!header && buttons > 1 ? ' two' : ''}`;
     const box = this._part('.table');
     box.className = `table${header ? '' : ' overlay'}`;
     const toggle = this._part('.table-toggle');
@@ -289,7 +314,7 @@ export class ChartGrammarCard extends HTMLElement {
     if (!c || !builder || !this._tableView) return;
     this._part('.table').style.height = `${Math.max(c.height || DEFAULT_HEIGHT, MIN_TABLE_HEIGHT)}px`;
     try {
-      const points = c.definition ? this._host?.getScene()?.points ?? [] : [];
+      const points = c.definition ? (this._host?.getScene()?.points ?? []) : [];
       this._tableView.render(builder.table(points), textsFor(this._hass?.locale?.language).empty);
     } catch (e) {
       console.error(CARD_TAG, e);
@@ -328,7 +353,8 @@ export class ChartGrammarCard extends HTMLElement {
       const texts = textsFor(fmt.language);
       const described = descriptionOption(c);
       if (!zoomed) {
-        const auto = described.kind === 'auto' ? `${builder.description()}${interactions.zoom ? ` ${texts.zoomKeys}` : ''}` : '';
+        const auto =
+          described.kind === 'auto' ? `${builder.description()}${interactions.zoom ? ` ${texts.zoomKeys}` : ''}` : '';
         this._description = described.kind === 'text' ? described.text : auto;
       }
       const ariaDescription = this._description;
@@ -361,7 +387,9 @@ export class ChartGrammarCard extends HTMLElement {
   }
 
   _chartClass(c: CardConfig, interactions: Interactions): string {
-    const zoom = interactions.zoom ? ` zoomable${this._zoom ? ' zoomed' : ''}${interactions.brush ? ' brushable' : ''}` : '';
+    const zoom = interactions.zoom
+      ? ` zoomable${this._zoom ? ' zoomed' : ''}${interactions.brush ? ' brushable' : ''}`
+      : '';
     return `chart${c.guides === false ? ' edge' : ''}${zoom}`;
   }
 
@@ -376,7 +404,10 @@ export class ChartGrammarCard extends HTMLElement {
       let next: ZoomWindow | null = null;
       if (frame) {
         if (!this._zoomAdopted) this._zoom = zoomedWindow(frame.window, frame.extent);
-        next = this._zoom && this._zoomExtent ? followWindow(this._zoom, this._zoomExtent, frame.extent) : zoomedWindow(this._zoom, frame.extent);
+        next =
+          this._zoom && this._zoomExtent
+            ? followWindow(this._zoom, this._zoomExtent, frame.extent)
+            : zoomedWindow(this._zoom, frame.extent);
       }
       this._zoomAdopted = true;
       this._zoomExtent = frame?.extent ?? null;
@@ -405,7 +436,11 @@ export class ChartGrammarCard extends HTMLElement {
     if (!extent) return null;
     const { chart } = scene;
     return {
-      plotX: chart.x, plotY: chart.y, plotWidth: chart.width, plotHeight: chart.height, extent,
+      plotX: chart.x,
+      plotY: chart.y,
+      plotWidth: chart.width,
+      plotHeight: chart.height,
+      extent,
       window: (x.viewport && ends(x.viewport.domain)) || extent,
     };
   }
@@ -424,7 +459,9 @@ export class ChartGrammarCard extends HTMLElement {
   // The reset button: the whole window, and the keyboard focus on the chart (the button hides).
   _resetZoom(): void {
     this._setZoom(null);
-    const svg = Array.from(this._part('.chart').children).find((n) => n.tagName.toLowerCase() === 'svg') as HTMLElement | undefined;
+    const svg = Array.from(this._part('.chart').children).find((n) => n.tagName.toLowerCase() === 'svg') as
+      | HTMLElement
+      | undefined;
     svg?.focus();
   }
 

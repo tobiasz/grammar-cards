@@ -9,7 +9,15 @@ import type { CardContext } from './context.ts';
 import { datasetMeta, emptyMeta, fieldName, fieldValue, markDatasetKey, markRows } from './mark-data.ts';
 
 /** Marks that would merge in the grouped tooltip without a `z` (group null): they get one automatically. */
-export const SERIES_MARKS: readonly string[] = ['lineY', 'lineX', 'areaY', 'areaX', 'dot', 'differenceY', 'differenceX'];
+export const SERIES_MARKS: readonly string[] = [
+  'lineY',
+  'lineX',
+  'areaY',
+  'areaX',
+  'dot',
+  'differenceY',
+  'differenceX',
+];
 
 /** A row's series name. */
 export type SeriesNamer = (d: unknown) => string;
@@ -37,7 +45,11 @@ export function distinctSeries(rows: readonly unknown[]): unknown[] {
 }
 
 /** Namers of the series marks among `entries` by mark id; null for a mark that gets no automatic `z`. */
-export function seriesNamers(ctx: CardContext, entries: readonly MarkEntry[], data: Datasets): (id: string) => SeriesNamer | null {
+export function seriesNamers(
+  ctx: CardContext,
+  entries: readonly MarkEntry[],
+  data: Datasets,
+): (id: string) => SeriesNamer | null {
   const owners = new Map<string, Set<string>>();
   const marks = new Map<string, SeriesMark>();
   entries.forEach((entry, i) => {
@@ -69,7 +81,7 @@ export function seriesNamers(ctx: CardContext, entries: readonly MarkEntry[], da
     if (!m) return null;
     if (m.label !== undefined) return labelledNamer(String(m.label), m.series.length > 1);
     const unique = (s: string): string => ((owners.get(s)?.size ?? 0) > 1 ? `${s} · ${m.owner.replace(/^#/, '')}` : s);
-    const base = unique(m.series.length === 1 ? m.series[0] ?? m.fallback : m.fallback);
+    const base = unique(m.series.length === 1 ? (m.series[0] ?? m.fallback) : m.fallback);
     return (d) => {
       const s = seriesOf(d);
       return s ? unique(s) : base;

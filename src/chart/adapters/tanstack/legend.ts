@@ -8,7 +8,15 @@
 // TanStack's interactive legend implements; `setStateFocus` with source `legend` drives highlight.ts while an item is
 // hovered or focused. Elements come from the container's document, so this module uses no browser globals.
 
-import type { ChartBounds, ChartColorLegend, ChartColorLegendContext, ChartFocusState, ChartKey, ChartPoint, ChartScene } from '@tanstack/charts';
+import type {
+  ChartBounds,
+  ChartColorLegend,
+  ChartColorLegendContext,
+  ChartFocusState,
+  ChartKey,
+  ChartPoint,
+  ChartScene,
+} from '@tanstack/charts';
 import type { LineStroke } from './color.ts';
 
 /** What a legend's `control` returns (TanStack exports the type from no entry). */
@@ -89,14 +97,24 @@ const valueText = (v: unknown): string => String(v);
 function legendItems(o: ToggleLegendOptions, c: ChartColorLegendContext): LegendItem[] {
   return c.colors.domain.map((value) => {
     const key = valueText(value);
-    return { key, value, label: o.format(value), color: c.colors.map(value), visible: !o.hidden.has(key), stroke: o.strokes.get(key) };
+    return {
+      key,
+      value,
+      label: o.format(value),
+      color: c.colors.map(value),
+      visible: !o.hidden.has(key),
+      stroke: o.strokes.get(key),
+    };
   });
 }
 
 /** The color legend of `legend.toggle`. */
 export function toggleLegend(o: ToggleLegendOptions): ChartColorLegend {
   const layout = (c: ChartColorLegendContext): { columns: number; rows: number } =>
-    legendLayout(c.colors.domain.map((v) => o.format(v)), c.chart.width);
+    legendLayout(
+      c.colors.domain.map((v) => o.format(v)),
+      c.chart.width,
+    );
   return {
     placement: o.placement ?? 'top',
     height: (_count, c) => legendHeight(layout(c).rows, Boolean(o.label)),
@@ -138,7 +156,8 @@ interface Button {
   drawn: string;
 }
 
-const isLegendControl = (c: unknown): c is LegendControl => typeof c === 'object' && c !== null && (c as { kind?: unknown }).kind === 'card-legend';
+const isLegendControl = (c: unknown): c is LegendControl =>
+  typeof c === 'object' && c !== null && (c as { kind?: unknown }).kind === 'card-legend';
 
 // The swatch: a short line in the series' dash and width for a line, else a rounded square; `hidden` hollow.
 function drawSwatch(doc: Document, swatch: HTMLElement, item: LegendItem): void {
@@ -156,7 +175,10 @@ function drawSwatch(doc: Document, swatch: HTMLElement, item: LegendItem): void 
     line.setAttribute('y1', String(SWATCH_HEIGHT / 2));
     line.setAttribute('y2', String(SWATCH_HEIGHT / 2));
     // As style: TanStack's colors are `var(--ts-chart-1, #2563eb)`, which a presentation attribute does not take.
-    line.setAttribute('style', `stroke: ${item.color}; stroke-width: ${Math.min(3, stroke.width ?? 2)}px${stroke.dash ? `; stroke-dasharray: ${stroke.dash}` : ''}`);
+    line.setAttribute(
+      'style',
+      `stroke: ${item.color}; stroke-width: ${Math.min(3, stroke.width ?? 2)}px${stroke.dash ? `; stroke-dasharray: ${stroke.dash}` : ''}`,
+    );
     svg.append(line);
   } else {
     const box = doc.createElementNS(SVG, 'rect');
@@ -165,7 +187,10 @@ function drawSwatch(doc: Document, swatch: HTMLElement, item: LegendItem): void 
     box.setAttribute('width', '9');
     box.setAttribute('height', '9');
     box.setAttribute('rx', '2');
-    box.setAttribute('style', `fill: ${item.visible ? item.color : 'none'}; stroke: ${item.color}; stroke-width: 1.5px`);
+    box.setAttribute(
+      'style',
+      `fill: ${item.visible ? item.color : 'none'}; stroke: ${item.color}; stroke-width: 1.5px`,
+    );
     svg.append(box);
   }
   swatch.append(svg);
@@ -267,10 +292,30 @@ function createLegendControl({ container, surface, setStateFocus }: ControlHost)
         }
         b.element.onclick = () => control?.toggle(item.value);
         const emphasize = next.hover && item.visible;
-        b.element.onpointerenter = emphasize ? () => { hovered = item.value; paint(); } : null;
-        b.element.onpointerleave = emphasize ? () => { hovered = null; paint(); } : null;
-        b.element.onfocus = emphasize ? () => { focused = item.value; paint(); } : null;
-        b.element.onblur = emphasize ? () => { focused = null; paint(); } : null;
+        b.element.onpointerenter = emphasize
+          ? () => {
+              hovered = item.value;
+              paint();
+            }
+          : null;
+        b.element.onpointerleave = emphasize
+          ? () => {
+              hovered = null;
+              paint();
+            }
+          : null;
+        b.element.onfocus = emphasize
+          ? () => {
+              focused = item.value;
+              paint();
+            }
+          : null;
+        b.element.onblur = emphasize
+          ? () => {
+              focused = null;
+              paint();
+            }
+          : null;
       }
       for (const [key, b] of buttons) {
         if (keep.has(key)) continue;
@@ -287,7 +332,8 @@ function createLegendControl({ container, surface, setStateFocus }: ControlHost)
       }
       if (status.nextSibling) root.append(status);
       status.textContent = next.items.length && next.items.every((i) => !i.visible) ? next.texts.noSeries : '';
-      const shown = (v: ChartKey | null): boolean => v !== null && next.hover && next.items.some((i) => i.visible && Object.is(i.value, v));
+      const shown = (v: ChartKey | null): boolean =>
+        v !== null && next.hover && next.items.some((i) => i.visible && Object.is(i.value, v));
       if (!shown(hovered)) hovered = null;
       if (!shown(focused)) focused = null;
       paint(painted !== null);

@@ -82,7 +82,8 @@ export function tableGrid(series: readonly GridSeries[], { cap, now }: { cap: nu
   });
   let ordered = keys;
   if (keys.every(numeric)) ordered = [...keys].sort((a, b) => a - b);
-  else if (keys.every((k) => times.has(k))) ordered = [...keys].sort((a, b) => (times.get(a) ?? 0) - (times.get(b) ?? 0));
+  else if (keys.every((k) => times.has(k)))
+    ordered = [...keys].sort((a, b) => (times.get(a) ?? 0) - (times.get(b) ?? 0));
   const cells = new Map<TableKey, unknown[]>(ordered.map((k) => [k, columns.map(() => undefined)]));
   series.forEach((s, i) => {
     for (const e of s.entries) {

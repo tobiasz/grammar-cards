@@ -25,5 +25,10 @@ registry.version = VERSION;
 if (!customElements.get(CARD_TAG)) customElements.define(CARD_TAG, TableGrammarCard);
 page.customCards = page.customCards || [];
 if (!page.customCards.some((k) => k.type === CARD_TAG)) {
-  page.customCards.push({ type: CARD_TAG, name: CARD_TITLE, description: CARD_DESCRIPTION, documentationURL: DOCUMENTATION_URL });
+  page.customCards.push({
+    type: CARD_TAG,
+    name: CARD_TITLE,
+    description: CARD_DESCRIPTION,
+    documentationURL: DOCUMENTATION_URL,
+  });
 }

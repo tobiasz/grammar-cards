@@ -3,9 +3,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { ForecastItem } from '../../../src/core/application/ports.ts';
-import { type HassConnection, homeAssistantEntities, homeAssistantForecasts } from '../../../src/core/adapters/home-assistant.ts';
+import {
+  type HassConnection,
+  homeAssistantEntities,
+  homeAssistantForecasts,
+} from '../../../src/core/adapters/home-assistant.ts';
 
-const flush = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 0); });
+const flush = (): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
 const never = (what: string) => (): void => assert.fail(`unexpected ${what}`);
 
 interface FakeSubscription {
@@ -25,8 +32,15 @@ function fakeConnection(): HassConnection & { subscriptions: FakeSubscription[] 
     subscribeMessage(callback, message, options) {
       return new Promise((resolve, reject) => {
         const s: FakeSubscription = {
-          message, options, emit: callback, unsubscribed: 0,
-          accept: () => resolve(() => { s.unsubscribed += 1; return Promise.reject(new Error('subscription not found')); }),
+          message,
+          options,
+          emit: callback,
+          unsubscribed: 0,
+          accept: () =>
+            resolve(() => {
+              s.unsubscribed += 1;
+              return Promise.reject(new Error('subscription not found'));
+            }),
           reject,
         };
         subscriptions.push(s);
@@ -38,7 +52,9 @@ function fakeConnection(): HassConnection & { subscriptions: FakeSubscription[] 
 describe('home assistant: entities', () => {
   it('reads attributes as they are, missing entities and attributes as undefined', () => {
     const list = [{ start: 'x', value: 1 }];
-    const entities = homeAssistantEntities({ states: { 'sensor.p': { state: '1', attributes: { raw_today: list, friendly_name: 'Price' } } } });
+    const entities = homeAssistantEntities({
+      states: { 'sensor.p': { state: '1', attributes: { raw_today: list, friendly_name: 'Price' } } },
+    });
     assert.equal(entities.attribute('sensor.p', 'raw_today'), list);
     assert.equal(entities.attribute('sensor.p', 'raw_tomorrow'), undefined);
     assert.equal(entities.attribute('sensor.missing', 'raw_today'), undefined);
@@ -55,8 +71,18 @@ describe('home assistant: entities', () => {
         'sensor.c': { state: '1' },
       },
     });
-    assert.deepEqual(entities.state('sensor.a'), { state: '3', attributes: { x: 1 }, lastChanged: Date.UTC(2026, 11, 6, 8), lastUpdated: Date.UTC(2026, 11, 6, 9) });
-    assert.deepEqual(entities.state('sensor.b'), { state: 'on', attributes: {}, lastChanged: Date.UTC(2026, 11, 6, 8), lastUpdated: Date.UTC(2026, 11, 6, 8) });
+    assert.deepEqual(entities.state('sensor.a'), {
+      state: '3',
+      attributes: { x: 1 },
+      lastChanged: Date.UTC(2026, 11, 6, 8),
+      lastUpdated: Date.UTC(2026, 11, 6, 9),
+    });
+    assert.deepEqual(entities.state('sensor.b'), {
+      state: 'on',
+      attributes: {},
+      lastChanged: Date.UTC(2026, 11, 6, 8),
+      lastUpdated: Date.UTC(2026, 11, 6, 8),
+    });
     assert.ok(Number.isNaN(entities.state('sensor.c')?.lastUpdated));
     assert.equal(entities.state('sensor.missing'), undefined);
     assert.equal(entities.state('constructor'), undefined);
@@ -67,10 +93,19 @@ describe('home assistant: forecasts', () => {
   it('subscribes with weather/subscribe_forecast without the library resubscribing, and passes forecasts on', async () => {
     const connection = fakeConnection();
     const got: (readonly ForecastItem[])[] = [];
-    const stop = homeAssistantForecasts({ connection }).subscribe('weather.home', 'daily', (f) => got.push(f), never('error'));
+    const stop = homeAssistantForecasts({ connection }).subscribe(
+      'weather.home',
+      'daily',
+      (f) => got.push(f),
+      never('error'),
+    );
     const [s] = connection.subscriptions;
     assert.ok(s);
-    assert.deepEqual(s.message, { type: 'weather/subscribe_forecast', entity_id: 'weather.home', forecast_type: 'daily' });
+    assert.deepEqual(s.message, {
+      type: 'weather/subscribe_forecast',
+      entity_id: 'weather.home',
+      forecast_type: 'daily',
+    });
     assert.deepEqual(s.options, { resubscribe: false });
     s.accept();
     await flush();
@@ -90,7 +125,12 @@ describe('home assistant: forecasts', () => {
   it('ends a subscription accepted after it was given up, and drops its events', async () => {
     const connection = fakeConnection();
     const got: unknown[] = [];
-    const stop = homeAssistantForecasts({ connection }).subscribe('weather.home', 'hourly', (f) => got.push(f), never('error'));
+    const stop = homeAssistantForecasts({ connection }).subscribe(
+      'weather.home',
+      'hourly',
+      (f) => got.push(f),
+      never('error'),
+    );
     stop();
     const [s] = connection.subscriptions;
     s?.emit({ forecast: [{ temperature: 1 }] });
@@ -107,14 +147,26 @@ describe('home assistant: forecasts', () => {
     forecasts.subscribe('weather.home', 'twice_daily', never('forecast'), (e) => errors.push(e));
     const stop = forecasts.subscribe('weather.home', 'hourly', never('forecast'), (e) => errors.push(e));
     stop();
-    connection.subscriptions[0]?.reject({ code: 'not_supported', message: 'Forecast type twice_daily is not supported' });
+    connection.subscriptions[0]?.reject({
+      code: 'not_supported',
+      message: 'Forecast type twice_daily is not supported',
+    });
     connection.subscriptions[1]?.reject({ code: 'gone' });
     await flush();
     assert.deepEqual([...errors], [{ code: 'not_supported', message: 'Forecast type twice_daily is not supported' }]);
-    const throwing: HassConnection = { subscribeMessage() { throw new Error('socket closed'); } };
-    homeAssistantForecasts({ connection: throwing }).subscribe('weather.home', 'hourly', never('forecast'), (e) => errors.push(e));
+    const throwing: HassConnection = {
+      subscribeMessage() {
+        throw new Error('socket closed');
+      },
+    };
+    homeAssistantForecasts({ connection: throwing }).subscribe('weather.home', 'hourly', never('forecast'), (e) =>
+      errors.push(e),
+    );
     homeAssistantForecasts({}).subscribe('weather.home', 'hourly', never('forecast'), (e) => errors.push(e));
     await flush();
-    assert.deepEqual(errors.slice(1).map((e) => (e instanceof Error ? e.message : e)), ['no websocket connection for weather forecasts', 'socket closed']);
+    assert.deepEqual(
+      errors.slice(1).map((e) => (e instanceof Error ? e.message : e)),
+      ['no websocket connection for weather forecasts', 'socket closed'],
+    );
   });
 });

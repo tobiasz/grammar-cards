@@ -80,11 +80,30 @@ function dayOf(t) {
 // --- Signals, every 5 minutes --------------------------------------------------------------------------------
 
 // W, °C and on/off (1/0) per sample; energy meters integrate the power signals.
-const SIGNALS = ['house', 'solar', 'import', 'export', 'heat_pump', 'car', 'washer', 'dishwasher', 'oven', 'other', 'outdoor', 'indoor', 'heating'];
+const SIGNALS = [
+  'house',
+  'solar',
+  'import',
+  'export',
+  'heat_pump',
+  'car',
+  'washer',
+  'dishwasher',
+  'oven',
+  'other',
+  'outdoor',
+  'indoor',
+  'heating',
+];
 const CYCLE = 3 * H;
 
 function outdoorAt(day, t, h) {
-  return day.mean + day.swing * Math.cos((2 * Math.PI * (h - 15)) / 24) + 9 * (smooth(31, t, 3.1 * D) - 0.5) + 0.7 * (smooth(32, t, 2 * H) - 0.5);
+  return (
+    day.mean +
+    day.swing * Math.cos((2 * Math.PI * (h - 15)) / 24) +
+    9 * (smooth(31, t, 3.1 * D) - 0.5) +
+    0.7 * (smooth(32, t, 2 * H) - 0.5)
+  );
 }
 
 function carAt(plan, h) {
@@ -103,8 +122,14 @@ function sample(day, yesterday, t, h, out, i) {
   const heatPump = (heating ? 400 + 800 * duty : 15) + water;
   // Indoors: warmer in the evening and in summer, a little cooler while the heat pump rests in a cold spell.
   const resting = duty > 0.08 && !heating ? 0.2 * duty : 0;
-  const indoor = 21.2 + 0.4 * Math.cos((2 * Math.PI * (h - 19)) / 24) + 1.1 * day.summer + 0.25 * Math.max(0, outdoor - 21)
-    + 0.35 * (smooth(11, t, 1.7 * D) - 0.5) + 0.15 * (smooth(12, t, 70 * MIN) - 0.5) - resting;
+  const indoor =
+    21.2 +
+    0.4 * Math.cos((2 * Math.PI * (h - 19)) / 24) +
+    1.1 * day.summer +
+    0.25 * Math.max(0, outdoor - 21) +
+    0.35 * (smooth(11, t, 1.7 * D) - 0.5) +
+    0.15 * (smooth(12, t, 70 * MIN) - 0.5) -
+    resting;
 
   let solar = 0;
   if (h > day.rise && h < day.set) {
@@ -126,12 +151,22 @@ function sample(day, yesterday, t, h, out, i) {
   const dark = h < day.rise + 0.5 || h > day.set - 0.5 ? 1 : 0;
   const morning = bump(h, 6.3, 8.2);
   const evening = bump(h, 17, 22.3);
-  let other = 110 + 40 * smooth(61, t, 50 * MIN) + (minute % 47 < 16 ? 80 : 0) + 160 * dark * Math.max(morning, bump(h, 16, 23.2))
-    + 200 * morning + 280 * evening + 60 * bump(h, 9, 16);
+  let other =
+    110 +
+    40 * smooth(61, t, 50 * MIN) +
+    (minute % 47 < 16 ? 80 : 0) +
+    160 * dark * Math.max(morning, bump(h, 16, 23.2)) +
+    200 * morning +
+    280 * evening +
+    60 * bump(h, 9, 16);
   const slot = Math.floor(t / (20 * MIN));
   const at = minute - slot * 20;
   const begins = Math.floor(hash(63, slot) * 12);
-  if (hash(62, slot) < 0.22 * Math.max(morning, evening) + 0.03 && at >= begins && at < begins + 5 + Math.floor(hash(64, slot) * 6)) {
+  if (
+    hash(62, slot) < 0.22 * Math.max(morning, evening) + 0.03 &&
+    at >= begins &&
+    at < begins + 5 + Math.floor(hash(64, slot) * 6)
+  ) {
     other += 1100 + 1300 * hash(65, slot);
   }
 
@@ -172,16 +207,42 @@ function simulate(from, count) {
 
 // --- Entities -------------------------------------------------------------------------------------------------
 
-const power = (name, signal) => ({ signal, decimals: 0, attributes: { friendly_name: name, unit_of_measurement: 'W', device_class: 'power', state_class: 'measurement' } });
-const temperature = (name, signal) => ({ signal, decimals: 1, attributes: { friendly_name: name, unit_of_measurement: '°C', device_class: 'temperature', state_class: 'measurement' } });
-const meter = (name, signal, reading) => ({ signal, meter: reading, attributes: { friendly_name: name, unit_of_measurement: 'kWh', device_class: 'energy', state_class: 'total_increasing' } });
+const power = (name, signal) => ({
+  signal,
+  decimals: 0,
+  attributes: { friendly_name: name, unit_of_measurement: 'W', device_class: 'power', state_class: 'measurement' },
+});
+const temperature = (name, signal) => ({
+  signal,
+  decimals: 1,
+  attributes: {
+    friendly_name: name,
+    unit_of_measurement: '°C',
+    device_class: 'temperature',
+    state_class: 'measurement',
+  },
+});
+const meter = (name, signal, reading) => ({
+  signal,
+  meter: reading,
+  attributes: {
+    friendly_name: name,
+    unit_of_measurement: 'kWh',
+    device_class: 'energy',
+    state_class: 'total_increasing',
+  },
+});
 
 const ENTITIES = {
   'sensor.house_power': power('House power', 'house'),
   'sensor.solar_power': power('Solar power', 'solar'),
   'sensor.outdoor_temperature': temperature('Outdoor temperature', 'outdoor'),
   'sensor.living_room_temperature': temperature('Living room temperature', 'indoor'),
-  'binary_sensor.heat_pump_heating': { signal: 'heating', binary: true, attributes: { friendly_name: 'Heat pump heating', device_class: 'running' } },
+  'binary_sensor.heat_pump_heating': {
+    signal: 'heating',
+    binary: true,
+    attributes: { friendly_name: 'Heat pump heating', device_class: 'running' },
+  },
   'sensor.house_energy': meter('House energy', 'house', 21480.2),
   'sensor.solar_energy': meter('Solar energy', 'solar', 15902.7),
   'sensor.grid_import_energy': meter('Grid import', 'import', 14217.9),
@@ -240,7 +301,7 @@ export function createHomeHass({ dark = true, language = 'en' } = {}) {
     if (!prefixes.has(signal)) {
       const p = new Float64Array(count + 1);
       const values = data[signal];
-      for (let i = 0; i < count; i += 1) p[i + 1] = p[i] + values[i] * STEP / 3.6e9;
+      for (let i = 0; i < count; i += 1) p[i + 1] = p[i] + (values[i] * STEP) / 3.6e9;
       prefixes.set(signal, p);
     }
     return prefixes.get(signal);
@@ -261,7 +322,14 @@ export function createHomeHass({ dark = true, language = 'en' } = {}) {
     let changed = Math.floor(t / STEP) * STEP;
     for (let n = 0; n < 288 && String(valueAt(id, changed - STEP)) === value; n += 1) changed -= STEP;
     const iso = new Date(changed).toISOString();
-    return { entity_id: id, state: value, attributes: { ...ENTITIES[id].attributes }, last_changed: iso, last_updated: iso, context: { id: `home-${id}` } };
+    return {
+      entity_id: id,
+      state: value,
+      attributes: { ...ENTITIES[id].attributes },
+      last_changed: iso,
+      last_updated: iso,
+      context: { id: `home-${id}` },
+    };
   }
 
   // Compressed history: the state at start_time first, then a row per change.
@@ -316,7 +384,11 @@ export function createHomeHass({ dark = true, language = 'en' } = {}) {
         const r = { start: s, end: pe };
         if (e.meter !== undefined) {
           const before = energyBefore(e.signal, hi);
-          const values = { sum: round(before, 3), state: round(e.meter + before, 3), change: round(before - energyBefore(e.signal, lo), 3) };
+          const values = {
+            sum: round(before, 3),
+            state: round(e.meter + before, 3),
+            change: round(before - energyBefore(e.signal, lo), 3),
+          };
           for (const x of types) if (x in values) r[x] = values[x];
         } else {
           let total = 0;

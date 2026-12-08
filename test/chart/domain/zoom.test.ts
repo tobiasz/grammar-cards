@@ -3,7 +3,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  brushWindow, clampWindow, followWindow, isFullWindow, MAX_ZOOM, panWindow, sameWindow, zoomAround, zoomedWindow,
+  brushWindow,
+  clampWindow,
+  followWindow,
+  isFullWindow,
+  MAX_ZOOM,
+  panWindow,
+  sameWindow,
+  zoomAround,
+  zoomedWindow,
   type ZoomWindow,
 } from '../../../src/chart/domain/zoom.ts';
 
@@ -54,9 +62,17 @@ describe('zoom windows', () => {
 
   it('follows the end when the window moves on; stays put otherwise', () => {
     const later: ZoomWindow = [H / 4, 24 * H + H / 4];
-    assert.deepEqual(followWindow([18 * H, 24 * H], DAY, later), [18 * H + H / 4, 24 * H + H / 4], 'the latest data stays in view');
+    assert.deepEqual(
+      followWindow([18 * H, 24 * H], DAY, later),
+      [18 * H + H / 4, 24 * H + H / 4],
+      'the latest data stays in view',
+    );
     assert.deepEqual(followWindow([6 * H, 9 * H], DAY, later), [6 * H, 9 * H], 'an earlier part stays');
-    assert.deepEqual(followWindow([0, 2 * H], DAY, later), [H / 4, 2 * H + H / 4], 'moved inside when the start left the window');
+    assert.deepEqual(
+      followWindow([0, 2 * H], DAY, later),
+      [H / 4, 2 * H + H / 4],
+      'moved inside when the start left the window',
+    );
     assert.equal(followWindow([0, 2 * H], DAY, [5 * H, 29 * H]), null, 'gone from the window');
     assert.equal(followWindow([0, 24 * H], DAY, later), null, 'the whole window');
   });

@@ -31,7 +31,11 @@ export type CompiledFields = readonly (readonly [field: string, read: (item: Ite
  * `fields` (after `defaults`, which it overrides) as readers: an item key, or an expression over the item `d` (with
  * `hass` and `range` from `scope`). Anything else than text reads nothing.
  */
-export function compileFields(fields: FieldsConfig | undefined, defaults: FieldsConfig = {}, scope: ExpressionScope = NO_SCOPE): CompiledFields {
+export function compileFields(
+  fields: FieldsConfig | undefined,
+  defaults: FieldsConfig = {},
+  scope: ExpressionScope = NO_SCOPE,
+): CompiledFields {
   const merged = new Map(Object.entries({ ...defaults, ...(isRecord(fields) ? fields : {}) }));
   return [...merged].map(([field, source]): readonly [string, (item: Item) => unknown] => {
     if (isExpression(source)) {
@@ -114,13 +118,17 @@ export function itemRows(items: readonly Item[], o: ItemRowsOptions): Row[] {
     if (mapped.has('v')) row['v'] = value(row['v']);
     // The item's own key of a derived field's name wins over the field derived from `t` (see the top of this file).
     const derived = date
-      ? Object.entries(timeFields(date, o.labels)).map(([key, v]): [string, unknown] => [key, hasOwn(item, key) ? ownValue(item, key) : v])
+      ? Object.entries(timeFields(date, o.labels)).map(([key, v]): [string, unknown] => [
+          key,
+          hasOwn(item, key) ? ownValue(item, key) : v,
+        ])
       : [];
     const rest: [string, unknown][] = [...derived, ['entity', o.entity], ['series', o.series]];
     // An entry of an object map without a window: its key, and a text value as it is (see the top of this file).
     const mapKey = o.bounds ? undefined : mapKeys.get(item);
     if (mapKey !== undefined) rest.push(['key', mapKey]);
-    const itemValue = (v: unknown): unknown => (mapKey !== undefined && typeof v === 'string' && numberOrNull(v) === null ? v : value(v));
+    const itemValue = (v: unknown): unknown =>
+      mapKey !== undefined && typeof v === 'string' && numberOrNull(v) === null ? v : value(v);
     for (const [key, v] of Object.entries(item)) rest.push([key, key === 'v' ? itemValue(v) : v]);
     for (const [key, v] of rest) if (!hasOwn(row, key)) setOwn(row, key, v);
     out.push([t ?? NaN, row]);
@@ -129,9 +137,15 @@ export function itemRows(items: readonly Item[], o: ItemRowsOptions): Row[] {
 }
 
 // In the window: the interval [start, end) overlaps it, or (without both ends mapped) `t` lies in [start, end).
-function inWindow(row: Readonly<Record<string, unknown>>, t: number, interval: boolean, w: NonNullable<ItemRowsOptions['bounds']>): boolean {
+function inWindow(
+  row: Readonly<Record<string, unknown>>,
+  t: number,
+  interval: boolean,
+  w: NonNullable<ItemRowsOptions['bounds']>,
+): boolean {
   const start = row['start'];
   const end = row['end'];
-  if (interval && start instanceof Date && end instanceof Date) return start.getTime() < w.end && end.getTime() > w.start;
+  if (interval && start instanceof Date && end instanceof Date)
+    return start.getTime() < w.end && end.getTime() > w.start;
   return t >= w.start && (t < w.end || (w.includeEnd === true && t === w.end));
 }

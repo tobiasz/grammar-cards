@@ -27,7 +27,8 @@ export const hass: TestHass = {
 };
 
 export const at = (h: number): Date => new Date(START + h * H);
-export const series = (values: readonly number[], extra: Row = {}): Row[] => values.map((v, h) => ({ t: at(h), v, hour: h, day: PL.day(at(h)), ...extra }));
+export const series = (values: readonly number[], extra: Row = {}): Row[] =>
+  values.map((v, h) => ({ t: at(h), v, hour: h, day: PL.day(at(h)), ...extra }));
 
 /** A config as it comes from YAML, unchecked (for configs the card must reject). */
 export const yaml = (config: unknown): CardConfig => config as CardConfig;
@@ -38,10 +39,22 @@ export function builder(
   range: ChartWindow = RANGE,
   extra: { hass?: TestHass; customMarks?: Record<string, CustomMark>; view?: ChartView } = {},
 ): ChartBuilder {
-  return builderFor({ config, data, range, hass: extra.hass ?? hass, customMarks: extra.customMarks, ...(extra.view ? { view: extra.view } : {}) });
+  return builderFor({
+    config,
+    data,
+    range,
+    hass: extra.hass ?? hass,
+    customMarks: extra.customMarks,
+    ...(extra.view ? { view: extra.view } : {}),
+  });
 }
 
-export function build(config: CardConfig, data: Datasets, range: ChartWindow = RANGE, customMarks?: Record<string, CustomMark>) {
+export function build(
+  config: CardConfig,
+  data: Datasets,
+  range: ChartWindow = RANGE,
+  customMarks?: Record<string, CustomMark>,
+) {
   const b = builder(config, data, range, { customMarks });
   const definition = b.build();
   const scene = tc.createChartScene(definition, { width: 600, height: 220 });
@@ -49,7 +62,9 @@ export function build(config: CardConfig, data: Datasets, range: ChartWindow = R
 }
 
 /** The card's tooltip of a spec, which every non-faceted spec has. */
-export function tooltipOf(spec: { tooltip?: { formatGroup: (points: readonly TooltipPoint[]) => string } }): (points: readonly TooltipPoint[]) => string {
+export function tooltipOf(spec: {
+  tooltip?: { formatGroup: (points: readonly TooltipPoint[]) => string };
+}): (points: readonly TooltipPoint[]) => string {
   assert.ok(spec.tooltip, 'the spec has the card tooltip');
   return spec.tooltip.formatGroup;
 }
@@ -64,7 +79,8 @@ export function tooltipAt(b: ChartBuilder, data: Datasets, x: Date): string {
 
 export type Scene = ReturnType<typeof tc.createChartScene>;
 
-export const sceneOf = (b: ChartBuilder, size = { width: 600, height: 220 }): Scene => tc.createChartScene(b.build(), size);
+export const sceneOf = (b: ChartBuilder, size = { width: 600, height: 220 }): Scene =>
+  tc.createChartScene(b.build(), size);
 
 export const ticksOf = (scene: Scene, axis: string): string[] => scene.scales[axis]?.ticks.map((t) => t.label) ?? [];
 

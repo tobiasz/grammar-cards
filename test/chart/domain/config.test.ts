@@ -4,49 +4,112 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  type CardConfig, descriptionOption, expressionEntities, highlightMode, interactionOptions, legendToggle,
-  parseCardConfig, tableOption,
+  type CardConfig,
+  descriptionOption,
+  expressionEntities,
+  highlightMode,
+  interactionOptions,
+  legendToggle,
+  parseCardConfig,
+  tableOption,
 } from '../../../src/chart/domain/config.ts';
 
 const card = (data: unknown): unknown => ({ data, marks: [] });
 
 describe('datasets in the card config', () => {
   it('checks datasets at setConfig', () => {
-    assert.throws(() => parseCardConfig(card({ a: { from: 'missing' } })), /dataset "a": from: no dataset "missing" in data:/);
+    assert.throws(
+      () => parseCardConfig(card({ a: { from: 'missing' } })),
+      /dataset "a": from: no dataset "missing" in data:/,
+    );
     assert.throws(() => parseCardConfig(card({ a: { list: 'sensor.a' } })), /dataset "a": list: needs attribute:/);
-    assert.throws(() => parseCardConfig(card({ x: { entity: 'sensor.a' } })),
-      /^Error: dataset "x": no source: give one of history, statistics, rows, list, forecast, state or from$/);
-    assert.throws(() => parseCardConfig(card({ a: { history: 'sensor.a', offset: '-1month' } })), /^Error: dataset "a": offset: "-1month" is not a duration/);
+    assert.throws(
+      () => parseCardConfig(card({ x: { entity: 'sensor.a' } })),
+      /^Error: dataset "x": no source: give one of history, statistics, rows, list, forecast, state or from$/,
+    );
+    assert.throws(
+      () => parseCardConfig(card({ a: { history: 'sensor.a', offset: '-1month' } })),
+      /^Error: dataset "a": offset: "-1month" is not a duration/,
+    );
   });
 
   it('checks the durations of the card: span, graph_span, refresh', () => {
-    const config = (options: Record<string, unknown>): unknown => ({ data: { a: { history: 'sensor.a' } }, marks: [], ...options });
-    for (const options of [{ span: '12mo' }, { span: { length: '24h', start: 'day', offset: '-1d' } }, { graph_span: '48h' }, { refresh: false }, { refresh: '30s' }]) {
+    const config = (options: Record<string, unknown>): unknown => ({
+      data: { a: { history: 'sensor.a' } },
+      marks: [],
+      ...options,
+    });
+    for (const options of [
+      { span: '12mo' },
+      { span: { length: '24h', start: 'day', offset: '-1d' } },
+      { graph_span: '48h' },
+      { refresh: false },
+      { refresh: '30s' },
+    ]) {
       assert.doesNotThrow(() => parseCardConfig(config(options)), JSON.stringify(options));
     }
-    assert.throws(() => parseCardConfig(config({ span: '1month' })), /^Error: span: "1month" is not a duration \(s, min, h, d, w, mo, y: 1mo, 24h, 30d\)$/);
+    assert.throws(
+      () => parseCardConfig(config({ span: '1month' })),
+      /^Error: span: "1month" is not a duration \(s, min, h, d, w, mo, y: 1mo, 24h, 30d\)$/,
+    );
     assert.throws(() => parseCardConfig(config({ span: '1 hour' })), /^Error: span: "1 hour" is not a duration/);
-    assert.throws(() => parseCardConfig(config({ span: { length: '7d', offset: '-1month' } })), /^Error: span\.offset: "-1month" is not a duration/);
-    assert.throws(() => parseCardConfig(config({ refresh: '5minutes' })), /^Error: refresh: "5minutes" is not a duration/);
-    assert.throws(() => parseCardConfig(config({ graph_span: '1day' })), /^Error: graph_span: "1day" is not a duration/);
+    assert.throws(
+      () => parseCardConfig(config({ span: { length: '7d', offset: '-1month' } })),
+      /^Error: span\.offset: "-1month" is not a duration/,
+    );
+    assert.throws(
+      () => parseCardConfig(config({ refresh: '5minutes' })),
+      /^Error: refresh: "5minutes" is not a duration/,
+    );
+    assert.throws(
+      () => parseCardConfig(config({ graph_span: '1day' })),
+      /^Error: graph_span: "1day" is not a duration/,
+    );
   });
 
   it('finds the entities that expressions read by name, for live redraws', () => {
     const config = {
       data: {
-        a: { history: 'sensor.a', transform: "v * Number(hass.states['input_number.factor'].state)", filter: 'd.v > 0' },
-        b: { list: 'sensor.p', attribute: 'x', fields: { v: '= d.value + Number(hass.states["input_number.fee"]?.state)' } },
-        c: { from: 'a', filter: "d.v < hass.states['input_number.limit'].state && hass.states?.['input_number.factor']" },
+        a: {
+          history: 'sensor.a',
+          transform: "v * Number(hass.states['input_number.factor'].state)",
+          filter: 'd.v > 0',
+        },
+        b: {
+          list: 'sensor.p',
+          attribute: 'x',
+          fields: { v: '= d.value + Number(hass.states["input_number.fee"]?.state)' },
+        },
+        c: {
+          from: 'a',
+          filter: "d.v < hass.states['input_number.limit'].state && hass.states?.['input_number.factor']",
+        },
         // `hass` in a pipeline accessor is not in scope: not read.
         e: { from: 'a', pipeline: [{ map: { outputs: { x: "= hass.states['input_number.ignored']" } } }] },
       },
       marks: [
         { ruleY: { values: "= [Number(hass.states['input_number.target'].state)]" } },
-        { lineY: { data: 'a', x: 't', y: 'v', stroke: "= hass.states[`sun.sun`].state === 'below_horizon' ? '#888' : '#fb3'" } },
+        {
+          lineY: {
+            data: 'a',
+            x: 't',
+            y: 'v',
+            stroke: "= hass.states[`sun.sun`].state === 'below_horizon' ? '#888' : '#fb3'",
+          },
+        },
       ],
     } as unknown as CardConfig;
-    assert.deepEqual(expressionEntities(config), ['input_number.factor', 'input_number.fee', 'input_number.limit', 'input_number.target', 'sun.sun']);
-    const built = { data: { a: { history: 'sensor.a', filter: "hass.states['sensor.' + room]" } }, marks: [] } as unknown as CardConfig;
+    assert.deepEqual(expressionEntities(config), [
+      'input_number.factor',
+      'input_number.fee',
+      'input_number.limit',
+      'input_number.target',
+      'sun.sun',
+    ]);
+    const built = {
+      data: { a: { history: 'sensor.a', filter: "hass.states['sensor.' + room]" } },
+      marks: [],
+    } as unknown as CardConfig;
     assert.deepEqual(expressionEntities(built), [], 'a name built at run time');
   });
 });
@@ -55,25 +118,53 @@ describe('habits of other cards', () => {
   const url = 'https://github.com/tobiasz/chart-grammar-card/blob/main/MIGRATION.md';
 
   it('names the card an option comes from when `data:` is missing', () => {
-    const message = '`series:` is apexcharts-card syntax: this card takes datasets (`data:`) and layers (`marks:`), see ' + url;
-    assert.throws(() => parseCardConfig({ series: [{ entity: 'sensor.a' }] }), (e: unknown) => e instanceof Error && e.message === message);
-    assert.throws(() => parseCardConfig({ entities: ['sensor.a'], marks: [] }), /^Error: `entities:` is mini-graph-card and history graph syntax: this card takes datasets/);
-    assert.throws(() => parseCardConfig({ entity: 'sensor.a', name: 'Power' }), /^Error: a top-level `entity:` is the syntax of one-entity cards \(sensor, gauge\): this card takes datasets/);
-    assert.throws(() => parseCardConfig({ series: [], entities: [] }), /^Error: `series:` is apexcharts-card syntax/, 'the first habit found');
+    const message =
+      '`series:` is apexcharts-card syntax: this card takes datasets (`data:`) and layers (`marks:`), see ' + url;
+    assert.throws(
+      () => parseCardConfig({ series: [{ entity: 'sensor.a' }] }),
+      (e: unknown) => e instanceof Error && e.message === message,
+    );
+    assert.throws(
+      () => parseCardConfig({ entities: ['sensor.a'], marks: [] }),
+      /^Error: `entities:` is mini-graph-card and history graph syntax: this card takes datasets/,
+    );
+    assert.throws(
+      () => parseCardConfig({ entity: 'sensor.a', name: 'Power' }),
+      /^Error: a top-level `entity:` is the syntax of one-entity cards \(sensor, gauge\): this card takes datasets/,
+    );
+    assert.throws(
+      () => parseCardConfig({ series: [], entities: [] }),
+      /^Error: `series:` is apexcharts-card syntax/,
+      'the first habit found',
+    );
   });
 
   it('keeps the plain messages without such an option, and ignores one next to data and marks', () => {
     assert.throws(() => parseCardConfig({ marks: [] }), /^Error: Missing `data:` \(datasets\)$/);
-    assert.throws(() => parseCardConfig({ series: null, marks: [] }), /^Error: Missing `data:` \(datasets\)$/, 'an option without a value');
-    assert.throws(() => parseCardConfig({ data: { a: { history: 'sensor.a' } }, series: [] }), /^Error: Missing `marks:` \(chart layers\)$/);
-    const stray = { data: { a: { history: 'sensor.a' } }, marks: [], series: [{ entity: 'sensor.a' }], entities: ['sensor.a'], entity: 'sensor.a' };
+    assert.throws(
+      () => parseCardConfig({ series: null, marks: [] }),
+      /^Error: Missing `data:` \(datasets\)$/,
+      'an option without a value',
+    );
+    assert.throws(
+      () => parseCardConfig({ data: { a: { history: 'sensor.a' } }, series: [] }),
+      /^Error: Missing `marks:` \(chart layers\)$/,
+    );
+    const stray = {
+      data: { a: { history: 'sensor.a' } },
+      marks: [],
+      series: [{ entity: 'sensor.a' }],
+      entities: ['sensor.a'],
+      entity: 'sensor.a',
+    };
     assert.doesNotThrow(() => parseCardConfig(stray));
     assert.doesNotThrow(() => parseCardConfig({ definition: 'return {marks: []}', entity: 'sensor.a' }));
   });
 });
 
 describe('accessibility options', () => {
-  const config = (accessibility: unknown): CardConfig => parseCardConfig({ data: { a: { history: 'sensor.a' } }, marks: [], accessibility });
+  const config = (accessibility: unknown): CardConfig =>
+    parseCardConfig({ data: { a: { history: 'sensor.a' } }, marks: [], accessibility });
 
   it('describes automatically and shows the table by default', () => {
     for (const a of [undefined, null, {}, { description: 'auto' }, { description: '  ' }]) {
@@ -83,7 +174,10 @@ describe('accessibility options', () => {
   });
 
   it('takes a fixed description, none, and no table', () => {
-    assert.deepEqual(descriptionOption(config({ description: 'Heat pump flow and return' })), { kind: 'text', text: 'Heat pump flow and return' });
+    assert.deepEqual(descriptionOption(config({ description: 'Heat pump flow and return' })), {
+      kind: 'text',
+      text: 'Heat pump flow and return',
+    });
     assert.deepEqual(descriptionOption(config({ description: false })), { kind: 'none' });
     assert.equal(tableOption(config({ table: false })), false);
   });
@@ -109,18 +203,27 @@ describe('highlight', () => {
 
   it('rejects anything else', () => {
     for (const highlight of [true, 'all', 'Series', 0, ['series'], null]) {
-      assert.throws(() => parseCardConfig(withHighlight(highlight)), /^Error: highlight: .* is not series or none$/, JSON.stringify(highlight));
+      assert.throws(
+        () => parseCardConfig(withHighlight(highlight)),
+        /^Error: highlight: .* is not series or none$/,
+        JSON.stringify(highlight),
+      );
     }
     assert.throws(() => parseCardConfig(withHighlight(true)), /highlight: true is not series or none/);
   });
 });
 
 describe('interactions', () => {
-  const config = (interactions: unknown, extra: Record<string, unknown> = {}): CardConfig => parseCardConfig({ data: {}, marks: [], interactions, ...extra });
+  const config = (interactions: unknown, extra: Record<string, unknown> = {}): CardConfig =>
+    parseCardConfig({ data: {}, marks: [], interactions, ...extra });
 
   it('defaults to more-info and pinning, without zoom, brush or sync', () => {
     for (const i of [undefined, null, {}]) {
-      assert.deepEqual(interactionOptions(config(i)), { tap: 'more-info', pin: true, zoom: false, brush: false, sync: null }, JSON.stringify(i));
+      assert.deepEqual(
+        interactionOptions(config(i)),
+        { tap: 'more-info', pin: true, zoom: false, brush: false, sync: null },
+        JSON.stringify(i),
+      );
     }
   });
 
@@ -129,31 +232,48 @@ describe('interactions', () => {
       interactionOptions(config({ tap: 'none', pin: false, zoom: 'x', brush: false, sync: ' living-room ' })),
       { tap: 'none', pin: false, zoom: true, brush: false, sync: 'living-room' },
     );
-    assert.deepEqual(interactionOptions(config({ brush: true })), { tap: 'more-info', pin: true, zoom: true, brush: true, sync: null });
+    assert.deepEqual(interactionOptions(config({ brush: true })), {
+      tap: 'more-info',
+      pin: true,
+      zoom: true,
+      brush: true,
+      sync: null,
+    });
     assert.equal(interactionOptions(config({ zoom: 'none', sync: 2 })).sync, '2');
     assert.equal(interactionOptions(config({ zoom: 'none' })).zoom, false);
   });
 
   it('rejects unknown options and values of the wrong type', () => {
     assert.throws(() => config('x'), /^Error: interactions: expected a mapping \(tap, pin, zoom, brush, sync\)$/);
-    assert.throws(() => config({ zoom: 'x', pan: true }), /^Error: interactions: unknown option "pan" \(tap, pin, zoom, brush, sync\)$/);
+    assert.throws(
+      () => config({ zoom: 'x', pan: true }),
+      /^Error: interactions: unknown option "pan" \(tap, pin, zoom, brush, sync\)$/,
+    );
     assert.throws(() => config({ tap: 'toggle' }), /^Error: interactions.tap: more-info or none, not "toggle"$/);
     assert.throws(() => config({ zoom: true }), /^Error: interactions.zoom: none or x, not true$/);
     assert.throws(() => config({ pin: 'yes' }), /^Error: interactions.pin: true or false$/);
     assert.throws(() => config({ brush: 1 }), /^Error: interactions.brush: true or false$/);
-    for (const sync of ['', '  ', true, {}, Number.NaN]) assert.throws(() => config({ sync }), /^Error: interactions.sync: a group name/, String(sync));
+    for (const sync of ['', '  ', true, {}, Number.NaN])
+      assert.throws(() => config({ sync }), /^Error: interactions.sync: a group name/, String(sync));
   });
 
   it('rejects zoom and brush on small multiples and on a definition; tap, pin and sync work there', () => {
-    assert.throws(() => config({ zoom: 'x' }, { facet: { by: 'series' } }), /^Error: interactions.zoom: not with facet:/);
-    assert.throws(() => config({ brush: true }, { definition: 'return {}' }), /^Error: interactions.brush: not with definition:/);
+    assert.throws(
+      () => config({ zoom: 'x' }, { facet: { by: 'series' } }),
+      /^Error: interactions.zoom: not with facet:/,
+    );
+    assert.throws(
+      () => config({ brush: true }, { definition: 'return {}' }),
+      /^Error: interactions.brush: not with definition:/,
+    );
     assert.doesNotThrow(() => config({ tap: 'none', pin: false, sync: 'a' }, { facet: { by: 'series' } }));
     assert.doesNotThrow(() => config({ zoom: 'none', sync: 'a' }, { definition: 'return {}' }));
   });
 });
 
 describe('legend', () => {
-  const config = (color: unknown, legend?: unknown): CardConfig => parseCardConfig({ data: {}, marks: [], color, legend });
+  const config = (color: unknown, legend?: unknown): CardConfig =>
+    parseCardConfig({ data: {}, marks: [], color, legend });
 
   it('toggles series by default where a categorical legend is drawn', () => {
     assert.equal(legendToggle(config({ legend: true })), true);
@@ -166,7 +286,10 @@ describe('legend', () => {
 
   it('rejects anything but a mapping with toggle', () => {
     assert.throws(() => config({ legend: true }, true), /^Error: legend: expected a mapping \(toggle\)$/);
-    assert.throws(() => config({ legend: true }, { label: 'x' }), /^Error: legend: unknown option "label" \(toggle; the legend itself is color.legend\)$/);
+    assert.throws(
+      () => config({ legend: true }, { label: 'x' }),
+      /^Error: legend: unknown option "label" \(toggle; the legend itself is color.legend\)$/,
+    );
     assert.throws(() => config({ legend: true }, { toggle: 'yes' }), /^Error: legend.toggle: true or false$/);
   });
 });

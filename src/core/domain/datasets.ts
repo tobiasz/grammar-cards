@@ -8,8 +8,16 @@
 import type { Expression } from './expression.ts';
 import { isRecord, ownValue } from './objects.ts';
 import {
-  type CalendarDuration, calendarDuration, calendarOffset, checkDuration, DAY, type Duration, HOUR, isNoDuration,
-  MINUTE, WEEK,
+  type CalendarDuration,
+  calendarDuration,
+  calendarOffset,
+  checkDuration,
+  DAY,
+  type Duration,
+  HOUR,
+  isNoDuration,
+  MINUTE,
+  WEEK,
 } from './time.ts';
 
 /** One entity, a list of entities (long rows with `series`) or a map column → entity (wide rows). */
@@ -36,8 +44,18 @@ export type ForecastType = (typeof FORECAST_TYPES)[number];
 
 /** TanStack Charts transforms available in `pipeline:` (domain/pipeline.ts resolves their options). */
 export const TRANSFORM_NAMES = [
-  'rollingWindow', 'cumulative', 'normalize', 'binX', 'binY', 'binTimeX', 'groupBy', 'rank', 'select', 'fold',
-  'stackRowsY', 'waterfall',
+  'rollingWindow',
+  'cumulative',
+  'normalize',
+  'binX',
+  'binY',
+  'binTimeX',
+  'groupBy',
+  'rank',
+  'select',
+  'fold',
+  'stackRowsY',
+  'waterfall',
 ] as const;
 export type TransformName = (typeof TRANSFORM_NAMES)[number];
 
@@ -142,13 +160,16 @@ export function checkDatasets(datasets: DatasetsConfig | undefined): void {
     const exclusive = given.filter((s) => s === 'list' || s === 'forecast' || s === 'state');
     if (d.from !== undefined) {
       const keys: unknown[] = Array.isArray(d.from) ? [...d.from] : [d.from];
-      if (!keys.length || keys.some((k) => typeof k !== 'string')) throw new Error(`dataset "${key}": from: names a dataset, or a list of datasets`);
+      if (!keys.length || keys.some((k) => typeof k !== 'string'))
+        throw new Error(`dataset "${key}": from: names a dataset, or a list of datasets`);
       const twice = keys.find((k, i) => keys.indexOf(k) !== i);
       if (twice !== undefined) throw new Error(`dataset "${key}": from: names ${quote(twice)} twice`);
       const other = Object.keys(d).filter((option) => !DERIVED_OPTIONS.includes(option));
       if (other.length) {
-        throw new Error(`dataset "${key}": ${other.map((o) => `${o}:`).join(', ')} cannot be combined with from: `
-          + `(a derived dataset takes ${DERIVED_OPTIONS.filter((o) => o !== 'from').join(', ')})`);
+        throw new Error(
+          `dataset "${key}": ${other.map((o) => `${o}:`).join(', ')} cannot be combined with from: ` +
+            `(a derived dataset takes ${DERIVED_OPTIONS.filter((o) => o !== 'from').join(', ')})`,
+        );
       }
       const missing = keys.find((k) => !Object.hasOwn(datasets, String(k)));
       if (missing !== undefined) throw new Error(`dataset "${key}": from: no dataset ${quote(missing)} in data:`);
@@ -157,7 +178,8 @@ export function checkDatasets(datasets: DatasetsConfig | undefined): void {
     }
     if (d.list !== undefined) {
       checkEntities(key, 'list', d.list);
-      if (attributesOf(d).length === 0) throw new Error(`dataset "${key}": list: needs attribute: (the attribute holding the list)`);
+      if (attributesOf(d).length === 0)
+        throw new Error(`dataset "${key}": list: needs attribute: (the attribute holding the list)`);
     }
     if (d.state !== undefined) checkEntities(key, 'state', d.state);
     if (d.forecast !== undefined) {
@@ -199,7 +221,9 @@ function checkPipelineNames(key: string, pipeline: unknown): void {
       throw new Error(`dataset "${key}", pipeline step ${i + 1}: a step is one transform: {transformName: options}`);
     }
     if (!isTransformName(name)) {
-      throw new Error(`dataset "${key}", pipeline step ${i + 1}: unknown transform "${name}" (${TRANSFORM_NAMES.join(', ')})`);
+      throw new Error(
+        `dataset "${key}", pipeline step ${i + 1}: unknown transform "${name}" (${TRANSFORM_NAMES.join(', ')})`,
+      );
     }
   });
 }
@@ -233,7 +257,8 @@ export function datasetOrder(datasets: DatasetsConfig | undefined): string[] {
   const order: string[] = [];
   const visit = (key: string, path: readonly string[]): void => {
     if (order.includes(key)) return;
-    if (path.includes(key)) throw new Error(`datasets derive from each other: ${[...path.slice(path.indexOf(key)), key].join(' → ')}`);
+    if (path.includes(key))
+      throw new Error(`datasets derive from each other: ${[...path.slice(path.indexOf(key)), key].join(' → ')}`);
     for (const from of fromKeys(ownValue(datasets, key))) {
       if (!hasDataset(datasets, from)) throw new Error(`dataset "${key}": from: no dataset ${quote(from)} in data:`);
       visit(from, [...path, key]);
@@ -244,12 +269,16 @@ export function datasetOrder(datasets: DatasetsConfig | undefined): string[] {
   return order;
 }
 
-const hasDataset = (datasets: DatasetsConfig | undefined, key: unknown): boolean => typeof key === 'string' && Boolean(datasets) && Object.hasOwn(datasets ?? {}, key);
+const hasDataset = (datasets: DatasetsConfig | undefined, key: unknown): boolean =>
+  typeof key === 'string' && Boolean(datasets) && Object.hasOwn(datasets ?? {}, key);
 
 // The time between statistics periods (a month by the calendar).
 const PERIOD_STEP: Readonly<Record<StatisticsPeriod, CalendarDuration>> = {
-  '5minute': { months: 0, ms: 5 * MINUTE }, hour: { months: 0, ms: HOUR }, day: { months: 0, ms: DAY },
-  week: { months: 0, ms: WEEK }, month: { months: 1, ms: 0 },
+  '5minute': { months: 0, ms: 5 * MINUTE },
+  hour: { months: 0, ms: HOUR },
+  day: { months: 0, ms: DAY },
+  week: { months: 0, ms: WEEK },
+  month: { months: 1, ms: 0 },
 };
 
 /** The length of a statistics period (default hour). */
@@ -261,7 +290,11 @@ export function periodStep(period: StatisticsPeriod | undefined): CalendarDurati
  * The time between a dataset's rows when it is fixed (on the calendar): its `resample` bucket, its statistics
  * period, or that of the datasets it derives from when they share one; null otherwise (raw history, lists).
  */
-export function rowStep(datasets: DatasetsConfig | undefined, key: string, path: ReadonlySet<string> = new Set()): CalendarDuration | null {
+export function rowStep(
+  datasets: DatasetsConfig | undefined,
+  key: string,
+  path: ReadonlySet<string> = new Set(),
+): CalendarDuration | null {
   const dataset: DatasetConfig | undefined = ownValue(datasets, key);
   if (!dataset || path.has(key)) return null;
   const kind = sourceOf(dataset);
@@ -342,7 +375,10 @@ export function forecastType(dataset: DatasetConfig): ForecastType {
 // --- Readers: one meaning per option, shared by every layer ------------------------------------------------------
 
 /** The entities of a dataset source, and its columns when it is a map (wide rows). */
-export function entitiesOf(source: EntitySource): { list: readonly string[]; columns: Readonly<Record<string, string>> | null } {
+export function entitiesOf(source: EntitySource): {
+  list: readonly string[];
+  columns: Readonly<Record<string, string>> | null;
+} {
   if (typeof source === 'string') return { list: [source], columns: null };
   if (isStringList(source)) return { list: source, columns: null };
   return { list: Object.values(source), columns: source };
@@ -402,7 +438,11 @@ export function transformOf(dataset: DatasetConfig, column?: string): Expression
  * forecast, current states, or a dataset derived from one), so category axes over its derived fields cover the
  * whole window.
  */
-export function isFetchedDataset(datasets: DatasetsConfig | undefined, key: string | null, path: ReadonlySet<string> = new Set()): boolean {
+export function isFetchedDataset(
+  datasets: DatasetsConfig | undefined,
+  key: string | null,
+  path: ReadonlySet<string> = new Set(),
+): boolean {
   if (key === null || path.has(key)) return false;
   const dataset: DatasetConfig | undefined = ownValue(datasets, key);
   const kind = dataset ? sourceOf(dataset) : null;

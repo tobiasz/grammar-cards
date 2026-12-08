@@ -87,10 +87,12 @@ export const STYLE = `${cardCss(P)}
 `;
 
 // The table view button's icon: a table (drawn here, no icon font needed), in the button's text color.
-const TABLE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 5.5h15v13h-15z M4.5 10h15 M4.5 14.25h15 M10 5.5v13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>';
+const TABLE_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 5.5h15v13h-15z M4.5 10h15 M4.5 14.25h15 M10 5.5v13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>';
 
 // The reset zoom button's icon: a magnifier with a minus (drawn here as the table icon).
-const RESET_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.5 4.75a5.75 5.75 0 1 0 0 11.5a5.75 5.75 0 1 0 0-11.5z M14.6 14.6l4.9 4.9 M7.75 10.5h5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>';
+const RESET_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.5 4.75a5.75 5.75 0 1 0 0 11.5a5.75 5.75 0 1 0 0-11.5z M14.6 14.6l4.9 4.9 M7.75 10.5h5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>';
 
 /**
  * The card's shadow DOM: header (icon, name), the corner (error badge, buttons), header states, the time range

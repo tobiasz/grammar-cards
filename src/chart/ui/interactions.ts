@@ -68,8 +68,10 @@ interface KeyLike {
 
 type Listener = (event: never) => void;
 
-const timeOf = (v: unknown): number | null => (v instanceof Date ? v.getTime() : typeof v === 'number' && Number.isFinite(v) ? v : null);
-const kindOf = (e: PointerLike): PointerKind => (e.pointerType === 'mouse' || e.pointerType === undefined ? 'mouse' : 'touch');
+const timeOf = (v: unknown): number | null =>
+  v instanceof Date ? v.getTime() : typeof v === 'number' && Number.isFinite(v) ? v : null;
+const kindOf = (e: PointerLike): PointerKind =>
+  e.pointerType === 'mouse' || e.pointerType === undefined ? 'mouse' : 'touch';
 
 export class ChartInteractions {
   readonly #card: InteractionsCard;
@@ -123,7 +125,10 @@ export class ChartInteractions {
 
   #listen(target: EventTarget, type: string, listener: Listener): void {
     // Capture: before the chart host's own listeners on the same element. Wheels and keys may be cancelled.
-    target.addEventListener(type, listener as unknown as EventListener, { capture: true, passive: type.startsWith('pointer') });
+    target.addEventListener(type, listener as unknown as EventListener, {
+      capture: true,
+      passive: type.startsWith('pointer'),
+    });
     this.#listeners.push([target, type, listener, true]);
   }
 
@@ -136,7 +141,14 @@ export class ChartInteractions {
   #pointer(e: PointerLike): GesturePointer | null {
     const at = this.#card.host()?.interaction.clientToScene(e.clientX ?? 0, e.clientY ?? 0);
     if (!at) return null;
-    return { id: e.pointerId ?? 1, kind: kindOf(e), x: at.x, button: e.button ?? 0, shift: Boolean(e.shiftKey), time: Date.now() };
+    return {
+      id: e.pointerId ?? 1,
+      kind: kindOf(e),
+      x: at.x,
+      button: e.button ?? 0,
+      shift: Boolean(e.shiftKey),
+      time: Date.now(),
+    };
   }
 
   #zoomed(): boolean {
@@ -174,7 +186,10 @@ export class ChartInteractions {
     // Lines and pages in px, as browsers scroll them.
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? (this.#card.frame()?.plotWidth ?? 1) : 1;
     const handled = this.#gestures.wheel({
-      x: at.x, deltaX: (e.deltaX ?? 0) * unit, deltaY: (e.deltaY ?? 0) * unit, zoomKey: Boolean(e.ctrlKey || e.metaKey),
+      x: at.x,
+      deltaX: (e.deltaX ?? 0) * unit,
+      deltaY: (e.deltaY ?? 0) * unit,
+      zoomKey: Boolean(e.ctrlKey || e.metaKey),
       shift: Boolean(e.shiftKey),
     });
     if (!handled) return;
@@ -238,7 +253,10 @@ export class ChartInteractions {
       return;
     }
     const point = this.#point;
-    if (this.#card.frame() && this.#gestures.key(e.key ?? '', Boolean(e.shiftKey), point ? timeOf(point.xValue) : null)) {
+    if (
+      this.#card.frame() &&
+      this.#gestures.key(e.key ?? '', Boolean(e.shiftKey), point ? timeOf(point.xValue) : null)
+    ) {
       e.preventDefault();
       e.stopPropagation();
       return;

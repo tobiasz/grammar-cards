@@ -18,7 +18,8 @@ Object.assign(globalThis, { setInterval: () => 1, clearInterval: () => {} });
 captureChartMarkup();
 // By URL: the bundle is JavaScript without types, and only its effects (the registrations) are used.
 await import(new URL('../../dist/table-grammar-card.js', import.meta.url).href);
-const example = (card: string, file: string): unknown => load(readFileSync(new URL(`../../hacs/${card}/examples/${file}`, import.meta.url), 'utf8'));
+const example = (card: string, file: string): unknown =>
+  load(readFileSync(new URL(`../../hacs/${card}/examples/${file}`, import.meta.url), 'utf8'));
 // A fixed clock: Sunday 2026-12-06, 14:45 in Warsaw.
 const NOW = Date.parse('2026-12-06T13:45:00Z');
 const page = window as unknown as Record<string, unknown> & { customCards?: { type: string }[] };
@@ -26,7 +27,10 @@ const page = window as unknown as Record<string, unknown> & { customCards?: { ty
 describe('dist/table-grammar-card.js', () => {
   it('registers the element, the card picker entry and the registry', () => {
     assert.ok(customElements.get(CARD_TAG), `<${CARD_TAG}> is defined`);
-    assert.deepEqual(page.customCards?.map((c) => c.type), [CARD_TAG]);
+    assert.deepEqual(
+      page.customCards?.map((c) => c.type),
+      [CARD_TAG],
+    );
     assert.deepEqual(page[GLOBAL_NAME], { version: VERSION }, 'the bundle is built from these sources (npm run build)');
   });
 
@@ -41,7 +45,10 @@ describe('dist/table-grammar-card.js', () => {
     const box = (card.shadowRoot as unknown as ShadowRoot).querySelector('.table') ?? assert.fail('no table box');
     const rows = box.descendants().filter((e: Element) => e.tagName === 'TR');
     assert.equal(rows.length, 1 + 5 + 1, 'header, the last five years, the footer');
-    assert.deepEqual(rows[1]?.children.map((c: Element) => c.textContent), ['2026', '3\u00a0217\u00a0kWh', '759,21\u00a0€', '0,236\u00a0€/kWh']);
+    assert.deepEqual(
+      rows[1]?.children.map((c: Element) => c.textContent),
+      ['2026', '3\u00a0217\u00a0kWh', '759,21\u00a0€', '0,236\u00a0€/kWh'],
+    );
     card.disconnectedCallback();
   });
 

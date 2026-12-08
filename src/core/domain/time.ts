@@ -102,13 +102,29 @@ export type PeriodUnit = (typeof PERIOD_UNITS)[number];
 export function startOfPeriod(unit: string, t: number): number {
   const d = new Date(t);
   switch (unit) {
-    case 'minute': d.setSeconds(0, 0); break;
-    case 'hour': d.setMinutes(0, 0, 0); break;
-    case 'day': d.setHours(0, 0, 0, 0); break;
-    case 'week': d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); break;
-    case 'month': d.setHours(0, 0, 0, 0); d.setDate(1); break;
-    case 'year': d.setHours(0, 0, 0, 0); d.setMonth(0, 1); break;
-    default: throw new Error(`unknown period "${unit}" (${PERIOD_UNITS.join(', ')})`);
+    case 'minute':
+      d.setSeconds(0, 0);
+      break;
+    case 'hour':
+      d.setMinutes(0, 0, 0);
+      break;
+    case 'day':
+      d.setHours(0, 0, 0, 0);
+      break;
+    case 'week':
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+      break;
+    case 'month':
+      d.setHours(0, 0, 0, 0);
+      d.setDate(1);
+      break;
+    case 'year':
+      d.setHours(0, 0, 0, 0);
+      d.setMonth(0, 1);
+      break;
+    default:
+      throw new Error(`unknown period "${unit}" (${PERIOD_UNITS.join(', ')})`);
   }
   return d.getTime();
 }
@@ -117,12 +133,23 @@ export function startOfPeriod(unit: string, t: number): number {
 export function nextPeriod(unit: string, t: number): number {
   const d = new Date(startOfPeriod(unit, t));
   switch (unit) {
-    case 'minute': d.setMinutes(d.getMinutes() + 1); break;
-    case 'hour': d.setHours(d.getHours() + 1); break;
-    case 'day': d.setDate(d.getDate() + 1); break;
-    case 'week': d.setDate(d.getDate() + 7); break;
-    case 'month': d.setMonth(d.getMonth() + 1); break;
-    default: d.setFullYear(d.getFullYear() + 1);
+    case 'minute':
+      d.setMinutes(d.getMinutes() + 1);
+      break;
+    case 'hour':
+      d.setHours(d.getHours() + 1);
+      break;
+    case 'day':
+      d.setDate(d.getDate() + 1);
+      break;
+    case 'week':
+      d.setDate(d.getDate() + 7);
+      break;
+    case 'month':
+      d.setMonth(d.getMonth() + 1);
+      break;
+    default:
+      d.setFullYear(d.getFullYear() + 1);
   }
   return d.getTime();
 }
@@ -187,9 +214,10 @@ const isSet = (v: unknown): boolean => v !== undefined && v !== null;
 export function checkDuration(path: string, value: unknown, kind: DurationKind): void {
   if (!isSet(value)) return;
   const d = typeof value === 'string' ? durationParts(value) : null;
-  const ok = d !== null && (kind === 'offset' || (!d.sign
-    && (kind !== 'step' || !isNoDuration(d.duration))
-    && (kind !== 'interval' || !d.duration.months)));
+  const ok =
+    d !== null &&
+    (kind === 'offset' ||
+      (!d.sign && (kind !== 'step' || !isNoDuration(d.duration)) && (kind !== 'interval' || !d.duration.months)));
   if (!ok) throw new Error(`${path}: ${quote(value)} is not a duration (${DURATION_HELP[kind]})`);
 }
 
@@ -226,7 +254,8 @@ export function checkTimeOptions(config: TimeOptionsConfig): void {
 // --- Times in data (list items, forecasts) ------------------------------------------------------------------------
 
 // "2026-12-06", "2026-12-06T10:15", "2026-12-06 10:15:00.5", each time optionally with "Z" or an offset.
-const DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d+))?)?\s*(Z|[+-]\d{2}(?::?\d{2})?)?)?$/i;
+const DATE_TIME =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d+))?)?\s*(Z|[+-]\d{2}(?::?\d{2})?)?)?$/i;
 const YEAR_MONTH = /^(\d{4})-(\d{2})$/;
 
 /** Local fields of a time: year, month (0–11), day, hour, minute, second, millisecond. */
@@ -236,8 +265,15 @@ const offsetAt = (t: number): number => -new Date(t).getTimezoneOffset() * MINUT
 
 function isWallTime(t: number, [y, mo, d, h, mi, s, ms]: Fields): boolean {
   const x = new Date(t);
-  return x.getFullYear() === y && x.getMonth() === mo && x.getDate() === d && x.getHours() === h
-    && x.getMinutes() === mi && x.getSeconds() === s && x.getMilliseconds() === ms;
+  return (
+    x.getFullYear() === y &&
+    x.getMonth() === mo &&
+    x.getDate() === d &&
+    x.getHours() === h &&
+    x.getMinutes() === mi &&
+    x.getSeconds() === s &&
+    x.getMilliseconds() === ms
+  );
 }
 
 // The instant of a local wall-clock time. A time skipped by DST moves forward by the change (02:30 → 03:30, as the
@@ -267,7 +303,8 @@ function parseTimeText(text: string, after: number | undefined): number | null {
   const minute = Number(mi || 0);
   const second = Number(s || 0);
   const ms = frac ? Number(frac.padEnd(3, '0').slice(0, 3)) : 0;
-  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month) || hour > 23 || minute > 59 || second > 59) return null;
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month) || hour > 23 || minute > 59 || second > 59)
+    return null;
   const fields: Fields = [year, month - 1, day, hour, minute, second, ms];
   if (!zone) return localInstant(fields, after);
   const utc = Date.UTC(year, month - 1, day, hour, minute, second, ms);
@@ -324,7 +361,8 @@ export interface ChartWindow {
  */
 export function chartWindow(config: WindowConfig, now: number = Date.now()): ChartWindow {
   const span = config.span ?? config.graph_span;
-  const o = span && typeof span === 'object' ? span : { length: span, start: undefined, end: undefined, offset: undefined };
+  const o =
+    span && typeof span === 'object' ? span : { length: span, start: undefined, end: undefined, offset: undefined };
   const length = calendarDuration(o.length ?? config.graph_span, null) ?? { months: 0, ms: DAY };
   let start: number;
   let end: number;
@@ -349,8 +387,16 @@ export type DurationUnit = 'second' | 'minute' | 'hour' | 'day' | 'month';
 
 /** Windows that have a name of their own. */
 export const NAMED_WINDOWS = [
-  'today', 'yesterday', 'today-tomorrow', 'yesterday-today', 'this-week', 'last-week', 'this-month', 'last-month',
-  'this-year', 'last-year',
+  'today',
+  'yesterday',
+  'today-tomorrow',
+  'yesterday-today',
+  'this-week',
+  'last-week',
+  'this-month',
+  'last-month',
+  'this-year',
+  'last-year',
 ] as const;
 export type NamedWindow = (typeof NAMED_WINDOWS)[number];
 
@@ -364,7 +410,9 @@ export type WindowWords =
   | { kind: 'range'; start: number; end: number; days: boolean };
 
 // Named windows by the period they start at: [length, offset, name] (offsets of the whole window, as configured).
-const NAMED: Readonly<Record<string, readonly (readonly [length: CalendarDuration, offset: CalendarDuration, name: NamedWindow])[]>> = {
+const NAMED: Readonly<
+  Record<string, readonly (readonly [length: CalendarDuration, offset: CalendarDuration, name: NamedWindow])[]>
+> = {
   day: [
     [{ months: 0, ms: DAY }, NO_DURATION, 'today'],
     [{ months: 0, ms: 2 * DAY }, NO_DURATION, 'today-tomorrow'],
@@ -391,7 +439,12 @@ const sameDuration = (a: CalendarDuration, b: CalendarDuration): boolean => a.mo
 // twice (24h is 24 hours, not 1 day; 1h is 60 minutes); null for a length without whole seconds.
 function lastAmount(length: CalendarDuration): { amount: number; unit: DurationUnit } | null {
   if (length.months > 0) return { amount: length.months, unit: 'month' };
-  const units: readonly (readonly [DurationUnit, number])[] = [['day', DAY], ['hour', HOUR], ['minute', MINUTE], ['second', SECOND]];
+  const units: readonly (readonly [DurationUnit, number])[] = [
+    ['day', DAY],
+    ['hour', HOUR],
+    ['minute', MINUTE],
+    ['second', SECOND],
+  ];
   for (const [unit, size] of units) {
     if (length.ms % size === 0 && length.ms >= 2 * size) return { amount: length.ms / size, unit };
   }

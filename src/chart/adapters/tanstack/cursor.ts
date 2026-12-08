@@ -45,7 +45,9 @@ export function stepCursorHost(zoom: () => ZoomWindow | null): ChartCursorHostEx
   return {
     id: 'cursor',
     __chartExtensionType: 'cursor',
-    create<TDatum, TX extends ChartValue, TY extends ChartValue>(controller: ChartCursorController<TX, TY>): ChartCursorHostSession<TDatum, TX, TY> {
+    create<TDatum, TX extends ChartValue, TY extends ChartValue>(
+      controller: ChartCursorController<TX, TY>,
+    ): ChartCursorHostSession<TDatum, TX, TY> {
       const session = cursorHost.create<TDatum, TX, TY>(controller);
       return {
         ...session,
@@ -56,7 +58,7 @@ export function stepCursorHost(zoom: () => ZoomWindow | null): ChartCursorHostEx
           const w = zoom();
           if (w && !(x >= w[0] && x <= w[1])) return [];
           const point = pointAtOrBefore(points, state.value.x, state.group);
-          return point ? strategy?.group(points, { point }) ?? [point] : [];
+          return point ? (strategy?.group(points, { point }) ?? [point]) : [];
         },
       };
     },
@@ -64,6 +66,10 @@ export function stepCursorHost(zoom: () => ZoomWindow | null): ChartCursorHostEx
 }
 
 /** The binding of a card in a sync group: shared focus by x; a pin (`interactions.pin`) is shared too. */
-export function syncBinding(use: ChartCursorHostExtension, controller: ChartCursorController, pin: boolean): ChartCursorBinding {
+export function syncBinding(
+  use: ChartCursorHostExtension,
+  controller: ChartCursorController,
+  pin: boolean,
+): ChartCursorBinding {
   return { use, controller, mode: 'focus', match: 'x', pin };
 }

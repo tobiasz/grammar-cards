@@ -65,7 +65,10 @@ const tick = (card: ChartGrammarCard): void => {
   timer.fn();
 };
 
-const flush = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 0); });
+const flush = (): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
 async function until(condition: () => boolean): Promise<void> {
   for (let i = 0; i < 100 && !condition(); i++) await flush();
   assert.ok(condition(), `not reached: ${condition}`);
@@ -91,7 +94,9 @@ interface Subscription {
 }
 
 /** A connection that accepts weather/subscribe_forecast at once (or rejects it with `reject`) and records it. */
-function forecastConnection(reject?: (message: Message) => unknown): HassConnection & { subscriptions: Subscription[]; active(): Subscription[] } {
+function forecastConnection(
+  reject?: (message: Message) => unknown,
+): HassConnection & { subscriptions: Subscription[]; active(): Subscription[] } {
   const subscriptions: Subscription[] = [];
   return {
     subscriptions,
@@ -99,7 +104,11 @@ function forecastConnection(reject?: (message: Message) => unknown): HassConnect
     subscribeMessage(callback, message) {
       const error = reject?.(message);
       if (error) return Promise.reject(error);
-      const s: Subscription = { message, send: (forecast) => callback({ type: message['forecast_type'], forecast }), unsubscribed: 0 };
+      const s: Subscription = {
+        message,
+        send: (forecast) => callback({ type: message['forecast_type'], forecast }),
+        unsubscribed: 0,
+      };
       subscriptions.push(s);
       return Promise.resolve(() => {
         s.unsubscribed += 1;
@@ -112,7 +121,11 @@ function forecastConnection(reject?: (message: Message) => unknown): HassConnect
  * Fake hass that counts websocket requests; `gated`: each answer waits for `hass.waiting[i].release()`.
  * Updates in a test copy it ({...hass, connected: false}), as Home Assistant replaces the object.
  */
-function makeHass({ gated = false, states, connection = forecastConnection() }: {
+function makeHass({
+  gated = false,
+  states,
+  connection = forecastConnection(),
+}: {
   gated?: boolean;
   states?: Record<string, HassEntity>;
   connection?: HassConnection;
@@ -124,12 +137,18 @@ function makeHass({ gated = false, states, connection = forecastConnection() }: 
     hass.requests.push(msg);
     if (!gated) return fake.callWS(msg);
     return new Promise((resolve, reject) => {
-      hass.waiting.push({ release: () => { fake.callWS(msg).then(resolve, reject); }, fail: reject });
+      hass.waiting.push({
+        release: () => {
+          fake.callWS(msg).then(resolve, reject);
+        },
+        fail: reject,
+      });
     });
   };
   return hass;
 }
-const waiting = (hass: TestHass, i: number): { release(): void } => hass.waiting[i] ?? assert.fail(`no request ${i} waiting`);
+const waiting = (hass: TestHass, i: number): { release(): void } =>
+  hass.waiting[i] ?? assert.fail(`no request ${i} waiting`);
 
 const cards: ChartGrammarCard[] = [];
 function card(config: CardConfig, { hass, attach = true }: { hass?: Hass; attach?: boolean } = {}): ChartGrammarCard {
@@ -146,10 +165,17 @@ const $ = (c: ChartGrammarCard, selector: string): Element => {
   assert.ok(node, `no ${selector}`);
   return node;
 };
-const header = (c: ChartGrammarCard): string[][] => $(c, '.states').children.map((item) => item.children.map((node) => node.textContent));
+const header = (c: ChartGrammarCard): string[][] =>
+  $(c, '.states').children.map((item) => item.children.map((node) => node.textContent));
 
-const A: CardConfig = { data: { a: { history: 'sensor.living_room_temperature' } }, marks: [{ lineY: { data: 'a', x: 't', y: 'v' } }] };
-const B: CardConfig = { data: { b: { history: 'sensor.bedroom_temperature' } }, marks: [{ lineY: { data: 'b', x: 't', y: 'v' } }] };
+const A: CardConfig = {
+  data: { a: { history: 'sensor.living_room_temperature' } },
+  marks: [{ lineY: { data: 'a', x: 't', y: 'v' } }],
+};
+const B: CardConfig = {
+  data: { b: { history: 'sensor.bedroom_temperature' } },
+  marks: [{ lineY: { data: 'b', x: 't', y: 'v' } }],
+};
 const STATES: Record<string, HassEntity> = {
   'sensor.t': { state: '21.56', attributes: { unit_of_measurement: '°C', friendly_name: 'Living room' } },
   'climate.x': { state: 'heat', attributes: { current_temperature: 21.44, friendly_name: 'Heat pump' } },
@@ -165,7 +191,11 @@ afterEach(() => {
   timeouts.length = 0;
   mock.restoreAll();
   assert.equal(hosts.filter((h) => !h.destroyed).length, 0, 'every host destroyed on disconnect');
-  assert.equal(hosts.reduce((n, h) => n + h.lateUpdates, 0), 0, 'no update after destroy');
+  assert.equal(
+    hosts.reduce((n, h) => n + h.lateUpdates, 0),
+    0,
+    'no update after destroy',
+  );
 });
 
 describe('card: data requests', () => {
@@ -185,7 +215,10 @@ describe('card: data requests', () => {
     assert.deepEqual(Object.keys(c._data ?? {}), ['b']);
     assert.equal(hosts.length, 1);
     assert.equal($(c, '.chart').className, 'chart');
-    assert.deepEqual(hass.requests.map((m) => m['entity_ids']), [['sensor.living_room_temperature'], ['sensor.bedroom_temperature']]);
+    assert.deepEqual(
+      hass.requests.map((m) => m['entity_ids']),
+      [['sensor.living_room_temperature'], ['sensor.bedroom_temperature']],
+    );
   });
 
   it('a theme change right before setConfig does not draw the old rows with the new config', async () => {
@@ -219,7 +252,8 @@ describe('card: data requests', () => {
   });
 
   it('refresh: default 5 min, at least 10 s, false = no timer', () => {
-    const interval = (refresh: CardConfig['refresh']): number | null => timerOf(card({ ...A, refresh }, { hass: makeHass() }))?.ms ?? null;
+    const interval = (refresh: CardConfig['refresh']): number | null =>
+      timerOf(card({ ...A, refresh }, { hass: makeHass() }))?.ms ?? null;
     assert.equal(interval(undefined), 3e5);
     assert.equal(interval('30s'), 3e4);
     assert.equal(interval('0s'), 1e4);
@@ -262,7 +296,10 @@ describe('card: chart host', () => {
       c.setConfig({ ...A, name: `A${i}` });
       await settled(c);
     }
-    assert.deepEqual(hosts.map((h) => h.destroyed), [true, true, true, true, true, false]);
+    assert.deepEqual(
+      hosts.map((h) => h.destroyed),
+      [true, true, true, true, true, false],
+    );
     const requests = hass.requests.length;
     c.disconnectedCallback();
     assert.ok(hosts.every((h) => h.destroyed));
@@ -344,15 +381,18 @@ describe('card: chart host', () => {
 
 describe('card: header', () => {
   it('unit from the entity state, none for an attribute (never "false"), explicit unit wins', () => {
-    const c = card({
-      ...A,
-      header: [
-        { entity: 'climate.x', attribute: 'current_temperature', name: 'inside' },
-        { entity: 'climate.x', attribute: 'current_temperature', unit: '°C' },
-        { entity: 'sensor.t' },
-        { entity: 'sensor.missing' },
-      ],
-    }, { hass: makeHass({ states: STATES }) });
+    const c = card(
+      {
+        ...A,
+        header: [
+          { entity: 'climate.x', attribute: 'current_temperature', name: 'inside' },
+          { entity: 'climate.x', attribute: 'current_temperature', unit: '°C' },
+          { entity: 'sensor.t' },
+          { entity: 'sensor.missing' },
+        ],
+      },
+      { hass: makeHass({ states: STATES }) },
+    );
     assert.deepEqual(header(c), [
       ['21.4', '', 'inside'],
       ['21.4', '°C', 'Heat pump'],
@@ -367,8 +407,12 @@ describe('card: header', () => {
       'sensor.rh': { state: '45', attributes: { unit_of_measurement: '%' } },
       'sensor.wind_bearing': { state: '270', attributes: { unit_of_measurement: '°' } },
     };
-    const config: CardConfig = { ...A, header: [{ entity: 'sensor.rh' }, { entity: 'sensor.wind_bearing' }, { entity: 'sensor.t' }] };
-    const units = (c: ChartGrammarCard): string[] => $(c, '.states').children.map((item) => item.children[1]?.className ?? '?');
+    const config: CardConfig = {
+      ...A,
+      header: [{ entity: 'sensor.rh' }, { entity: 'sensor.wind_bearing' }, { entity: 'sensor.t' }],
+    };
+    const units = (c: ChartGrammarCard): string[] =>
+      $(c, '.states').children.map((item) => item.children[1]?.className ?? '?');
     assert.deepEqual(units(card(config, { hass: makeHass({ states }) })), ['tight', 'tight', '']);
     const german = { ...makeHass({ states }), locale: { language: 'de' } };
     assert.deepEqual(units(card(config, { hass: german })), ['', 'tight', '']);
@@ -376,20 +420,26 @@ describe('card: header', () => {
 
   it('a broken transform shows in its item and does not stop the first fetch', async () => {
     const hass = makeHass({ states: STATES });
-    const c = card({
-      ...A,
-      header: [
-        { entity: 'sensor.t', transform: 'v.toFixed(' }, // syntax error
-        { entity: 'sensor.t', transform: 'v.no.such' }, // TypeError when run
-        { entity: 'sensor.t', transform: 'v * 2', name: 'double' },
-        { name: 'no entity' },
-      ],
-    }, { hass });
+    const c = card(
+      {
+        ...A,
+        header: [
+          { entity: 'sensor.t', transform: 'v.toFixed(' }, // syntax error
+          { entity: 'sensor.t', transform: 'v.no.such' }, // TypeError when run
+          { entity: 'sensor.t', transform: 'v * 2', name: 'double' },
+          { name: 'no entity' },
+        ],
+      },
+      { hass },
+    );
     await settled(c);
     assert.equal(hass.requests.length, 1);
     assert.equal(hosts.length, 1);
     const items = $(c, '.states').children;
-    assert.deepEqual(items.map((item) => item.className), ['state failed', 'state failed', 'state', 'state failed']);
+    assert.deepEqual(
+      items.map((item) => item.className),
+      ['state failed', 'state failed', 'state', 'state failed'],
+    );
     assert.match(header(c)[0]?.[2] ?? '', /^Living room: transform "v\.toFixed\(": /);
     assert.match(header(c)[1]?.[2] ?? '', /^Living room: transform: /);
     assert.deepEqual(header(c)[2], ['43.1', '°C', 'double']);
@@ -407,7 +457,10 @@ describe('card: header', () => {
       c.hass = { ...hass, states: { ...hass.states, 'sensor.other': { state: String(i), attributes: {} } } };
     }
     assert.equal(value.textContent, 'sentinel', 'not re-rendered');
-    c.hass = { ...hass, states: { ...hass.states, 'sensor.t': { state: '30', attributes: { unit_of_measurement: '°C' } } } };
+    c.hass = {
+      ...hass,
+      states: { ...hass.states, 'sensor.t': { state: '30', attributes: { unit_of_measurement: '°C' } } },
+    };
     assert.equal(value.textContent, '60');
     assert.equal(stats.created, created, 'no DOM nodes created by hass updates');
   });
@@ -421,8 +474,16 @@ describe('card: header', () => {
 });
 
 describe('card: forecasts', () => {
-  const HOURLY = [0, 1, 2].map((h) => ({ datetime: new Date(Date.now() + h * 36e5).toISOString(), temperature: 4 - h, condition: 'rainy' }));
-  const DAILY = [0, 1].map((d) => ({ datetime: new Date(Date.now() + d * 864e5).toISOString(), temperature: 6, templow: 1 }));
+  const HOURLY = [0, 1, 2].map((h) => ({
+    datetime: new Date(Date.now() + h * 36e5).toISOString(),
+    temperature: 4 - h,
+    condition: 'rainy',
+  }));
+  const DAILY = [0, 1].map((d) => ({
+    datetime: new Date(Date.now() + d * 864e5).toISOString(),
+    temperature: 6,
+    templow: 1,
+  }));
   const F: CardConfig = {
     span: { length: '48h', start: 'day' },
     data: {
@@ -432,22 +493,32 @@ describe('card: forecasts', () => {
     },
     marks: [{ lineY: { data: 'temp', x: 't', y: 'v' } }],
   };
-  const types = (subscriptions: readonly Subscription[]): unknown[] => subscriptions.map((s) => s.message['forecast_type']);
+  const types = (subscriptions: readonly Subscription[]): unknown[] =>
+    subscriptions.map((s) => s.message['forecast_type']);
 
   it('keeps one subscription per entity and type while attached, and draws every forecast without a query', async () => {
     const hass = makeHass();
     const c = card(F, { hass });
     await settled(c);
     const connection = hass.connection as ReturnType<typeof forecastConnection>;
-    assert.deepEqual(connection.subscriptions.map((s) => s.message), [
-      { type: 'weather/subscribe_forecast', entity_id: 'weather.home', forecast_type: 'hourly' },
-      { type: 'weather/subscribe_forecast', entity_id: 'weather.home', forecast_type: 'daily' },
-    ]);
+    assert.deepEqual(
+      connection.subscriptions.map((s) => s.message),
+      [
+        { type: 'weather/subscribe_forecast', entity_id: 'weather.home', forecast_type: 'hourly' },
+        { type: 'weather/subscribe_forecast', entity_id: 'weather.home', forecast_type: 'daily' },
+      ],
+    );
     assert.equal(hass.requests.length, 0, 'forecasts need no history query');
     assert.deepEqual(c._data?.['temp'], [], 'nothing before the first forecast');
     connection.subscriptions[0]?.send(HOURLY);
-    assert.deepEqual(c._data?.['temp']?.map((r) => r['v']), [4, 3, 2]);
-    assert.deepEqual(c._data?.['sky']?.map((r) => r['condition']), ['rainy', 'rainy', 'rainy']);
+    assert.deepEqual(
+      c._data?.['temp']?.map((r) => r['v']),
+      [4, 3, 2],
+    );
+    assert.deepEqual(
+      c._data?.['sky']?.map((r) => r['condition']),
+      ['rainy', 'rainy', 'rainy'],
+    );
     connection.subscriptions[1]?.send(DAILY);
     assert.equal(c._data?.['days']?.length, 2);
     assert.equal(hosts.length, 1);
@@ -463,7 +534,10 @@ describe('card: forecasts', () => {
     connection.subscriptions[0]?.send(HOURLY);
     const data = c._data;
     c.disconnectedCallback();
-    assert.deepEqual(connection.subscriptions.map((s) => s.unsubscribed), [1, 1]);
+    assert.deepEqual(
+      connection.subscriptions.map((s) => s.unsubscribed),
+      [1, 1],
+    );
     connection.subscriptions[0]?.send(HOURLY.slice(0, 1));
     connection.subscriptions[1]?.send(DAILY);
     assert.equal(c._data, data, 'no rebuild after unsubscribing');
@@ -471,7 +545,10 @@ describe('card: forecasts', () => {
     assert.deepEqual(types(connection.active()), ['hourly', 'daily']);
     assert.equal(connection.subscriptions.length, 4);
     connection.subscriptions[2]?.send(HOURLY.slice(0, 1));
-    assert.deepEqual(c._data?.['temp']?.map((r) => r['v']), [4]);
+    assert.deepEqual(
+      c._data?.['temp']?.map((r) => r['v']),
+      [4],
+    );
   });
 
   it('subscribes again when the connection comes back, without leaking the old subscriptions', async () => {
@@ -482,7 +559,10 @@ describe('card: forecasts', () => {
     c.hass = { ...hass, connected: false };
     assert.equal(connection.active().length, 2, 'nothing to do while the connection is down');
     c.hass = { ...hass, connected: true };
-    assert.deepEqual(connection.subscriptions.map((s) => s.unsubscribed), [1, 1, 0, 0]);
+    assert.deepEqual(
+      connection.subscriptions.map((s) => s.unsubscribed),
+      [1, 1, 0, 0],
+    );
     assert.deepEqual(types(connection.active()), ['hourly', 'daily']);
     c.hass = { ...hass, connected: true };
     assert.equal(connection.subscriptions.length, 4, 'a hass update alone does not resubscribe');
@@ -495,9 +575,16 @@ describe('card: forecasts', () => {
     await settled(c);
     const connection = hass.connection as ReturnType<typeof forecastConnection>;
     connection.subscriptions[1]?.send(DAILY);
-    c.setConfig({ ...F, data: { days: { forecast: 'weather.home', type: 'daily' } }, marks: [{ dot: { data: 'days', x: 't', y: 'temperature' } }] });
+    c.setConfig({
+      ...F,
+      data: { days: { forecast: 'weather.home', type: 'daily' } },
+      marks: [{ dot: { data: 'days', x: 't', y: 'temperature' } }],
+    });
     await settled(c);
-    assert.deepEqual(connection.subscriptions.map((s) => s.unsubscribed), [1, 0]);
+    assert.deepEqual(
+      connection.subscriptions.map((s) => s.unsubscribed),
+      [1, 0],
+    );
     assert.equal(connection.subscriptions.length, 2, 'the daily subscription is kept');
     assert.equal(c._data?.['days']?.length, 2, 'with its latest forecast');
     c.setConfig(A);
@@ -505,7 +592,8 @@ describe('card: forecasts', () => {
   });
 
   it('shows a failed subscription in the chart area, and as a badge once a chart is drawn', async () => {
-    const reject = (m: Message): unknown => (m['forecast_type'] === 'daily' ? { code: 'not_supported', message: 'daily forecasts are not supported' } : null);
+    const reject = (m: Message): unknown =>
+      m['forecast_type'] === 'daily' ? { code: 'not_supported', message: 'daily forecasts are not supported' } : null;
     const hass = makeHass({ connection: forecastConnection(reject) });
     const c = card(F, { hass });
     await settled(c);
@@ -513,7 +601,14 @@ describe('card: forecasts', () => {
     assert.equal(hosts.length, 1, 'the rows without the daily forecast are drawn');
     assert.equal($(c, '.badge').hidden, false);
     assert.equal($(c, '.badge').textContent, '⚠ weather.home, daily forecast: daily forecasts are not supported');
-    const lone = card({ ...F, data: { days: { forecast: 'weather.home', type: 'daily' } }, marks: [{ dot: { data: 'days', x: 't', y: 'temperature' } }] }, { hass: makeHass({ connection: forecastConnection(reject) }), attach: false });
+    const lone = card(
+      {
+        ...F,
+        data: { days: { forecast: 'weather.home', type: 'daily' } },
+        marks: [{ dot: { data: 'days', x: 't', y: 'temperature' } }],
+      },
+      { hass: makeHass({ connection: forecastConnection(reject) }), attach: false },
+    );
     await settled(lone);
     lone.connectedCallback();
     await flush();
@@ -524,8 +619,12 @@ describe('card: forecasts', () => {
 describe('card: list datasets', () => {
   const H = 36e5;
   const hourStart = (k: number): number => Math.floor(Date.now() / H) * H + k * H;
-  const prices = (values: readonly number[]): { start: string; value: number }[] => values.map((value, k) => ({ start: new Date(hourStart(k)).toISOString(), value }));
-  const priceEntity = (values: readonly number[]): HassEntity => ({ state: String(values[0]), attributes: { friendly_name: 'Price', raw_today: prices(values) } });
+  const prices = (values: readonly number[]): { start: string; value: number }[] =>
+    values.map((value, k) => ({ start: new Date(hourStart(k)).toISOString(), value }));
+  const priceEntity = (values: readonly number[]): HassEntity => ({
+    state: String(values[0]),
+    attributes: { friendly_name: 'Price', raw_today: prices(values) },
+  });
   const L: CardConfig = {
     span: { length: '48h', start: 'day' },
     data: {
@@ -546,7 +645,10 @@ describe('card: list datasets', () => {
     // Right after a build: the rebuild waits until 30 s after it, and takes every change until then.
     c.hass = { ...hass, states: { ...states, 'sensor.price': priceEntity([1, 2, 3]) } };
     c.hass = { ...hass, states: { ...states, 'sensor.price': priceEntity([1, 2, 3, 4]) } };
-    c.hass = { ...hass, states: { ...states, 'sensor.price': priceEntity([1, 2, 3, 4]), 'sensor.other': { state: '1' } } };
+    c.hass = {
+      ...hass,
+      states: { ...states, 'sensor.price': priceEntity([1, 2, 3, 4]), 'sensor.other': { state: '1' } },
+    };
     await flush();
     assert.deepEqual(values(c), [1, 2]);
     assert.equal(timeouts.length, 1, 'one pending rebuild');
@@ -573,13 +675,25 @@ describe('card: list datasets', () => {
   it('rebuilds state: datasets when their entity changes, without a query', async () => {
     const hass = makeHass();
     const states = { ...hass.states, 'sensor.forecast': { state: '410', attributes: { friendly_name: 'Forecast' } } };
-    const c = card({ data: { s: { state: 'sensor.forecast' } }, marks: [{ dot: { data: 's', x: 't', y: 'v' } }] }, { hass: { ...hass, states } });
+    const c = card(
+      { data: { s: { state: 'sensor.forecast' } }, marks: [{ dot: { data: 's', x: 't', y: 'v' } }] },
+      { hass: { ...hass, states } },
+    );
     await settled(c);
-    assert.deepEqual(c._data?.['s']?.map((r) => r['v']), [410]);
-    c.hass = { ...hass, states: { ...states, 'sensor.forecast': { state: '425', attributes: { friendly_name: 'Forecast' } } } };
+    assert.deepEqual(
+      c._data?.['s']?.map((r) => r['v']),
+      [410],
+    );
+    c.hass = {
+      ...hass,
+      states: { ...states, 'sensor.forecast': { state: '425', attributes: { friendly_name: 'Forecast' } } },
+    };
     await flush();
     fireTimeouts();
-    assert.deepEqual(c._data?.['s']?.map((r) => r['v']), [425]);
+    assert.deepEqual(
+      c._data?.['s']?.map((r) => r['v']),
+      [425],
+    );
     assert.equal(hass.requests.length, 0, 'current states need no query');
   });
 
@@ -587,7 +701,12 @@ describe('card: list datasets', () => {
     const hass = makeHass();
     const limit = (state: string): HassEntity => ({ state, attributes: {} });
     const states = { ...hass.states, 'sensor.price': priceEntity([1, 2, 3]), 'input_number.limit': limit('2') };
-    const p = { list: 'sensor.price', attribute: 'raw_today', fields: { t: 'start', v: 'value' }, filter: "d.v <= Number(hass.states['input_number.limit'].state)" };
+    const p = {
+      list: 'sensor.price',
+      attribute: 'raw_today',
+      fields: { t: 'start', v: 'value' },
+      filter: "d.v <= Number(hass.states['input_number.limit'].state)",
+    };
     const c = card({ ...L, data: { p } }, { hass: { ...hass, states } });
     await settled(c);
     assert.deepEqual(values(c), [1, 2]);
@@ -624,8 +743,15 @@ describe('card: live history', () => {
     marks: [{ lineY: { data: 'a', x: 't', y: 'v' } }],
   };
   const iso = (t: number): string => new Date(t).toISOString();
-  const entity = (state: string, at: number, attributes: Record<string, unknown> = { unit_of_measurement: '°C' }): HassEntity => ({
-    state, attributes, last_changed: iso(at), last_updated: iso(at),
+  const entity = (
+    state: string,
+    at: number,
+    attributes: Record<string, unknown> = { unit_of_measurement: '°C' },
+  ): HassEntity => ({
+    state,
+    attributes,
+    last_changed: iso(at),
+    last_updated: iso(at),
   });
   // A card whose hass changes like Home Assistant's: a new states object with the changed entity replaced.
   async function liveCard(config: CardConfig = LIVE) {
@@ -639,9 +765,14 @@ describe('card: live history', () => {
     };
     return { c, hass, set };
   }
-  const rows = (c: ChartGrammarCard, key: string): Record<string, unknown>[] => (c._data?.[key] ?? []) as Record<string, unknown>[];
-  const tail = (c: ChartGrammarCard, key: string, n: number): [number, unknown][] => rows(c, key).slice(-n).map((r) => [Number(r['t']), r['v']]);
-  const kept = (c: ChartGrammarCard, id: string): readonly { time: number }[] => c._recorded?.histories.get(durationKey(NO_DURATION))?.[id] ?? [];
+  const rows = (c: ChartGrammarCard, key: string): Record<string, unknown>[] =>
+    (c._data?.[key] ?? []) as Record<string, unknown>[];
+  const tail = (c: ChartGrammarCard, key: string, n: number): [number, unknown][] =>
+    rows(c, key)
+      .slice(-n)
+      .map((r) => [Number(r['t']), r['v']]);
+  const kept = (c: ChartGrammarCard, id: string): readonly { time: number }[] =>
+    c._recorded?.histories.get(durationKey(NO_DURATION))?.[id] ?? [];
 
   it('appends new states of a history entity and redraws without a query, at most once per 10 s', async () => {
     const { c, hass, set } = await liveCard();
@@ -653,17 +784,31 @@ describe('card: live history', () => {
     assert.ok(Math.abs((timeouts[0]?.ms ?? 0) - 10e3) < 1000);
     mock.method(Date, 'now', () => now + 11e3);
     fireTimeouts();
-    assert.deepEqual(tail(c, 'a', 3), [[now + 1000, 30.5], [now + 2000, 31], [now + 11e3, 31]], 'both states, the last held until now');
+    assert.deepEqual(
+      tail(c, 'a', 3),
+      [
+        [now + 1000, 30.5],
+        [now + 2000, 31],
+        [now + 11e3, 31],
+      ],
+      'both states, the last held until now',
+    );
     assert.equal(c._range?.now, now + 11e3, 'the window moved on to now');
     assert.equal(rows(c, 'q').at(-1)?.['v'], 31, 'resampled from the new states too');
-    assert.ok(rows(c, 'yesterday').length > 0 && !rows(c, 'yesterday').some((r) => r['v'] === 30.5 || r['v'] === 31), 'an offset dataset keeps its answer');
+    assert.ok(
+      rows(c, 'yesterday').length > 0 && !rows(c, 'yesterday').some((r) => r['v'] === 30.5 || r['v'] === 31),
+      'an offset dataset keeps its answer',
+    );
     assert.equal(hass.requests.length, 3, 'history twice (two offsets) and statistics once, at the fetch only');
     assert.equal(hosts[0]?.updates, 1);
     // 10 s after the rebuild: the next change is drawn at once.
     mock.method(Date, 'now', () => now + 22e3);
     set(T, entity('32', now + 21e3));
     await flush();
-    assert.deepEqual(tail(c, 'a', 2), [[now + 21e3, 32], [now + 22e3, 32]]);
+    assert.deepEqual(tail(c, 'a', 2), [
+      [now + 21e3, 32],
+      [now + 22e3, 32],
+    ]);
   });
 
   it('adds no duplicate points: states already recorded or with nothing a dataset reads changed', async () => {
@@ -680,18 +825,30 @@ describe('card: live history', () => {
   });
 
   it('appends attribute changes to datasets reading that attribute', async () => {
-    const config: CardConfig = { data: { target: { history: 'humidifier.bedroom', attribute: 'humidity' } }, marks: [{ lineY: { x: 't', y: 'v' } }] };
+    const config: CardConfig = {
+      data: { target: { history: 'humidifier.bedroom', attribute: 'humidity' } },
+      marks: [{ lineY: { x: 't', y: 'v' } }],
+    };
     const { c, set } = await liveCard(config);
     const now = Date.now();
     const attributes = { ...c._hass?.states?.['humidifier.bedroom']?.attributes, humidity: 62 };
-    set('humidifier.bedroom', { ...entity(String(c._hass?.states?.['humidifier.bedroom']?.state), now + 1000, attributes) });
+    set('humidifier.bedroom', {
+      ...entity(String(c._hass?.states?.['humidifier.bedroom']?.state), now + 1000, attributes),
+    });
     mock.method(Date, 'now', () => now + 11e3);
     fireTimeouts();
-    assert.deepEqual(tail(c, 'target', 2), [[now + 1000, 62], [now + 11e3, 62]]);
+    assert.deepEqual(tail(c, 'target', 2), [
+      [now + 1000, 62],
+      [now + 11e3, 62],
+    ]);
   });
 
   it('keeps only the history of the window as it moves on, so memory does not grow', async () => {
-    const { c, set } = await liveCard({ data: { a: { history: T } }, marks: [{ lineY: { x: 't', y: 'v' } }], refresh: false });
+    const { c, set } = await liveCard({
+      data: { a: { history: T } },
+      marks: [{ lineY: { x: 't', y: 'v' } }],
+      refresh: false,
+    });
     const start = Date.now();
     const lengths: number[] = [];
     // Two days of a new state every 10 minutes, a rebuild after each.
@@ -705,16 +862,29 @@ describe('card: live history', () => {
     const history = kept(c, T);
     const windowStart = c._range?.start ?? 0;
     assert.equal(windowStart, start + 288 * 6e5 + 11e3 - 864e5, 'the window moved on with the rebuilds');
-    assert.ok(Number(history[0]?.time) <= windowStart && Number(history[1]?.time) > windowStart, 'the state at the window start, then the window');
+    assert.ok(
+      Number(history[0]?.time) <= windowStart && Number(history[1]?.time) > windowStart,
+      'the state at the window start, then the window',
+    );
     assert.ok(Math.max(...lengths) > 144, 'the states of the first fetch and the new ones');
-    assert.deepEqual([...new Set(lengths.slice(150))], [145], 'then a day of states, every 10 minutes, and the one at the start');
+    assert.deepEqual(
+      [...new Set(lengths.slice(150))],
+      [145],
+      'then a day of states, every 10 minutes, and the one at the start',
+    );
     assert.equal(Number(rows(c, 'a')[0]?.['t']), windowStart);
   });
 
   it('brings a list rebuild forward for a history change; live: false redraws on no entity change', async () => {
     const H = 36e5;
-    const prices = { state: '1', attributes: { raw_today: [{ start: new Date(Math.floor(Date.now() / H) * H).toISOString(), value: 1 }] } };
-    const config: CardConfig = { ...LIVE, data: { ...LIVE.data, p: { list: 'sensor.price', attribute: 'raw_today', fields: { t: 'start', v: 'value' } } } };
+    const prices = {
+      state: '1',
+      attributes: { raw_today: [{ start: new Date(Math.floor(Date.now() / H) * H).toISOString(), value: 1 }] },
+    };
+    const config: CardConfig = {
+      ...LIVE,
+      data: { ...LIVE.data, p: { list: 'sensor.price', attribute: 'raw_today', fields: { t: 'start', v: 'value' } } },
+    };
     const { c, set } = await liveCard(config);
     set('sensor.price', { ...prices, attributes: { raw_today: [] } });
     await flush();
@@ -736,7 +906,10 @@ describe('card: live history', () => {
   it('appends the states seen during a fetch that its answer lacks, when it settles', async () => {
     const hass = makeHass({ gated: true });
     let states = { ...hass.states };
-    const c = card({ data: { a: { history: T } }, marks: [{ lineY: { x: 't', y: 'v' } }] }, { hass: { ...hass, states } });
+    const c = card(
+      { data: { a: { history: T } }, marks: [{ lineY: { x: 't', y: 'v' } }] },
+      { hass: { ...hass, states } },
+    );
     await until(() => hass.waiting.length === 1);
     const now = Date.now();
     states = { ...states, [T]: entity('33', now + 1000) };
@@ -744,7 +917,10 @@ describe('card: live history', () => {
     mock.method(Date, 'now', () => now + 5000);
     waiting(hass, 0).release();
     await settled(c);
-    assert.deepEqual(tail(c, 'a', 2), [[now + 1000, 33], [now + 5000, 33]]);
+    assert.deepEqual(tail(c, 'a', 2), [
+      [now + 1000, 33],
+      [now + 5000, 33],
+    ]);
     assert.equal(c._range?.now, now + 5000);
     await flush();
     assert.equal(timeouts.length, 0, 'nothing left for a rebuild');
@@ -770,13 +946,14 @@ describe('card: live history', () => {
   });
 });
 
-
 describe('card: accessibility', () => {
   /** The options of the chart host (the card's latest mount or update). */
-  const options = (): { ariaLabel?: string; ariaDescription?: string } => (hosts.at(-1)?.options ?? {}) as { ariaLabel?: string; ariaDescription?: string };
+  const options = (): { ariaLabel?: string; ariaDescription?: string } =>
+    (hosts.at(-1)?.options ?? {}) as { ariaLabel?: string; ariaDescription?: string };
   const table = (c: ChartGrammarCard): { caption: string; head: string[]; rows: string[][] } => {
     const nodes = $(c, '.table').descendants();
-    const texts = (tag: string, under: Element[]): string[] => under.filter((n) => n.tagName === tag).map((n) => n.textContent);
+    const texts = (tag: string, under: Element[]): string[] =>
+      under.filter((n) => n.tagName === tag).map((n) => n.textContent);
     const body = nodes.find((n) => n.tagName === 'TBODY');
     return {
       caption: texts('CAPTION', nodes)[0] ?? '',
@@ -793,7 +970,10 @@ describe('card: accessibility', () => {
     const c = card(A, { hass });
     await settled(c);
     assert.equal(options().ariaLabel, 'Chart');
-    assert.match(options().ariaDescription ?? '', /^Last 24 hours\. Living room temperature: [\d.]+ to [\d.]+ °C, now [\d.]+ °C\.$/);
+    assert.match(
+      options().ariaDescription ?? '',
+      /^Last 24 hours\. Living room temperature: [\d.]+ to [\d.]+ °C, now [\d.]+ °C\.$/,
+    );
     const updates = hosts[0]?.updates;
     c.hass = { ...hass };
     assert.equal(hosts[0]?.updates, updates, 'no redraw, no new description, without new data');
@@ -801,7 +981,10 @@ describe('card: accessibility', () => {
     c.hass = { ...hass, locale: { language: 'pl' } };
     await settled(c);
     assert.equal(options().ariaLabel, 'Salon');
-    assert.match(options().ariaDescription ?? '', /^Ostatnie 24 godziny\. Living room temperature: od [\d,]+ do [\d,]+ °C, teraz [\d,]+ °C\.$/);
+    assert.match(
+      options().ariaDescription ?? '',
+      /^Ostatnie 24 godziny\. Living room temperature: od [\d,]+ do [\d,]+ °C, teraz [\d,]+ °C\.$/,
+    );
   });
 
   it('takes a fixed description, or none', async () => {
@@ -890,7 +1073,10 @@ describe('card: accessibility', () => {
     assert.equal($(low, '.header').className, 'header with-actions');
     press(low);
     assert.equal($(low, '.table').style.height, '150px');
-    const definition = card({ data: A.data, definition: "return {marks: [tc.dot(data.a, {x: 't', y: 'v'})]}" }, { hass: makeHass() });
+    const definition = card(
+      { data: A.data, definition: "return {marks: [tc.dot(data.a, {x: 't', y: 'v'})]}" },
+      { hass: makeHass() },
+    );
     await settled(definition);
     press(definition);
     assert.deepEqual(table(definition).rows, [['No data']], 'the recorder host has no scene');
@@ -917,8 +1103,12 @@ describe('card: shared time range', () => {
   const stored = new Map<string, string>();
   const memory: RangeStorage = {
     getItem: (key) => stored.get(key) ?? null,
-    setItem: (key, value) => { stored.set(key, value); },
-    removeItem: (key) => { stored.delete(key); },
+    setItem: (key, value) => {
+      stored.set(key, value);
+    },
+    removeItem: (key) => {
+      stored.delete(key);
+    },
   };
   beforeEach(() => {
     stored.clear();
@@ -926,13 +1116,19 @@ describe('card: shared time range', () => {
   });
   afterEach(() => setRangeStorage(undefined));
 
-  const days = (c: ChartGrammarCard): number => (c._range ? Math.round((c._range.end - c._range.start) / 864e5) : Number.NaN);
+  const days = (c: ChartGrammarCard): number =>
+    c._range ? Math.round((c._range.end - c._range.start) / 864e5) : Number.NaN;
   const buttons = (c: ChartGrammarCard): Element[] => $(c, '.range').children;
   const pressed = (c: ChartGrammarCard): (string | null)[] => buttons(c).map((b) => b.getAttribute('aria-pressed'));
   const press = (c: ChartGrammarCard, label: string): void => {
     (buttons(c).find((b) => b.textContent === label) ?? assert.fail(`no button ${label}`)).dispatch('click');
   };
-  const fetched = (hass: TestHass, entity: string): Message[] => hass.requests.filter((m) => (m['entity_ids'] as string[] | undefined)?.includes?.(entity) || (m['statistic_ids'] as string[] | undefined)?.includes?.(entity));
+  const fetched = (hass: TestHass, entity: string): Message[] =>
+    hass.requests.filter(
+      (m) =>
+        (m['entity_ids'] as string[] | undefined)?.includes?.(entity) ||
+        (m['statistic_ids'] as string[] | undefined)?.includes?.(entity),
+    );
 
   it('shows the options as toggle buttons in a row of their own, named in the user’s language', () => {
     const hass = makeHass();
@@ -941,7 +1137,13 @@ describe('card: shared time range', () => {
     assert.equal(row.hidden, false);
     assert.equal(row.getAttribute('role'), 'group');
     assert.equal(row.getAttribute('aria-label'), 'Time range');
-    assert.deepEqual(buttons(c).map((b) => [b.tagName, b.getAttribute('type'), b.textContent]), [['BUTTON', 'button', '24h'], ['BUTTON', 'button', '7 days']]);
+    assert.deepEqual(
+      buttons(c).map((b) => [b.tagName, b.getAttribute('type'), b.textContent]),
+      [
+        ['BUTTON', 'button', '24h'],
+        ['BUTTON', 'button', '7 days'],
+      ],
+    );
     assert.deepEqual(pressed(c), ['false', 'false'], 'no selection: the card’s own span');
     c.hass = { ...hass, locale: { language: 'pl' } };
     assert.equal(row.getAttribute('aria-label'), 'Zakres czasu');

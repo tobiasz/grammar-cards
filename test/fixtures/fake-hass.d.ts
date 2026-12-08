@@ -10,7 +10,9 @@ export interface FakeHistoryState {
 export type FakeHistory = Record<string, FakeHistoryState[]>;
 
 /** A statistics period: start and end (ms) and the requested types. */
-export type FakeStatistic = { start: number; end: number } & Partial<Record<'mean' | 'min' | 'max' | 'sum' | 'state' | 'change', number>>;
+export type FakeStatistic = { start: number; end: number } & Partial<
+  Record<'mean' | 'min' | 'max' | 'sum' | 'state' | 'change', number>
+>;
 
 export type FakeStatistics = Record<string, FakeStatistic[]>;
 
@@ -43,7 +45,11 @@ export interface FakeHass {
   callWS(msg: Readonly<Record<string, unknown>>): Promise<unknown>;
   connection: {
     /** weather/subscribe_forecast: the forecast right after subscribing; rejects for unknown entities and types. */
-    subscribeMessage(callback: (event: unknown) => void, message: Readonly<Record<string, unknown>>, options?: { resubscribe?: boolean }): Promise<() => Promise<void>>;
+    subscribeMessage(
+      callback: (event: unknown) => void,
+      message: Readonly<Record<string, unknown>>,
+      options?: { resubscribe?: boolean },
+    ): Promise<() => Promise<void>>;
   };
 }
 

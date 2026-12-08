@@ -96,7 +96,8 @@ export class Element {
     for (const node of nodes) node.#moveTo(this);
   }
   #moveTo(parent: Element): void {
-    if (this.parentNode && this.parentNode !== parent) this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
+    if (this.parentNode && this.parentNode !== parent)
+      this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
     this.parentNode = parent;
   }
   setAttribute(name: string, value: unknown): void {
@@ -137,14 +138,25 @@ export class Element {
     this.#listeners.set(type, [...(this.#listeners.get(type) ?? []), listener]);
   }
   removeEventListener(type: string, listener: (event: TestEvent) => void): void {
-    this.#listeners.set(type, (this.#listeners.get(type) ?? []).filter((l) => l !== listener));
+    this.#listeners.set(
+      type,
+      (this.#listeners.get(type) ?? []).filter((l) => l !== listener),
+    );
   }
   /** Calls the listeners of `type` with an event (Escape: {key: 'Escape'}); returns the event. */
   dispatch(type: string, init: EventInit = {}): TestEvent {
     const event: TestEvent = {
-      type, target: this, ...init, stopped: false, prevented: false,
-      stopPropagation() { event.stopped = true; },
-      preventDefault() { event.prevented = true; },
+      type,
+      target: this,
+      ...init,
+      stopped: false,
+      prevented: false,
+      stopPropagation() {
+        event.stopped = true;
+      },
+      preventDefault() {
+        event.prevented = true;
+      },
     };
     for (const listener of this.#listeners.get(type) ?? []) listener(event);
     return event;
@@ -209,11 +221,21 @@ export const testDocument = {
     documentListeners.set(type, [...(documentListeners.get(type) ?? []), listener]);
   },
   removeEventListener(type: string, listener: (event: TestEvent) => void): void {
-    documentListeners.set(type, (documentListeners.get(type) ?? []).filter((l) => l !== listener));
+    documentListeners.set(
+      type,
+      (documentListeners.get(type) ?? []).filter((l) => l !== listener),
+    );
   },
   /** Calls the document's listeners of `type`; `path` is the event's composed path. */
   dispatch(type: string, path: readonly unknown[] = []): void {
-    const event = { type, composedPath: () => path, stopped: false, prevented: false, stopPropagation() {}, preventDefault() {} };
+    const event = {
+      type,
+      composedPath: () => path,
+      stopped: false,
+      prevented: false,
+      stopPropagation() {},
+      preventDefault() {},
+    };
     for (const listener of documentListeners.get(type) ?? []) listener(event as unknown as TestEvent);
   },
   listeners(type: string): number {
@@ -226,7 +248,10 @@ const definitions = new Map<string, unknown>();
 // The shim stands in for the browser globals the card reads; their real types are DOM types.
 Object.assign(globalThis, {
   HTMLElement,
-  customElements: { get: (name: string) => definitions.get(name), define: (name: string, cls: unknown) => definitions.set(name, cls) },
+  customElements: {
+    get: (name: string) => definitions.get(name),
+    define: (name: string, cls: unknown) => definitions.set(name, cls),
+  },
   window: globalThis,
   document: testDocument,
   getComputedStyle: (element: { style: Style }) => element.style,
@@ -251,7 +276,11 @@ export function captureChartMarkup(): string[] {
     createElement(tag: string) {
       if (tag !== 'template') return new Element(tag);
       const template = { content: { firstElementChild: null } };
-      Object.defineProperty(template, 'innerHTML', { set: (html: string) => { markup.push(html); } });
+      Object.defineProperty(template, 'innerHTML', {
+        set: (html: string) => {
+          markup.push(html);
+        },
+      });
       return template;
     },
   };
@@ -267,7 +296,16 @@ export function captureChartMarkup(): string[] {
     },
     querySelectorAll: () => [],
     getBoundingClientRect(this: Element) {
-      return { x: 0, y: 0, top: 0, left: 0, width: this.clientWidth, height: 180, right: this.clientWidth, bottom: 180 };
+      return {
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        width: this.clientWidth,
+        height: 180,
+        right: this.clientWidth,
+        bottom: 180,
+      };
     },
   });
   return markup;

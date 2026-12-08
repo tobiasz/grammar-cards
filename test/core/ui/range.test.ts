@@ -5,9 +5,16 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { parseRange, type RangeOption } from '../../../src/core/domain/range.ts';
-import { joinRange, type RangeMember, rangeGroups, type RangeStorage, setRangeStorage } from '../../../src/core/ui/range.ts';
+import {
+  joinRange,
+  type RangeMember,
+  rangeGroups,
+  type RangeStorage,
+  setRangeStorage,
+} from '../../../src/core/ui/range.ts';
 
-const [day, week, month] = parseRange({ group: 'g', options: ['24h', '7d', { span: '30d', label: '30 days', period: 'day' }] })?.options ?? [];
+const [day, week, month] =
+  parseRange({ group: 'g', options: ['24h', '7d', { span: '30d', label: '30 days', period: 'day' }] })?.options ?? [];
 if (!day || !week || !month) throw new Error('options');
 // Another card's button for the same range as `month`, with its own label.
 const otherMonth: RangeOption = { ...month, label: 'Month' };
@@ -22,9 +29,15 @@ const tick = (): Promise<void> => new Promise((resolve) => setImmediate(resolve)
 
 class MemoryStorage implements RangeStorage {
   readonly items = new Map<string, string>();
-  getItem(key: string): string | null { return this.items.get(key) ?? null; }
-  setItem(key: string, value: string): void { this.items.set(key, value); }
-  removeItem(key: string): void { this.items.delete(key); }
+  getItem(key: string): string | null {
+    return this.items.get(key) ?? null;
+  }
+  setItem(key: string, value: string): void {
+    this.items.set(key, value);
+  }
+  removeItem(key: string): void {
+    this.items.delete(key);
+  }
 }
 
 let storage = new MemoryStorage();
@@ -119,7 +132,11 @@ describe('range groups', () => {
   it('remembers a pick per group and restores it when the first card with buttons joins, if it offers it', async () => {
     const a = joinRange('house', member([day, month]));
     a.pick(month);
-    assert.deepEqual(JSON.parse(storage.getItem('grammar-cards.range.house') ?? 'null'), { span: '30d', period: 'day', resample: null });
+    assert.deepEqual(JSON.parse(storage.getItem('grammar-cards.range.house') ?? 'null'), {
+      span: '30d',
+      period: 'day',
+      resample: null,
+    });
     a.leave();
     const follower = joinRange('house', member());
     assert.equal(follower.selection(), null);
@@ -143,9 +160,15 @@ describe('range groups', () => {
 
   it('works without storage, and with one that throws', async () => {
     const throwing: RangeStorage = {
-      getItem() { throw new Error('SecurityError'); },
-      setItem() { throw new Error('QuotaExceededError'); },
-      removeItem() { throw new Error('SecurityError'); },
+      getItem() {
+        throw new Error('SecurityError');
+      },
+      setItem() {
+        throw new Error('QuotaExceededError');
+      },
+      removeItem() {
+        throw new Error('SecurityError');
+      },
     };
     for (const s of [throwing, null]) {
       setRangeStorage(s);

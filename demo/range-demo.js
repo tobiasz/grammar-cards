@@ -21,8 +21,21 @@ const POWER = {
   range: { group: GROUP },
   data: { power: { history: 'sensor.house_power', resample: '15min', transform: 'v / 1000', unit: 'kW' } },
   marks: [
-    { areaY: { data: 'power', x: 't', y: 'v', fill: '#60a5fa', gradient: [0.35, 0], curve: 'smooth', decorative: true } },
-    { lineY: { data: 'power', x: 't', y: 'v', stroke: '#60a5fa', strokeWidth: 1.5, curve: 'smooth', label: 'house', precision: 2 } },
+    {
+      areaY: { data: 'power', x: 't', y: 'v', fill: '#60a5fa', gradient: [0.35, 0], curve: 'smooth', decorative: true },
+    },
+    {
+      lineY: {
+        data: 'power',
+        x: 't',
+        y: 'v',
+        stroke: '#60a5fa',
+        strokeWidth: 1.5,
+        curve: 'smooth',
+        label: 'house',
+        precision: 2,
+      },
+    },
   ],
   scales: { y: { domain: [0, null], format: { unit: 'kW', precision: 1 } } },
 };
@@ -56,9 +69,17 @@ async function main() {
   await Promise.all([customElements.whenDefined('ha-card'), customElements.whenDefined('ha-icon')]);
   const grid = document.querySelector('#range .grid');
   const cards = [
-    { tag: 'chart-grammar-card', caption: 'examples/energy-time-range.yaml', config: await fetchExample('chart-grammar-card', 'energy-time-range.yaml') },
+    {
+      tag: 'chart-grammar-card',
+      caption: 'examples/energy-time-range.yaml',
+      config: await fetchExample('chart-grammar-card', 'energy-time-range.yaml'),
+    },
     { tag: 'chart-grammar-card', caption: 'range: {group: demo} (history)', config: POWER },
-    { tag: 'table-grammar-card', caption: 'examples/energy-in-range.yaml', config: await fetchExample('table-grammar-card', 'energy-in-range.yaml') },
+    {
+      tag: 'table-grammar-card',
+      caption: 'examples/energy-in-range.yaml',
+      config: await fetchExample('table-grammar-card', 'energy-in-range.yaml'),
+    },
   ];
   const waits = cards.map(({ tag, caption, config }) => {
     const fig = document.createElement('figure');
@@ -74,7 +95,9 @@ async function main() {
   });
   const results = await Promise.all(waits);
   const bad = results.filter((ok) => !ok).length;
-  status.textContent = bad ? `${bad} of ${results.length} cards failed, see the console.` : 'Press a button of the energy chart.';
+  status.textContent = bad
+    ? `${bad} of ${results.length} cards failed, see the console.`
+    : 'Press a button of the energy chart.';
   document.documentElement.dataset.rangeReady = 'true';
 }
 

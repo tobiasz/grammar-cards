@@ -35,7 +35,13 @@ import { RangePicker } from '../../core/ui/range-picker.ts';
 import { nextSort, type ModelColumn, type ModelGroup, type TableModel, tableModel } from '../adapters/table-model.ts';
 import { textsFor } from '../adapters/texts.ts';
 import { hiddenColumns } from '../domain/cells.ts';
-import { type CardConfig, expressionEntities, parseTableConfig, type SortKey, type TableSpec } from '../domain/config.ts';
+import {
+  type CardConfig,
+  expressionEntities,
+  parseTableConfig,
+  type SortKey,
+  type TableSpec,
+} from '../domain/config.ts';
 import { CARD_TAG, CSS_PREFIX } from '../names.ts';
 import { TEMPLATE } from './styles.ts';
 import { FOCUS_KEY, renderTable } from './table-view.ts';
@@ -142,7 +148,9 @@ export class TableGrammarCard extends HTMLElement {
   getCardSize(): number {
     const header = this._spec && (this._spec.config.name || this._spec.config.icon) ? 1 : 0;
     const m = this._model;
-    const rows = m ? (m.groups ? m.groups.reduce((n, g) => n + 1 + g.rows.length, 0) : m.rows.length) + (m.footer ? 1 : 0) : 3;
+    const rows = m
+      ? (m.groups ? m.groups.reduce((n, g) => n + 1 + g.rows.length, 0) : m.rows.length) + (m.footer ? 1 : 0)
+      : 3;
     return header + Math.max(1, Math.ceil(((rows + 1) * ROW_HEIGHT) / 50));
   }
 
@@ -220,7 +228,9 @@ export class TableGrammarCard extends HTMLElement {
     else this.style.removeProperty(`${CSS_PREFIX}-icon-color`);
     // Header nodes are made once per config; render only sets their text.
     this._header = new Header(c.header, this._part('.states'));
-    this._rangePicker = new RangePicker(this._part('.range'), this._spec?.range?.options ?? [], (option) => this._rangeGroup?.pick(option));
+    this._rangePicker = new RangePicker(this._part('.range'), this._spec?.range?.options ?? [], (option) =>
+      this._rangeGroup?.pick(option),
+    );
     this._rangePicker.name(textsFor(this._hass?.locale?.language).timeRange);
   }
 
@@ -246,7 +256,13 @@ export class TableGrammarCard extends HTMLElement {
       box.className = 'table';
       // The button clicked, else the one that has the focus now (it is replaced with the whole table).
       const focus = this._focus ?? this.shadowRoot.activeElement?.getAttribute(FOCUS_KEY) ?? null;
-      renderTable(box, model, { sort: (c) => this._sort(c), toggle: (g) => this._toggle(g) }, spec.config.name || '', focus);
+      renderTable(
+        box,
+        model,
+        { sort: (c) => this._sort(c), toggle: (g) => this._toggle(g) },
+        spec.config.name || '',
+        focus,
+      );
       this._focus = null;
       this._model = model;
       if (model.problem) console.error(CARD_TAG, model.problem);

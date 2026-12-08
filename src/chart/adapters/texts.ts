@@ -109,7 +109,11 @@ const en: Texts = {
 // "Ostatnia minuta", "Ostatni miesiąc": the gender of the unit with one; "Ostatnie 24 godziny", "Ostatnie 30 dni"
 // with more.
 const PL_LAST_ONE: Readonly<Record<DurationUnit, string>> = {
-  second: 'Ostatnia sekunda', minute: 'Ostatnia minuta', hour: 'Ostatnia godzina', day: 'Ostatni dzień', month: 'Ostatni miesiąc',
+  second: 'Ostatnia sekunda',
+  minute: 'Ostatnia minuta',
+  hour: 'Ostatnia godzina',
+  day: 'Ostatni dzień',
+  month: 'Ostatni miesiąc',
 };
 
 const pl: Texts = {
@@ -156,8 +160,11 @@ export const TEXTS: Readonly<Record<string, Texts>> = { en, pl };
 
 /** The texts of a Home Assistant language ("pl", "pt-BR"); English for a language without a record. */
 export function textsFor(language: string | undefined): Texts {
-  const base = String(language ?? '').toLowerCase().split(/[-_]/)[0] ?? '';
-  return Object.hasOwn(TEXTS, base) ? TEXTS[base] ?? en : en;
+  const base =
+    String(language ?? '')
+      .toLowerCase()
+      .split(/[-_]/)[0] ?? '';
+  return Object.hasOwn(TEXTS, base) ? (TEXTS[base] ?? en) : en;
 }
 
 /** "24 hours", "24 godziny", "5 godzin": an amount of a unit in words, in `language` (Intl's plural forms). */

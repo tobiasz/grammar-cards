@@ -24,7 +24,11 @@ export function pressIntent(kind: PointerKind, pressed: unknown, shown: unknown)
 }
 
 /** What activating a point of `entity` (null: its row has none) does; `known` tells an entity Home Assistant has. */
-export function activationOf(entity: string | null, known: (entity: string) => boolean, interactions: Interactions): Activation {
+export function activationOf(
+  entity: string | null,
+  known: (entity: string) => boolean,
+  interactions: Interactions,
+): Activation {
   if (interactions.tap === 'more-info' && entity && known(entity)) return { kind: 'more-info', entity };
   return interactions.pin ? { kind: 'pin' } : { kind: 'none' };
 }

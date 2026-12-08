@@ -1,81 +1,145 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Home dashboard demo</title>
-  <!-- Served from the repository root: npm install && npm run build && python3 -m http.server 8765 -->
-  <style>
-    * { box-sizing: border-box; }
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Home dashboard demo</title>
+    <!-- Served from the repository root: npm install && npm run build && python3 -m http.server 8765 -->
+    <style>
+      * {
+        box-sizing: border-box;
+      }
 
-    /* Home Assistant's default dark theme; body.light: its light theme. */
-    body {
-      --primary-background-color: #111111;
-      --card-background-color: #1c1c1c;
-      --ha-card-background: #1c1c1c;
-      --primary-text-color: #e1e1e1;
-      --secondary-text-color: #9b9b9b;
-      --divider-color: rgba(225, 225, 225, .12);
-      --primary-color: #009ac7;
-      --text-primary-color: #fff;
-      --header-background: #101e24;
-      color-scheme: dark;
-    }
-    body.light {
-      --primary-background-color: #fafafa;
-      --card-background-color: #fff;
-      --ha-card-background: #fff;
-      --primary-text-color: #212121;
-      --secondary-text-color: #727272;
-      --divider-color: rgba(0, 0, 0, .12);
-      --header-background: #009ac7;
-      color-scheme: light;
-    }
-    body {
-      margin: 0; min-height: 100vh; background: var(--primary-background-color); color: var(--primary-text-color);
-      font-family: Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
-    }
+      /* Home Assistant's default dark theme; body.light: its light theme. */
+      body {
+        --primary-background-color: #111111;
+        --card-background-color: #1c1c1c;
+        --ha-card-background: #1c1c1c;
+        --primary-text-color: #e1e1e1;
+        --secondary-text-color: #9b9b9b;
+        --divider-color: rgba(225, 225, 225, 0.12);
+        --primary-color: #009ac7;
+        --text-primary-color: #fff;
+        --header-background: #101e24;
+        color-scheme: dark;
+      }
+      body.light {
+        --primary-background-color: #fafafa;
+        --card-background-color: #fff;
+        --ha-card-background: #fff;
+        --primary-text-color: #212121;
+        --secondary-text-color: #727272;
+        --divider-color: rgba(0, 0, 0, 0.12);
+        --header-background: #009ac7;
+        color-scheme: light;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--primary-background-color);
+        color: var(--primary-text-color);
+        font-family: Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
 
-    header {
-      position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 16px; height: 56px; padding: 0 16px;
-      background: var(--header-background); color: #fff;
-    }
-    header ha-icon { --mdc-icon-size: 24px; opacity: .9; }
-    header h1 { margin: 0; font-size: 20px; font-weight: 400; }
-    header nav { display: flex; gap: 4px; margin-left: 16px; align-self: stretch; }
-    header nav span { display: flex; align-items: center; padding: 0 14px; font-size: 14px; text-transform: uppercase;
-      letter-spacing: .04em; opacity: .65; border-bottom: 2px solid transparent; }
-    header nav span[aria-current] { opacity: 1; border-bottom-color: #fff; }
-    @media (max-width: 600px) { header nav { display: none; } }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        height: 56px;
+        padding: 0 16px;
+        background: var(--header-background);
+        color: #fff;
+      }
+      header ha-icon {
+        --mdc-icon-size: 24px;
+        opacity: 0.9;
+      }
+      header h1 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 400;
+      }
+      header nav {
+        display: flex;
+        gap: 4px;
+        margin-left: 16px;
+        align-self: stretch;
+      }
+      header nav span {
+        display: flex;
+        align-items: center;
+        padding: 0 14px;
+        font-size: 14px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        opacity: 0.65;
+        border-bottom: 2px solid transparent;
+      }
+      header nav span[aria-current] {
+        opacity: 1;
+        border-bottom-color: #fff;
+      }
+      @media (max-width: 600px) {
+        header nav {
+          display: none;
+        }
+      }
 
-    main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 16px 24px;
-      max-width: 1280px; margin: 0 auto; padding: 20px 16px 32px; align-items: start; }
-    section { display: grid; gap: 16px; min-width: 0; }
-    section h2 { margin: 0 0 -4px; padding: 0 4px; font-size: 20px; font-weight: 400; }
-    .note { max-width: 1280px; margin: 0 auto; padding: 0 20px 24px; font-size: 12px; color: var(--secondary-text-color); }
-  </style>
-</head>
-<body>
-  <header>
-    <ha-icon icon="mdi:menu"></ha-icon>
-    <h1>Home</h1>
-    <nav aria-label="Views"><span>Overview</span><span aria-current="page">Energy</span><span>Climate</span></nav>
-  </header>
-  <main>
-    <section aria-labelledby="energy">
-      <h2 id="energy">Energy</h2>
-      <div id="grid"></div>
-      <div id="devices"></div>
-    </section>
-    <section aria-labelledby="house">
-      <h2 id="house">House</h2>
-      <div id="power"></div>
-      <div id="climate"></div>
-    </section>
-  </main>
-  <p class="note">Chart Grammar Card and Table Grammar Card in one <code>range</code> group: the buttons of the grid
-    card set the range of all four, and the moment you point at in one chart shows in all three
-    (<code>interactions.sync</code>). Made-up data from <code>demo/home-hass.js</code>. <span id="status"></span></p>
-  <script type="module" src="home-demo.js"></script>
-</body>
+      main {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
+        gap: 16px 24px;
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 20px 16px 32px;
+        align-items: start;
+      }
+      section {
+        display: grid;
+        gap: 16px;
+        min-width: 0;
+      }
+      section h2 {
+        margin: 0 0 -4px;
+        padding: 0 4px;
+        font-size: 20px;
+        font-weight: 400;
+      }
+      .note {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 0 20px 24px;
+        font-size: 12px;
+        color: var(--secondary-text-color);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <ha-icon icon="mdi:menu"></ha-icon>
+      <h1>Home</h1>
+      <nav aria-label="Views"><span>Overview</span><span aria-current="page">Energy</span><span>Climate</span></nav>
+    </header>
+    <main>
+      <section aria-labelledby="energy">
+        <h2 id="energy">Energy</h2>
+        <div id="grid"></div>
+        <div id="devices"></div>
+      </section>
+      <section aria-labelledby="house">
+        <h2 id="house">House</h2>
+        <div id="power"></div>
+        <div id="climate"></div>
+      </section>
+    </main>
+    <p class="note">
+      Chart Grammar Card and Table Grammar Card in one <code>range</code> group: the buttons of the grid card set the
+      range of all four, and the moment you point at in one chart shows in all three (<code>interactions.sync</code>).
+      Made-up data from <code>demo/home-hass.js</code>. <span id="status"></span>
+    </p>
+    <script type="module" src="home-demo.js"></script>
+  </body>
 </html>

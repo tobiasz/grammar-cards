@@ -3,7 +3,14 @@
 // Also the parts of the `hass` object the card reads.
 
 import type {
-  EntityInfo, EntityState, ForecastItem, ForecastSource, HistoryQuery, HistorySource, RecordedState, StatisticPoint,
+  EntityInfo,
+  EntityState,
+  ForecastItem,
+  ForecastSource,
+  HistoryQuery,
+  HistorySource,
+  RecordedState,
+  StatisticPoint,
   StatisticsQuery,
 } from '../application/ports.ts';
 import { isRecord, ownValue } from '../domain/objects.ts';
@@ -64,7 +71,10 @@ function decodeStatistic(p: StatisticRow, stat: string): StatisticPoint {
 // Websocket answers are maps entity → list; anything else reads as no data.
 function entityLists<T>(answer: unknown): [string, readonly T[]][] {
   if (!answer || typeof answer !== 'object') return [];
-  return Object.entries(answer).map(([entity, list]): [string, readonly T[]] => [entity, Array.isArray(list) ? list : []]);
+  return Object.entries(answer).map(([entity, list]): [string, readonly T[]] => [
+    entity,
+    Array.isArray(list) ? list : [],
+  ]);
 }
 
 export function homeAssistantHistory(hass: Hass): HistorySource {
@@ -79,10 +89,15 @@ export function homeAssistantHistory(hass: Hass): HistorySource {
         no_attributes: !attributes,
         significant_changes_only: false,
       });
-      return Object.fromEntries(entityLists<CompressedState>(answer).map(([entity, states]) => [
-        entity,
-        states.map(decodeState).filter((s) => Number.isFinite(s.time)).sort((a, b) => a.time - b.time),
-      ]));
+      return Object.fromEntries(
+        entityLists<CompressedState>(answer).map(([entity, states]) => [
+          entity,
+          states
+            .map(decodeState)
+            .filter((s) => Number.isFinite(s.time))
+            .sort((a, b) => a.time - b.time),
+        ]),
+      );
     },
     async statistics({ ids, start, end, period, stat }: StatisticsQuery) {
       const answer = await hass.callWS({
@@ -93,7 +108,9 @@ export function homeAssistantHistory(hass: Hass): HistorySource {
         period,
         types: [stat],
       });
-      return Object.fromEntries(entityLists<StatisticRow>(answer).map(([id, rows]) => [id, rows.map((p) => decodeStatistic(p, stat))]));
+      return Object.fromEntries(
+        entityLists<StatisticRow>(answer).map(([id, rows]) => [id, rows.map((p) => decodeStatistic(p, stat))]),
+      );
     },
   };
 }
@@ -107,7 +124,8 @@ function decodeEntityState(st: HassEntity): EntityState {
 }
 
 export function homeAssistantEntities(hass: Pick<Hass, 'states'> | null | undefined): EntityInfo {
-  const attribute = (entity: string, name: string): unknown => ownValue(ownValue(hass?.states, entity)?.attributes, name);
+  const attribute = (entity: string, name: string): unknown =>
+    ownValue(ownValue(hass?.states, entity)?.attributes, name);
   return {
     state: (entity) => {
       const st = ownValue(hass?.states, entity);
@@ -162,12 +180,15 @@ export function homeAssistantForecasts(hass: Pick<Hass, 'connection'>): Forecast
       // A promise also when subscribeMessage throws, so every failure reaches onError.
       new Promise<() => unknown>((resolve) => {
         resolve(connection.subscribeMessage(onEvent, message, { resubscribe: false }));
-      }).then((unsub) => {
-        if (active) unsubscribe = unsub;
-        else quietly(unsub);
-      }, (e: unknown) => {
-        if (active) onError(e);
-      });
+      }).then(
+        (unsub) => {
+          if (active) unsubscribe = unsub;
+          else quietly(unsub);
+        },
+        (e: unknown) => {
+          if (active) onError(e);
+        },
+      );
       return () => {
         active = false;
         if (unsubscribe) quietly(unsubscribe);

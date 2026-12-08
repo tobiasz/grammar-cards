@@ -26,11 +26,16 @@ const CARD = /^type:\s*custom:chart-grammar-card\s*$/m;
 
 // Unquoted yes/no/on/off: booleans for Home Assistant's YAML loader (YAML 1.1, as in PyYAML), text for the UI
 // editor (YAML 1.2). `when: on` would silently never match.
-const ambiguous = (text: string): string[] => parseEvents(text, {})
-  .flatMap((e) => (e.type === EVENT_SCALAR && e.style === SCALAR_STYLE_PLAIN ? [text.slice(e.valueStart, e.valueEnd)] : []))
-  .filter((v) => /^(yes|no|on|off)$/i.test(v));
+const ambiguous = (text: string): string[] =>
+  parseEvents(text, {})
+    .flatMap((e) =>
+      e.type === EVENT_SCALAR && e.style === SCALAR_STYLE_PLAIN ? [text.slice(e.valueStart, e.valueEnd)] : [],
+    )
+    .filter((v) => /^(yes|no|on|off)$/i.test(v));
 
-const examples = readdirSync(new URL('examples/', ROOT)).filter((f) => f.endsWith('.yaml')).sort();
+const examples = readdirSync(new URL('examples/', ROOT))
+  .filter((f) => f.endsWith('.yaml'))
+  .sort();
 
 // ```yaml blocks of a Markdown file that are whole cards, with their line numbers.
 function cardsIn(file: string): { name: string; yaml: string }[] {
@@ -114,14 +119,20 @@ describe('documented cards', () => {
 
       for (const [key, spec] of Object.entries(config.data || {})) {
         if (spec.rows) continue;
-        assert.ok((data[key]?.length ?? 0) > 0, `dataset "${key}" is empty: add its entities to test/fixtures/fake-hass.js`);
+        assert.ok(
+          (data[key]?.length ?? 0) > 0,
+          `dataset "${key}" is empty: add its entities to test/fixtures/fake-hass.js`,
+        );
       }
       for (const h of config.header || []) {
         assert.ok(hass.states[h.entity ?? ''], `header entity ${h.entity} is not in test/fixtures/fake-hass.js`);
       }
       const model = builder.table(scene.points);
       assert.ok(model.rows.length > 0, 'an empty table view');
-      assert.ok(model.rows.every((r) => r.cells.length === model.columns.length - 1), 'a cell per column');
+      assert.ok(
+        model.rows.every((r) => r.cells.length === model.columns.length - 1),
+        'a cell per column',
+      );
       const description = builder.description();
       assert.match(description, /^(Last|Past|Today|Yesterday|This|From)\b[^.]*\./);
       for (const option of parseRange(config.range)?.options ?? []) {
@@ -130,7 +141,8 @@ describe('documented cards', () => {
         assert.match(applied.builder.description(), /^(Last|Past|Today|Yesterday|This|From)\b/);
       }
       if (config.definition) return;
-      for (const s of builder.series().slice(0, 5)) assert.ok(description.includes(`${s.label}:`), `${s.label} in "${description}"`);
+      for (const s of builder.series().slice(0, 5))
+        assert.ok(description.includes(`${s.label}:`), `${s.label} in "${description}"`);
       assert.ok(scene.points.length > 0, 'no points');
       tableHoldsTooltipValues(builder, scene.points);
       // Tooltip expressions run on hover only: format a few points so they run here too.
@@ -144,7 +156,11 @@ describe('documented cards', () => {
 
 describe('demo page', () => {
   it('lists every example', () => {
-    const listed = [...readFileSync(new URL('../../demo/demo.js', import.meta.url), 'utf8').matchAll(/'([\w-]+\.yaml)'/g)].map((m) => m[1]).sort();
+    const listed = [
+      ...readFileSync(new URL('../../demo/demo.js', import.meta.url), 'utf8').matchAll(/'([\w-]+\.yaml)'/g),
+    ]
+      .map((m) => m[1])
+      .sort();
     assert.deepEqual(listed, examples, 'demo/demo.js EXAMPLES must match examples/*.yaml');
   });
 });
@@ -160,7 +176,8 @@ describe('fake hass', () => {
     assert.equal(Date.parse(today[0]?.start ?? ''), day.getTime());
     assert.match(today[0]?.start ?? '', /^2026-12-06T00:00:00[+-]\d\d:\d\d$/);
     assert.equal((price['raw_tomorrow'] as unknown[]).length, 24, 'published by 14:45');
-    const morning = createFakeHass({ now: day.getTime() + 9 * 36e5 }).states['sensor.electricity_price']?.attributes ?? {};
+    const morning =
+      createFakeHass({ now: day.getTime() + 9 * 36e5 }).states['sensor.electricity_price']?.attributes ?? {};
     assert.deepEqual(morning['raw_tomorrow'], [], 'not yet at 9:00');
     const map = hass.states['sensor.spot_price']?.attributes['prices'] as Record<string, number>;
     assert.equal(Object.keys(map).length, 48);
@@ -175,10 +192,17 @@ describe('fake hass', () => {
   it('sends forecasts right after subscribing, rejects unsupported types, and ends subscriptions', async () => {
     const hass = createFakeHass({ now: NOW });
     const events: unknown[] = [];
-    const subscribe = (type: string) => hass.connection.subscribeMessage((e) => events.push(e), { type: 'weather/subscribe_forecast', entity_id: 'weather.home', forecast_type: type });
+    const subscribe = (type: string) =>
+      hass.connection.subscribeMessage((e) => events.push(e), {
+        type: 'weather/subscribe_forecast',
+        entity_id: 'weather.home',
+        forecast_type: type,
+      });
     const stop = await subscribe('hourly');
     await subscribe('daily');
-    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
     const [hourly, daily] = events as { type: string; forecast: Record<string, unknown>[] }[];
     assert.equal(hourly?.type, 'hourly');
     assert.equal(hourly?.forecast.length, 48);
@@ -218,7 +242,12 @@ describe('fake hass', () => {
     assert.equal(rows[0]?.lu, start / 1000);
     assert.ok(rows.every((r) => ['on', 'off'].includes(r.s) && typeof r.a?.['humidity'] === 'number'));
     assert.ok(Number(rows.at(-1)?.lu) * 1000 <= NOW, 'no states after now');
-    const bare = await hass.callWS({ type: 'history/history_during_period', start_time: new Date(start).toISOString(), entity_ids: ['sensor.house_power'], no_attributes: true });
+    const bare = await hass.callWS({
+      type: 'history/history_during_period',
+      start_time: new Date(start).toISOString(),
+      entity_ids: ['sensor.house_power'],
+      no_attributes: true,
+    });
     assert.ok((bare['sensor.house_power'] ?? []).every((r) => !('a' in r)));
   });
 

@@ -146,9 +146,11 @@ export function combineRows(parts: readonly { key: string; rows: readonly Row[] 
       owners.set(s, set);
     }
   }
-  return parts.flatMap(({ key, rows }) => rows.map((row): Row => {
-    const s = seriesName(row);
-    const shared = s !== null && (owners.get(s)?.size ?? 0) > 1;
-    return { ...row, dataset: key, ...(shared ? { series: `${s} · ${key}` } : {}) };
-  }));
+  return parts.flatMap(({ key, rows }) =>
+    rows.map((row): Row => {
+      const s = seriesName(row);
+      const shared = s !== null && (owners.get(s)?.size ?? 0) > 1;
+      return { ...row, dataset: key, ...(shared ? { series: `${s} · ${key}` } : {}) };
+    }),
+  );
 }

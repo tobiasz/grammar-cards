@@ -96,7 +96,9 @@ async function main() {
   }
   const results = await Promise.all(waits);
   const bad = results.filter((ok) => !ok).length;
-  status.textContent = bad ? `${bad} of ${results.length} tables failed, see the console.` : `${results.length} tables drawn.`;
+  status.textContent = bad
+    ? `${bad} of ${results.length} tables failed, see the console.`
+    : `${results.length} tables drawn.`;
   document.documentElement.dataset.tablesReady = 'true';
 }
 

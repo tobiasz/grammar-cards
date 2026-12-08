@@ -21,21 +21,61 @@
 // the final rows of its base and has only filter and pipeline.
 
 import {
-  attributesOf, type DatasetConfig, datasetOrder, entitiesOf, type EntitySource, type ForecastType, forecastType,
-  fromKeys, historyAttribute, intervalStates, liveHistory, periodStep, resampleOptions, sourceOf, transformOf,
+  attributesOf,
+  type DatasetConfig,
+  datasetOrder,
+  entitiesOf,
+  type EntitySource,
+  type ForecastType,
+  forecastType,
+  fromKeys,
+  historyAttribute,
+  intervalStates,
+  liveHistory,
+  periodStep,
+  resampleOptions,
+  sourceOf,
+  transformOf,
 } from '../domain/datasets.ts';
-import { compileRowFilter, compileValueTransform, type ExpressionScope, type TransformRow } from '../domain/expression.ts';
+import {
+  compileRowFilter,
+  compileValueTransform,
+  type ExpressionScope,
+  type TransformRow,
+} from '../domain/expression.ts';
 import { intervalsOf } from '../domain/intervals.ts';
 import { attributeItems, compileFields, type FieldsConfig, type Item, itemRows } from '../domain/lists.ts';
 import { dictionary, hasOwn, isRecord, ownValue, setOwn } from '../domain/objects.ts';
 import { resample } from '../domain/resample.ts';
-import { combineRows, type DateLabels, type Datasets, numberOrNull, type Row, sharedDates, valueRows, wideRows } from '../domain/rows.ts';
+import {
+  combineRows,
+  type DateLabels,
+  type Datasets,
+  numberOrNull,
+  type Row,
+  sharedDates,
+  valueRows,
+  wideRows,
+} from '../domain/rows.ts';
 import { holdLastState, numericPoints, type Point, statesFrom, type TimedState } from '../domain/states.ts';
 import {
-  addCalendar, type CalendarDuration, calendarDuration, calendarOffset, type ChartWindow, durationKey, NO_DURATION,
+  addCalendar,
+  type CalendarDuration,
+  calendarDuration,
+  calendarOffset,
+  type ChartWindow,
+  durationKey,
+  NO_DURATION,
 } from '../domain/time.ts';
 import { runPipeline } from './pipeline.ts';
-import type { EntityInfo, ForecastItem, HistorySource, RecordedState, StatisticPoint, TransformRunner } from './ports.ts';
+import type {
+  EntityInfo,
+  ForecastItem,
+  HistorySource,
+  RecordedState,
+  StatisticPoint,
+  TransformRunner,
+} from './ports.ts';
 
 type DatasetsConfig = Readonly<Record<string, DatasetConfig>> | undefined;
 
@@ -124,11 +164,19 @@ function datasetWindow(dataset: DatasetConfig, { start, end, now }: ChartWindow)
 }
 
 function plan(datasets: DatasetsConfig, window: ChartWindow): Planned[] {
-  return Object.entries(datasets || {}).map(([key, dataset]) => ({ key, dataset: dataset || {}, window: datasetWindow(dataset || {}, window) }));
+  return Object.entries(datasets || {}).map(([key, dataset]) => ({
+    key,
+    dataset: dataset || {},
+    window: datasetWindow(dataset || {}, window),
+  }));
 }
 
 /** Asks the recorder for what the datasets need in `window`: history and statistics, all in parallel. */
-export async function fetchRecorded(datasets: DatasetsConfig, window: ChartWindow, source: HistorySource): Promise<Recorded> {
+export async function fetchRecorded(
+  datasets: DatasetsConfig,
+  window: ChartWindow,
+  source: HistorySource,
+): Promise<Recorded> {
   const planned = plan(datasets, window);
   const [histories, statistics] = await Promise.all([queryHistory(planned, source), queryStatistics(planned, source)]);
   return { window, histories, statistics };
@@ -147,7 +195,10 @@ export function buildDatasets(datasets: DatasetsConfig, recorded: Recorded, deps
     const p = planned.get(key);
     if (!p) continue;
     const rows = filtered(sourceRows(p, recorded, scoped, dateOf, built), p.dataset, scoped.scope);
-    built.set(key, runPipeline(rows, p.dataset.pipeline, { datasets, key, runner: deps.transforms, dateOf, labels: deps.labels }));
+    built.set(
+      key,
+      runPipeline(rows, p.dataset.pipeline, { datasets, key, runner: deps.transforms, dateOf, labels: deps.labels }),
+    );
   }
   const out: Datasets = {};
   for (const key of planned.keys()) out[key] = built.get(key) ?? [];
@@ -168,7 +219,12 @@ export interface LiveState {
  * statistics keep their answers (their data ends before now) until the next fetch; buildDatasets drops statistics
  * periods that ended before the window.
  */
-export function advanceRecorded(datasets: DatasetsConfig, recorded: Recorded, window: ChartWindow, states: readonly LiveState[]): Recorded {
+export function advanceRecorded(
+  datasets: DatasetsConfig,
+  recorded: Recorded,
+  window: ChartWindow,
+  states: readonly LiveState[],
+): Recorded {
   const key = durationKey(NO_DURATION);
   const reads = liveHistory(datasets);
   const before = recorded.histories.get(key) ?? {};
@@ -218,7 +274,11 @@ function fromStart(list: readonly RecordedState[], start: number): readonly Reco
 }
 
 /** Fetches and builds every dataset of `datasets` for `window`. */
-export async function loadDatasets(datasets: DatasetsConfig, window: ChartWindow, deps: LoadDatasetsDeps): Promise<Datasets> {
+export async function loadDatasets(
+  datasets: DatasetsConfig,
+  window: ChartWindow,
+  deps: LoadDatasetsDeps,
+): Promise<Datasets> {
   return buildDatasets(datasets, await fetchRecorded(datasets, window, deps.source), deps);
 }
 
@@ -231,14 +291,24 @@ function sourceRows(
 ): readonly Row[] {
   const d = p.dataset;
   switch (sourceOf(d)) {
-    case 'rows': return (d.rows ?? []).map((r) => ({ ...r }));
-    case 'history': return d.history ? historyRows(p, d.history, recorded.histories.get(durationKey(p.window.offset)) ?? {}, deps, dateOf) : [];
-    case 'statistics': return d.statistics ? statisticsRows(p, d.statistics, recorded.statistics.get(p.key), deps, dateOf) : [];
-    case 'list': return listRows(p, deps, dateOf);
-    case 'forecast': return forecastRows(p, deps, dateOf);
-    case 'state': return stateRows(p, deps, dateOf, recorded.window.now);
-    case 'from': return derivedRows(d, built);
-    case null: return [];
+    case 'rows':
+      return (d.rows ?? []).map((r) => ({ ...r }));
+    case 'history':
+      return d.history
+        ? historyRows(p, d.history, recorded.histories.get(durationKey(p.window.offset)) ?? {}, deps, dateOf)
+        : [];
+    case 'statistics':
+      return d.statistics ? statisticsRows(p, d.statistics, recorded.statistics.get(p.key), deps, dateOf) : [];
+    case 'list':
+      return listRows(p, deps, dateOf);
+    case 'forecast':
+      return forecastRows(p, deps, dateOf);
+    case 'state':
+      return stateRows(p, deps, dateOf, recorded.window.now);
+    case 'from':
+      return derivedRows(d, built);
+    case null:
+      return [];
   }
 }
 
@@ -249,32 +319,43 @@ async function queryHistory(planned: readonly Planned[], source: HistorySource):
   for (const { dataset, window } of planned) {
     const { history } = dataset;
     const key = durationKey(window.offset);
-    if (history && dataset.from === undefined) groups.set(key, [...(groups.get(key) ?? []), { window, history, attribute: historyAttribute(dataset) }]);
+    if (history && dataset.from === undefined)
+      groups.set(key, [...(groups.get(key) ?? []), { window, history, attribute: historyAttribute(dataset) }]);
   }
-  const answers = await Promise.all([...groups].map(async ([key, group]): Promise<[string, HistoryAnswer]> => {
-    const entities = [...new Set(group.flatMap((d) => entitiesOf(d.history).list))];
-    const first = group[0]?.window;
-    const start = first ? first.toRecorded(Math.min(...group.map((d) => d.window.start))) : 0;
-    const end = Math.max(...group.map((d) => d.window.recordedEnd));
-    if (!entities.length || end <= start) return [key, {}];
-    const attributes = group.some((d) => d.attribute);
-    return [key, await source.history({ entities, start, end, attributes })];
-  }));
+  const answers = await Promise.all(
+    [...groups].map(async ([key, group]): Promise<[string, HistoryAnswer]> => {
+      const entities = [...new Set(group.flatMap((d) => entitiesOf(d.history).list))];
+      const first = group[0]?.window;
+      const start = first ? first.toRecorded(Math.min(...group.map((d) => d.window.start))) : 0;
+      const end = Math.max(...group.map((d) => d.window.recordedEnd));
+      if (!entities.length || end <= start) return [key, {}];
+      const attributes = group.some((d) => d.attribute);
+      return [key, await source.history({ entities, start, end, attributes })];
+    }),
+  );
   return new Map(answers);
 }
 
 // Statistics per dataset (rows or history win when a dataset has them too), skipped when its window is empty.
-async function queryStatistics(planned: readonly Planned[], source: HistorySource): Promise<Map<string, StatisticsAnswer>> {
-  const answers = await Promise.all(planned.map(async ({ key, dataset: d, window: w }): Promise<[string, StatisticsAnswer] | null> => {
-    if (!d.statistics || sourceOf(d) !== 'statistics' || w.end <= w.start) return null;
-    return [key, await source.statistics({
-      ids: entitiesOf(d.statistics).list,
-      start: w.toRecorded(w.start),
-      end: w.recordedEnd,
-      period: d.period || 'hour',
-      stat: d.stat || 'mean',
-    })];
-  }));
+async function queryStatistics(
+  planned: readonly Planned[],
+  source: HistorySource,
+): Promise<Map<string, StatisticsAnswer>> {
+  const answers = await Promise.all(
+    planned.map(async ({ key, dataset: d, window: w }): Promise<[string, StatisticsAnswer] | null> => {
+      if (!d.statistics || sourceOf(d) !== 'statistics' || w.end <= w.start) return null;
+      return [
+        key,
+        await source.statistics({
+          ids: entitiesOf(d.statistics).list,
+          start: w.toRecorded(w.start),
+          end: w.recordedEnd,
+          period: d.period || 'hour',
+          stat: d.stat || 'mean',
+        }),
+      ];
+    }),
+  );
   return new Map(answers.filter((a) => a !== null));
 }
 
@@ -312,14 +393,22 @@ function historyRows(
   // States on the axis (recorded time moved back by the offset) from the dataset start: the state, or the
   // attribute's value. A calendar shift can reorder states (the hour a DST change repeats, the days a shorter month
   // lacks), so they are sorted again.
-  const states = (entity: string): TimedState[] => statesFrom(
-    byTime((ownValue(history, entity) ?? []).map((r) => ({ t: w.toAxis(r.time), s: attribute ? ownValue(r.attributes, attribute) : r.state }))),
-    w.start,
-  );
+  const states = (entity: string): TimedState[] =>
+    statesFrom(
+      byTime(
+        (ownValue(history, entity) ?? []).map((r) => ({
+          t: w.toAxis(r.time),
+          s: attribute ? ownValue(r.attributes, attribute) : r.state,
+        })),
+      ),
+      w.start,
+    );
 
   if (dataset.as === 'intervals') {
     const matching = intervalStates(dataset.when);
-    return list.flatMap((entity) => intervalsOf(states(entity), matching, w.end).map((i) => ({ ...i, entity, series: series(entity) })));
+    return list.flatMap((entity) =>
+      intervalsOf(states(entity), matching, w.end).map((i) => ({ ...i, entity, series: series(entity) })),
+    );
   }
 
   const transformFor = transforms(dataset, deps.scope);
@@ -332,7 +421,12 @@ function historyRows(
     return resample(points, step, func, { start: w.start, end: w.end, fill, live: w.live });
   };
   if (columns) {
-    return wideRows(Object.entries(columns).map(([column, entity]) => [column, numeric(entity, column)]), true, dateOf, deps.labels);
+    return wideRows(
+      Object.entries(columns).map(([column, entity]) => [column, numeric(entity, column)]),
+      true,
+      dateOf,
+      deps.labels,
+    );
   }
   return list.flatMap((entity) => valueRows(numeric(entity), entity, series(entity), dateOf, deps.labels));
 }
@@ -372,7 +466,12 @@ function statisticsRows(
   };
   // Statistics periods line up across entities; a missing period is missing data, not an unchanged state.
   if (columns) {
-    return wideRows(Object.entries(columns).map(([column, entity]) => [column, points(entity, column)]), false, dateOf, deps.labels);
+    return wideRows(
+      Object.entries(columns).map(([column, entity]) => [column, points(entity, column)]),
+      false,
+      dateOf,
+      deps.labels,
+    );
   }
   return list.flatMap((entity) => valueRows(points(entity), entity, series(entity), dateOf, deps.labels));
 }
@@ -387,7 +486,9 @@ function valueTransform(dataset: DatasetConfig, scope: ExpressionScope): Transfo
 function listRows({ dataset, window: w }: Planned, deps: Deps, dateOf: (t: number) => Date): Row[] {
   const fields = compileFields(dataset.fields, {}, deps.scope);
   const attributes = attributesOf(dataset);
-  return itemSourceRows(dataset, w, deps, dateOf, fields, (entity) => attributes.flatMap((a) => attributeItems(deps.entities.attribute(entity, a))));
+  return itemSourceRows(dataset, w, deps, dateOf, fields, (entity) =>
+    attributes.flatMap((a) => attributeItems(deps.entities.attribute(entity, a))),
+  );
 }
 
 // The forecast's own `datetime` is `t`, unless `fields:` maps `t` otherwise.
@@ -397,7 +498,9 @@ const FORECAST_FIELDS: FieldsConfig = { t: 'datetime' };
 function forecastRows({ dataset, window: w }: Planned, deps: Deps, dateOf: (t: number) => Date): Row[] {
   const type = forecastType(dataset);
   const fields = compileFields(dataset.fields, FORECAST_FIELDS, deps.scope);
-  return itemSourceRows(dataset, w, deps, dateOf, fields, (entity) => (deps.forecasts?.(entity, type) ?? []).filter(isRecord));
+  return itemSourceRows(dataset, w, deps, dateOf, fields, (entity) =>
+    (deps.forecasts?.(entity, type) ?? []).filter(isRecord),
+  );
 }
 
 // The rows of the entities' current states: one per entity, at now (when a current state holds; a state that last
@@ -410,7 +513,13 @@ function stateRows({ dataset, window: w }: Planned, deps: Deps, dateOf: (t: numb
     if (!st) return [];
     const item: Record<string, unknown> = {};
     const time = (t: number): Date | null => (Number.isFinite(t) ? new Date(t) : null);
-    const own: [string, unknown][] = [['t', now], ['v', st.state], ['state', st.state], ['last_changed', time(st.lastChanged)], ['last_updated', time(st.lastUpdated)]];
+    const own: [string, unknown][] = [
+      ['t', now],
+      ['v', st.state],
+      ['state', st.state],
+      ['last_changed', time(st.lastChanged)],
+      ['last_updated', time(st.lastUpdated)],
+    ];
     for (const [key, v] of [...own, ...Object.entries(st.attributes)]) if (!hasOwn(item, key)) setOwn(item, key, v);
     return [item];
   });
@@ -428,16 +537,21 @@ function itemSourceRows(
   if (source === undefined) return [];
   const series = seriesNamer(dataset, deps.entities);
   const transform = valueTransform(dataset, deps.scope);
-  return entitiesOf(source).list.flatMap((entity) => itemRows(itemsOf(entity), {
-    fields,
-    // Lists and forecasts end before the window end; a current state is at now, where its data ends.
-    bounds: deps.items === 'all' ? null : { start: w.start, end: w.end, includeEnd: sourceOf(dataset) === 'state', toAxis: w.toAxis },
-    entity,
-    series: series(entity),
-    transform: transform && ((v) => transform(v, { entity })),
-    dateOf,
-    labels: deps.labels,
-  }));
+  return entitiesOf(source).list.flatMap((entity) =>
+    itemRows(itemsOf(entity), {
+      fields,
+      // Lists and forecasts end before the window end; a current state is at now, where its data ends.
+      bounds:
+        deps.items === 'all'
+          ? null
+          : { start: w.start, end: w.end, includeEnd: sourceOf(dataset) === 'state', toAxis: w.toAxis },
+      entity,
+      series: series(entity),
+      transform: transform && ((v) => transform(v, { entity })),
+      dateOf,
+      labels: deps.labels,
+    }),
+  );
 }
 
 // The rows a derived dataset starts from: those of the dataset `from:` names, or of several in order, each row with the

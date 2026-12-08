@@ -42,7 +42,19 @@ const GRID = {
   },
   marks: [
     { barY: { data: 'grid', x: 't', y: 'bought', label: 'bought', inset: 0.5, radius: 2, unit: 'kWh', precision: 1 } },
-    { barY: { data: 'grid', x: 't', y: 'sold', label: 'sold', inset: 0.5, radius: 2, unit: 'kWh', precision: 1, tooltip: "= 'sold: ' + fmt(-d.sold, 1) + ' kWh'" } },
+    {
+      barY: {
+        data: 'grid',
+        x: 't',
+        y: 'sold',
+        label: 'sold',
+        inset: 0.5,
+        radius: 2,
+        unit: 'kWh',
+        precision: 1,
+        tooltip: "= 'sold: ' + fmt(-d.sold, 1) + ' kWh'",
+      },
+    },
     { ruleY: { values: [0], stroke: '#9ca3af', strokeOpacity: 0.5, decorative: true } },
   ],
   color: { domain: ['bought', 'sold'], range: ['#60a5fa', '#fbbf24'], legend: true },
@@ -58,8 +70,12 @@ const DEVICES = {
   data: {
     devices: {
       statistics: [
-        'sensor.heat_pump_energy', 'sensor.car_charger_energy', 'sensor.washer_energy', 'sensor.dishwasher_energy',
-        'sensor.oven_energy', 'sensor.other_energy',
+        'sensor.heat_pump_energy',
+        'sensor.car_charger_energy',
+        'sensor.washer_energy',
+        'sensor.dishwasher_energy',
+        'sensor.oven_energy',
+        'sensor.other_energy',
       ],
       period: 'hour',
       stat: 'change',
@@ -83,7 +99,12 @@ const DEVICES = {
     { value: '= d.share * 100', id: 'share', label: 'Share', unit: '%', precision: 0, hide_below: 360 },
     {
       value: '= d.kwh / Math.max(1, (Math.min(range.end, range.now) - range.start) / 864e5)',
-      id: 'per_day', label: 'Per day', unit: 'kWh', precision: 1, aggregate: 'sum', hide_below: 420,
+      id: 'per_day',
+      label: 'Per day',
+      unit: 'kWh',
+      precision: 1,
+      aggregate: 'sum',
+      hide_below: 420,
     },
   ],
   sort: { by: 'kwh', order: 'desc' },
@@ -113,9 +134,17 @@ const POWER = {
   marks: [
     {
       differenceY: {
-        data: 'power', x: 't', y1: 'house', y2: 'solar',
-        positiveFill: '#fbbf24', negativeFill: '#60a5fa', fillOpacity: 0.3,
-        stroke: '#f59e0b', comparisonStroke: '#60a5fa', strokeWidth: 1.5, precision: 2,
+        data: 'power',
+        x: 't',
+        y1: 'house',
+        y2: 'solar',
+        positiveFill: '#fbbf24',
+        negativeFill: '#60a5fa',
+        fillOpacity: 0.3,
+        stroke: '#f59e0b',
+        comparisonStroke: '#60a5fa',
+        strokeWidth: 1.5,
+        precision: 2,
       },
     },
   ],
@@ -142,8 +171,32 @@ const CLIMATE = {
     },
   },
   marks: [
-    { lineY: { data: 'temperature', x: 't', y: 'outdoor', stroke: '#60a5fa', strokeWidth: 1.5, curve: 'smooth', label: 'outdoor', unit: '°C', precision: 1 } },
-    { lineY: { data: 'temperature', x: 't', y: 'indoor', stroke: '#fb923c', strokeWidth: 2, curve: 'smooth', label: 'indoor', unit: '°C', precision: 1 } },
+    {
+      lineY: {
+        data: 'temperature',
+        x: 't',
+        y: 'outdoor',
+        stroke: '#60a5fa',
+        strokeWidth: 1.5,
+        curve: 'smooth',
+        label: 'outdoor',
+        unit: '°C',
+        precision: 1,
+      },
+    },
+    {
+      lineY: {
+        data: 'temperature',
+        x: 't',
+        y: 'indoor',
+        stroke: '#fb923c',
+        strokeWidth: 2,
+        curve: 'smooth',
+        label: 'indoor',
+        unit: '°C',
+        precision: 1,
+      },
+    },
   ],
   scales: { y: { format: { unit: '°C', precision: 0 } } },
 };
@@ -172,10 +225,16 @@ const paths = new Map();
 // The icon's path from the package's SVG file, drawn in the current color (only the path is kept).
 function iconPath(name) {
   if (!paths.has(name)) {
-    paths.set(name, fetch(`${ICONS}${encodeURIComponent(name)}.svg`)
-      .then((r) => (r.ok ? r.text() : ''))
-      .then((text) => new DOMParser().parseFromString(text, 'image/svg+xml').querySelector('path')?.getAttribute('d') ?? '')
-      .catch(() => ''));
+    paths.set(
+      name,
+      fetch(`${ICONS}${encodeURIComponent(name)}.svg`)
+        .then((r) => (r.ok ? r.text() : ''))
+        .then(
+          (text) =>
+            new DOMParser().parseFromString(text, 'image/svg+xml').querySelector('path')?.getAttribute('d') ?? '',
+        )
+        .catch(() => ''),
+    );
   }
   return paths.get(name);
 }

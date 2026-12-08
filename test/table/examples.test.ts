@@ -26,29 +26,50 @@ const read = (path: string): string => readFileSync(new URL(path, ROOT), 'utf8')
 const NOW = Date.parse('2026-12-06T13:45:00Z');
 const CARD = /^type:\s*custom:table-grammar-card\s*$/m;
 
-const examples = readdirSync(new URL('examples/', ROOT)).filter((f) => f.endsWith('.yaml')).sort();
+const examples = readdirSync(new URL('examples/', ROOT))
+  .filter((f) => f.endsWith('.yaml'))
+  .sort();
 // The complete cards of a Markdown file: its ```yaml blocks with the card's type.
-const cardsIn = (file: string): { name: string; yaml: string }[] => [...read(file).matchAll(/^```yaml\n([\s\S]*?)^```/gm)]
-  .map((m, i) => ({ name: `${file}, card ${i + 1}`, yaml: m[1] ?? '' }))
-  .filter((c) => CARD.test(c.yaml));
+const cardsIn = (file: string): { name: string; yaml: string }[] =>
+  [...read(file).matchAll(/^```yaml\n([\s\S]*?)^```/gm)]
+    .map((m, i) => ({ name: `${file}, card ${i + 1}`, yaml: m[1] ?? '' }))
+    .filter((c) => CARD.test(c.yaml));
 const readme = cardsIn('README.md');
 const guide = cardsIn('AI.md');
 const cards = [...examples.map((f) => ({ name: `examples/${f}`, yaml: read(`examples/${f}`) })), ...readme, ...guide];
 
 /** A card's table as the card draws it at NOW: its dataset's rows (list items, statistics, the first forecast). */
-async function drawn(yaml: string, language: string, rows?: [], option: RangeOption | null = null): Promise<{ model: TableModel; rows: number }> {
+async function drawn(
+  yaml: string,
+  language: string,
+  rows?: [],
+  option: RangeOption | null = null,
+): Promise<{ model: TableModel; rows: number }> {
   const spec = parseTableConfig(load(yaml));
   const hass = createFakeHass({ now: NOW, language }) as unknown as Hass;
   // A range button's span and period (core/domain/range.ts), as the card's feed fetches them.
   const config = applyRange(spec.config, option);
   const range = chartWindow(config, NOW);
   const data = await loadDatasets(config.data, range, {
-    source: homeAssistantHistory(hass), entities: homeAssistantEntities(hass), labels: createFormatter(hass.locale),
-    transforms: tanstackTransforms, hass, items: 'all', forecasts: await firstForecasts(hass, config.data),
+    source: homeAssistantHistory(hass),
+    entities: homeAssistantEntities(hass),
+    labels: createFormatter(hass.locale),
+    transforms: tanstackTransforms,
+    hass,
+    items: 'all',
+    forecasts: await firstForecasts(hass, config.data),
   });
   const shown = rows ?? data[spec.dataset] ?? [];
   const model = tableModel({
-    spec, rows: shown, fmt: createFormatter(hass.locale), hass, range, sorting: null, toggled: new Map(), hidden: new Set(), now: NOW,
+    spec,
+    rows: shown,
+    fmt: createFormatter(hass.locale),
+    hass,
+    range,
+    sorting: null,
+    toggled: new Map(),
+    hidden: new Set(),
+    now: NOW,
   });
   return { model, rows: shown.length };
 }
@@ -63,7 +84,11 @@ describe('documented table cards', () => {
   });
 
   it('has an AI guide for the version released, with its option reference and examples', () => {
-    assert.equal(read('AI.md').match(/^For table-grammar-card (\S+?)\.\s/m)?.[1], VERSION, 'AI.md names another version than src/table/names.ts');
+    assert.equal(
+      read('AI.md').match(/^For table-grammar-card (\S+?)\.\s/m)?.[1],
+      VERSION,
+      'AI.md names another version than src/table/names.ts',
+    );
     assert.ok(guide.length >= 4, `only ${guide.length} complete cards in AI.md`);
   });
 
@@ -77,9 +102,16 @@ describe('documented table cards', () => {
         // Every shown column has a label and some text: a field name with a typo would write nothing.
         model.columns.forEach((c, i) => {
           assert.ok(c.label, `${name}: column ${c.id} has no label`);
-          assert.ok(leaves(model).some((r) => r.cells[i]?.text), `${name}: column ${c.id} is empty`);
+          assert.ok(
+            leaves(model).some((r) => r.cells[i]?.text),
+            `${name}: column ${c.id} is empty`,
+          );
         });
-        if (model.footer) assert.ok(model.footer.cells.some((c) => c.text), `${name}: an empty footer`);
+        if (model.footer)
+          assert.ok(
+            model.footer.cells.some((c) => c.text),
+            `${name}: an empty footer`,
+          );
       }
       for (const option of parseTableConfig(load(yaml)).range?.options ?? []) {
         const { model } = await drawn(yaml, 'en', undefined, option);
@@ -90,15 +122,39 @@ describe('documented table cards', () => {
 
   it('writes the bills example in Polish: dates, amounts with grouped thousands, the counts', async () => {
     const { model } = await drawn(read('examples/energy-bills.yaml'), 'pl');
-    assert.deepEqual(model.groups?.map((g) => [g.label, g.count, g.expanded]), [['2026', '12 bills', true], ['2025', '12 bills', false], ['2024', '11 bills', false]]);
-    assert.deepEqual(model.groups?.[0]?.rows[0]?.cells.map((c) => c.text), ['5.12.2026', 'E/2026/11', '308 kWh', '17,08 €', '91,32 €']);
+    assert.deepEqual(
+      model.groups?.map((g) => [g.label, g.count, g.expanded]),
+      [
+        ['2026', '12 bills', true],
+        ['2025', '12 bills', false],
+        ['2024', '11 bills', false],
+      ],
+    );
+    assert.deepEqual(
+      model.groups?.[0]?.rows[0]?.cells.map((c) => c.text),
+      ['5.12.2026', 'E/2026/11', '308 kWh', '17,08 €', '91,32 €'],
+    );
     assert.match(model.footer?.cells[2]?.text ?? '', /^\d{1,2} \d{3} kWh$/);
   });
 
   it('writes monthly statistics newest first, this year’s months without the year, with their totals', async () => {
     const { model } = await drawn(read('examples/energy-per-month.yaml'), 'en');
-    assert.deepEqual(texts(model, 0), ['December', 'November', 'October', 'September', 'August', 'July', 'June', 'May', 'April', 'March', 'February', 'January']);
-    const sum = (column: number): number => texts(model, column).reduce((s, t) => s + Number(t.replace(/[^\d]/g, '')), 0);
+    assert.deepEqual(texts(model, 0), [
+      'December',
+      'November',
+      'October',
+      'September',
+      'August',
+      'July',
+      'June',
+      'May',
+      'April',
+      'March',
+      'February',
+      'January',
+    ]);
+    const sum = (column: number): number =>
+      texts(model, column).reduce((s, t) => s + Number(t.replace(/[^\d]/g, '')), 0);
     assert.equal(model.footer?.label, 'Total');
     // The footer sums the values, the rows round them: at most half a kWh apart per month.
     const used = Number((model.footer?.cells[1]?.text ?? '').replace(/[^\d]/g, ''));
@@ -110,7 +166,10 @@ describe('documented table cards', () => {
     const { model } = await drawn(read('examples/weather-forecast.yaml'), 'en');
     assert.equal(leaves(model).length, 7);
     assert.match(texts(model, 0)[0] ?? '', /^Sun 6 Dec$/);
-    assert.ok(texts(model, 1).every((t) => /^[A-Z][a-z ]+$/.test(t)), texts(model, 1).join(', '));
+    assert.ok(
+      texts(model, 1).every((t) => /^[A-Z][a-z ]+$/.test(t)),
+      texts(model, 1).join(', '),
+    );
     const degrees = (t: string | undefined): number => Number.parseFloat(t ?? '');
     assert.equal(degrees(model.footer?.cells[2]?.text), Math.min(...texts(model, 2).map(degrees)));
     assert.equal(degrees(model.footer?.cells[3]?.text), Math.max(...texts(model, 3).map(degrees)));
@@ -121,15 +180,26 @@ describe('documented table cards', () => {
     const yaml = read('examples/waste-collection.yaml');
     const { model, rows } = await drawn(yaml, 'en');
     assert.ok(rows > 6);
-    assert.deepEqual(leaves(model).map((r) => r.cells.map((c) => c.text)), [
-      ['Mon 7 Dec', 'Mixed waste', 'tomorrow'],
-      ['Tue 8 Dec', 'Glass', 'in 2 days'],
-      ['Thu 10 Dec', 'Plastic and metal', 'in 4 days'],
-      ['Fri 11 Dec', 'Bio waste', 'in 5 days'],
-      ['Wed 16 Dec', 'Paper', 'in 10 days'],
-      ['Thu 17 Dec', 'Plastic and metal', 'in 11 days'],
-    ]);
-    assert.deepEqual(leaves(model).slice(0, 2).map((r) => [r.cells[2]?.strong, r.cells[2]?.color]), [[true, 'warning'], [false, null]]);
+    assert.deepEqual(
+      leaves(model).map((r) => r.cells.map((c) => c.text)),
+      [
+        ['Mon 7 Dec', 'Mixed waste', 'tomorrow'],
+        ['Tue 8 Dec', 'Glass', 'in 2 days'],
+        ['Thu 10 Dec', 'Plastic and metal', 'in 4 days'],
+        ['Fri 11 Dec', 'Bio waste', 'in 5 days'],
+        ['Wed 16 Dec', 'Paper', 'in 10 days'],
+        ['Thu 17 Dec', 'Plastic and metal', 'in 11 days'],
+      ],
+    );
+    assert.deepEqual(
+      leaves(model)
+        .slice(0, 2)
+        .map((r) => [r.cells[2]?.strong, r.cells[2]?.color]),
+      [
+        [true, 'warning'],
+        [false, null],
+      ],
+    );
     const { model: none } = await drawn(yaml, 'en', []);
     assert.equal(none.empty, 'No pickups planned');
   });

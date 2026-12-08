@@ -4,7 +4,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createFormatter } from '../../../src/core/adapters/format.ts';
-import { attributeItems, compileFields, type Item, itemRows, type ItemRowsOptions } from '../../../src/core/domain/lists.ts';
+import {
+  attributeItems,
+  compileFields,
+  type Item,
+  itemRows,
+  type ItemRowsOptions,
+} from '../../../src/core/domain/lists.ts';
 import { sharedDates } from '../../../src/core/domain/rows.ts';
 
 const H = 36e5;
@@ -55,7 +61,22 @@ describe('itemRows', () => {
   it('maps fields first, then derived fields, entity and series, then the other keys unchanged', () => {
     const start = START + 10 * H;
     const [row] = rows([{ start: iso(start), end: iso(start + H), value: 0.25, area: 'PL' }]);
-    assert.deepEqual(Object.keys(row ?? {}), ['t', 'v', 'hour', 'day', 'weekday', 'month', 'year', 'date', 'entity', 'series', 'start', 'end', 'value', 'area']);
+    assert.deepEqual(Object.keys(row ?? {}), [
+      't',
+      'v',
+      'hour',
+      'day',
+      'weekday',
+      'month',
+      'year',
+      'date',
+      'entity',
+      'series',
+      'start',
+      'end',
+      'value',
+      'area',
+    ]);
     assert.ok(row?.['t'] instanceof Date);
     assert.equal((row?.['t'] as Date).getTime(), start);
     assert.equal(row?.['v'], 0.25);
@@ -71,43 +92,89 @@ describe('itemRows', () => {
 
   it('keeps an item key named like a derived field: the item\u2019s own value wins, the derived one fills in without it', () => {
     const start = START + 10 * H;
-    const own = { start: iso(start), value: 1, hour: 'peak', day: 'Mon', weekday: 7, month: '2024-01', year: 2024, date: '2026-12-01' };
+    const own = {
+      start: iso(start),
+      value: 1,
+      hour: 'peak',
+      day: 'Mon',
+      weekday: 7,
+      month: '2024-01',
+      year: 2024,
+      date: '2026-12-01',
+    };
     const [row] = rows([own]);
-    assert.deepEqual(Object.keys(row ?? {}), ['t', 'v', 'hour', 'day', 'weekday', 'month', 'year', 'date', 'entity', 'series', 'start', 'value'], 'in the place of the derived fields');
-    assert.deepEqual(['hour', 'day', 'weekday', 'month', 'year', 'date'].map((k) => row?.[k]), ['peak', 'Mon', 7, '2024-01', 2024, '2026-12-01']);
+    assert.deepEqual(
+      Object.keys(row ?? {}),
+      ['t', 'v', 'hour', 'day', 'weekday', 'month', 'year', 'date', 'entity', 'series', 'start', 'value'],
+      'in the place of the derived fields',
+    );
+    assert.deepEqual(
+      ['hour', 'day', 'weekday', 'month', 'year', 'date'].map((k) => row?.[k]),
+      ['peak', 'Mon', 7, '2024-01', 2024, '2026-12-01'],
+    );
     const [some] = rows([{ start: iso(start), value: 1, month: '2024-01', hour: null }]);
-    assert.deepEqual([some?.['month'], some?.['hour'], some?.['year'], some?.['day']], ['2024-01', null, 2026, '6.12'], 'only the keys the item has');
+    assert.deepEqual(
+      [some?.['month'], some?.['hour'], some?.['year'], some?.['day']],
+      ['2024-01', null, 2026, '6.12'],
+      'only the keys the item has',
+    );
     const [none] = rows([{ start: iso(start), value: 1 }]);
     assert.deepEqual([none?.['month'], none?.['hour']], ['gru 2026', 10]);
     // `fields` still come first, and entity / series are still the card's.
     const fields = compileFields({ t: 'start', v: 'value', month: '= d.month.slice(0, 4)' });
     const [mapped] = rows([{ ...own, entity: 'sensor.other', series: 'Other' }], { fields });
-    assert.deepEqual([mapped?.['month'], mapped?.['year'], mapped?.['entity'], mapped?.['series']], ['2024', 2024, 'sensor.price', 'Price']);
+    assert.deepEqual(
+      [mapped?.['month'], mapped?.['year'], mapped?.['entity'], mapped?.['series']],
+      ['2024', 2024, 'sensor.price', 'Price'],
+    );
     // An object map of objects (tables): the value's own key too.
-    const [entry] = rows(attributeItems({ '2026-11': { month: 'November', net: 1 } }), { fields: compileFields(undefined), bounds: null });
+    const [entry] = rows(attributeItems({ '2026-11': { month: 'November', net: 1 } }), {
+      fields: compileFields(undefined),
+      bounds: null,
+    });
     assert.deepEqual([entry?.['month'], entry?.['year'], entry?.['net']], ['November', 2026, 1]);
   });
 
   it('maps fields by expression over the item, and copied keys never overwrite mapped ones', () => {
-    const fields = compileFields({ t: 'period_start', v: '= d.pv_estimate * 1000', series: "= d.kind ?? 'forecast'", hour: '= 99' });
-    const out = rows([
-      { period_start: iso(START + 12 * H), pv_estimate: 1.5, v: 7, series: 'ignored', kind: 'p50' },
-      { period_start: iso(START + 13 * H), pv_estimate: 0.5 },
-    ], { fields });
-    assert.deepEqual(out.map((r) => [r['v'], r['series'], r['hour']]), [[1500, 'p50', 99], [500, 'forecast', 99]]);
+    const fields = compileFields({
+      t: 'period_start',
+      v: '= d.pv_estimate * 1000',
+      series: "= d.kind ?? 'forecast'",
+      hour: '= 99',
+    });
+    const out = rows(
+      [
+        { period_start: iso(START + 12 * H), pv_estimate: 1.5, v: 7, series: 'ignored', kind: 'p50' },
+        { period_start: iso(START + 13 * H), pv_estimate: 0.5 },
+      ],
+      { fields },
+    );
+    assert.deepEqual(
+      out.map((r) => [r['v'], r['series'], r['hour']]),
+      [
+        [1500, 'p50', 99],
+        [500, 'forecast', 99],
+      ],
+    );
     assert.equal(out[0]?.['pv_estimate'], 1.5);
   });
 
   it('parses t, and start / end when mapped; rows with an invalid time are dropped', () => {
     const fields = compileFields({ t: 'start', start: 'start', end: 'end', v: 'value' });
-    const out = rows([
-      { start: iso(START + H), end: iso(START + 2 * H), value: 1 },
-      { start: 'soon', end: iso(START + 3 * H), value: 2 },
-      { start: iso(START + 3 * H), end: null, value: 3 },
-      { start: (START + 4 * H) / 1000, end: START + 5 * H, value: 4 },
-      { value: 5 },
-    ], { fields });
-    assert.deepEqual(out.map((r) => r['v']), [1, 4]);
+    const out = rows(
+      [
+        { start: iso(START + H), end: iso(START + 2 * H), value: 1 },
+        { start: 'soon', end: iso(START + 3 * H), value: 2 },
+        { start: iso(START + 3 * H), end: null, value: 3 },
+        { start: (START + 4 * H) / 1000, end: START + 5 * H, value: 4 },
+        { value: 5 },
+      ],
+      { fields },
+    );
+    assert.deepEqual(
+      out.map((r) => r['v']),
+      [1, 4],
+    );
     assert.ok(out.every((r) => r['start'] instanceof Date && r['end'] instanceof Date));
     assert.equal((out[1]?.['end'] as Date).getTime(), START + 5 * H);
   });
@@ -115,39 +182,87 @@ describe('itemRows', () => {
   it('reads an object map, the item `t` without a mapping, and local times without offset', () => {
     const map = attributeItems({ '2026-12-06T10:00:00+01:00': 512, nonsense: 1, '2026-12-07': 498 });
     const out = rows(map, { fields: compileFields(undefined) });
-    assert.deepEqual(out.map((r) => [(r['t'] as Date).getTime(), r['v']]), [[Date.UTC(2026, 11, 6, 9), 512], [local(2026, 11, 7), 498]]);
-    const naive = rows([{ dtime: '2026-12-06 00:15:00', price: 776.43 }], { fields: compileFields({ t: 'dtime', v: 'price' }) });
+    assert.deepEqual(
+      out.map((r) => [(r['t'] as Date).getTime(), r['v']]),
+      [
+        [Date.UTC(2026, 11, 6, 9), 512],
+        [local(2026, 11, 7), 498],
+      ],
+    );
+    const naive = rows([{ dtime: '2026-12-06 00:15:00', price: 776.43 }], {
+      fields: compileFields({ t: 'dtime', v: 'price' }),
+    });
     assert.equal((naive[0]?.['t'] as Date).getTime(), local(2026, 11, 6, 0, 15));
     assert.equal(naive[0]?.['dtime'], '2026-12-06 00:15:00');
   });
 
   it('keeps rows in the window, future ones too, and intervals that overlap it', () => {
-    const items = [-2, -1, 0, 10, 47, 48, 49].map((h) => ({ start: iso(START + h * H), end: iso(START + (h + 1) * H), value: h }));
-    assert.deepEqual(rows(items).map((r) => r['v']), [0, 10, 47], 'by t in [start, end): an item at the end is the next window');
-    assert.deepEqual(rows(items, { bounds: { ...WINDOW, includeEnd: true } }).map((r) => r['v']), [0, 10, 47, 48], 'end included');
+    const items = [-2, -1, 0, 10, 47, 48, 49].map((h) => ({
+      start: iso(START + h * H),
+      end: iso(START + (h + 1) * H),
+      value: h,
+    }));
+    assert.deepEqual(
+      rows(items).map((r) => r['v']),
+      [0, 10, 47],
+      'by t in [start, end): an item at the end is the next window',
+    );
+    assert.deepEqual(
+      rows(items, { bounds: { ...WINDOW, includeEnd: true } }).map((r) => r['v']),
+      [0, 10, 47, 48],
+      'end included',
+    );
     const intervals = compileFields({ t: 'start', start: 'start', end: 'end', v: 'value' });
-    assert.deepEqual(rows(items, { fields: intervals }).map((r) => r['v']), [0, 10, 47], '[start, end) overlaps the window');
+    assert.deepEqual(
+      rows(items, { fields: intervals }).map((r) => r['v']),
+      [0, 10, 47],
+      '[start, end) overlaps the window',
+    );
     const halfHour = { start: START - H / 2, end: START + 47.5 * H, toAxis: same };
-    assert.deepEqual(rows(items, { fields: intervals, bounds: halfHour }).map((r) => r['v']), [-1, 0, 10, 47]);
+    assert.deepEqual(
+      rows(items, { fields: intervals, bounds: halfHour }).map((r) => r['v']),
+      [-1, 0, 10, 47],
+    );
   });
 
   it('maps recorded times onto the axis (a dataset offset) and sorts by t', () => {
-    const items = [{ start: iso(START - 23 * H), value: 2 }, { start: iso(START - 24 * H), value: 1 }];
+    const items = [
+      { start: iso(START - 23 * H), value: 2 },
+      { start: iso(START - 24 * H), value: 1 },
+    ];
     const out = rows(items, { bounds: { ...WINDOW, toAxis: (t) => t + 24 * H } });
-    assert.deepEqual(out.map((r) => [((r['t'] as Date).getTime() - START) / H, r['v']]), [[0, 1], [1, 2]]);
+    assert.deepEqual(
+      out.map((r) => [((r['t'] as Date).getTime() - START) / H, r['v']]),
+      [
+        [0, 1],
+        [1, 2],
+      ],
+    );
   });
 
   it('turns v into a number or a gap, and applies the transform to it', () => {
     const items = ['0.25', 'n/a', null, 3].map((value, h) => ({ start: iso(START + h * H), value }));
-    assert.deepEqual(rows(items).map((r) => r['v']), [0.25, null, null, 3]);
+    assert.deepEqual(
+      rows(items).map((r) => r['v']),
+      [0.25, null, null, 3],
+    );
     const transformed = rows(items, { transform: (v) => (v > 1 ? null : v * 100) });
-    assert.deepEqual(transformed.map((r) => r['v']), [25, null, null, null]);
+    assert.deepEqual(
+      transformed.map((r) => r['v']),
+      [25, null, null, null],
+    );
     // A copied `v` (an object map) is a value too.
-    const map = rows(attributeItems({ [iso(START)]: '2' }), { fields: compileFields(undefined), transform: (v) => v * 10 });
+    const map = rows(attributeItems({ [iso(START)]: '2' }), {
+      fields: compileFields(undefined),
+      transform: (v) => v * 10,
+    });
     assert.equal(map[0]?.['v'], 20);
     // No `v` unless mapped or in the item.
     assert.equal(Object.hasOwn(rows([{ start: iso(START) }])[0] ?? {}, 'v'), true);
-    assert.equal(Object.hasOwn(rows([{ start: iso(START) }], { fields: compileFields({ t: 'start' }) })[0] ?? {}, 'v'), false);
+    assert.equal(
+      Object.hasOwn(rows([{ start: iso(START) }], { fields: compileFields({ t: 'start' }) })[0] ?? {}, 'v'),
+      false,
+    );
   });
 
   it('shares Date objects across rows and keeps keys from data off the prototype', () => {
@@ -163,7 +278,10 @@ describe('itemRows', () => {
 
   it('reads the quarter hours of a 25-hour day in order (local times without offset)', () => {
     // 2026-10-25 (EU) and 2026-11-01 (US): 100 quarter hours in a zone that changes then.
-    for (const [y, m, d] of [[2026, 9, 25], [2026, 10, 1]] as const) {
+    for (const [y, m, d] of [
+      [2026, 9, 25],
+      [2026, 10, 1],
+    ] as const) {
       const pad = (n: number): string => String(n).padStart(2, '0');
       const instants: number[] = [];
       for (let t = local(y, m, d); t < local(y, m, d + 1); t += H / 4) instants.push(t);
@@ -171,9 +289,18 @@ describe('itemRows', () => {
         const x = new Date(t);
         return { dtime: `${y}-${pad(m + 1)}-${pad(d)} ${pad(x.getHours())}:${pad(x.getMinutes())}:00`, price: i };
       });
-      const out = rows(items, { fields: compileFields({ t: 'dtime', v: 'price' }), bounds: { start: local(y, m, d), end: local(y, m, d + 1), toAxis: same } });
-      assert.deepEqual(out.map((r) => (r['t'] as Date).getTime()), instants);
-      assert.deepEqual(out.map((r) => r['v']), instants.map((_, i) => i));
+      const out = rows(items, {
+        fields: compileFields({ t: 'dtime', v: 'price' }),
+        bounds: { start: local(y, m, d), end: local(y, m, d + 1), toAxis: same },
+      });
+      assert.deepEqual(
+        out.map((r) => (r['t'] as Date).getTime()),
+        instants,
+      );
+      assert.deepEqual(
+        out.map((r) => r['v']),
+        instants.map((_, i) => i),
+      );
     }
   });
   it('without a window, keeps every item in list order, with t null when it has no valid time', () => {
@@ -184,33 +311,73 @@ describe('itemRows', () => {
       { start: 'soon', value: 4 },
     ];
     const out = rows(items, { bounds: null });
-    assert.deepEqual(out.map((r) => r['v']), [3, 1, 2, 4], 'list order, nothing dropped');
-    assert.deepEqual(out.map((r) => (r['t'] instanceof Date ? r['t'].getTime() : r['t'])), [START + 72 * H, null, START - 72 * H, null]);
+    assert.deepEqual(
+      out.map((r) => r['v']),
+      [3, 1, 2, 4],
+      'list order, nothing dropped',
+    );
+    assert.deepEqual(
+      out.map((r) => (r['t'] instanceof Date ? r['t'].getTime() : r['t'])),
+      [START + 72 * H, null, START - 72 * H, null],
+    );
     assert.equal(out[0]?.['day'], '9.12', 'derived fields from a valid time');
     assert.equal(Object.hasOwn(out[1] ?? {}, 'day'), false, 'none without one');
     assert.deepEqual([out[1]?.['name'], out[1]?.['entity'], out[1]?.['series']], ['no time', 'sensor.price', 'Price']);
-    const intervals = rows([{ start: 'x', end: iso(START), value: 5 }], { bounds: null, fields: compileFields({ start: 'start', end: 'end', v: 'value' }) });
+    const intervals = rows([{ start: 'x', end: iso(START), value: 5 }], {
+      bounds: null,
+      fields: compileFields({ start: 'start', end: 'end', v: 'value' }),
+    });
     assert.deepEqual([intervals[0]?.['start'], (intervals[0]?.['end'] as Date).getTime()], [null, START]);
   });
 
   it('reads an object map of objects: month keys as t, the value fields beside it', () => {
     const map = attributeItems({ '2026-11': { net: 120, gross: 147.6 }, '2026-10': { net: 100, gross: 123 } });
     const out = rows(map, { fields: compileFields(undefined), bounds: null });
-    assert.deepEqual(out.map((r) => [(r['t'] as Date).getTime(), r['gross'], r['v']]), [[local(2026, 10, 1), 147.6, null], [local(2026, 9, 1), 123, null]]);
+    assert.deepEqual(
+      out.map((r) => [(r['t'] as Date).getTime(), r['gross'], r['v']]),
+      [
+        [local(2026, 10, 1), 147.6, null],
+        [local(2026, 9, 1), 123, null],
+      ],
+    );
     assert.equal(out[0]?.['year'], 2026);
   });
 
   it('keeps the key of an object map entry and a text value as it is (tables); in a window rows are as they were', () => {
     const map = attributeItems({ Paper: '2026-12-09', Glass: 'next week', Bio: '3', '2026-12-07': 498 });
     const out = rows(map, { fields: compileFields(undefined), bounds: null, transform: (v) => v * 10 });
-    assert.deepEqual(out.map((r) => [r['key'], r['t'] instanceof Date ? r['t'].getTime() : r['t'], r['v']]), [
-      ['Paper', null, '2026-12-09'], ['Glass', null, 'next week'], ['Bio', null, 30], ['2026-12-07', local(2026, 11, 7), 4980],
-    ], 'a number is a value (transformed), a text stays text');
-    const windowed = rows(attributeItems({ [iso(START)]: 'high', Paper: '2026-12-09' }), { fields: compileFields(undefined) });
-    assert.deepEqual(windowed.map((r) => [Object.hasOwn(r, 'key'), r['v']]), [[false, null]], 'no key, v a number or a gap');
+    assert.deepEqual(
+      out.map((r) => [r['key'], r['t'] instanceof Date ? r['t'].getTime() : r['t'], r['v']]),
+      [
+        ['Paper', null, '2026-12-09'],
+        ['Glass', null, 'next week'],
+        ['Bio', null, 30],
+        ['2026-12-07', local(2026, 11, 7), 4980],
+      ],
+      'a number is a value (transformed), a text stays text',
+    );
+    const windowed = rows(attributeItems({ [iso(START)]: 'high', Paper: '2026-12-09' }), {
+      fields: compileFields(undefined),
+    });
+    assert.deepEqual(
+      windowed.map((r) => [Object.hasOwn(r, 'key'), r['v']]),
+      [[false, null]],
+      'no key, v a number or a gap',
+    );
     const list = rows([{ start: iso(START), value: 'high' }], { bounds: null });
-    assert.deepEqual([Object.hasOwn(list[0] ?? {}, 'key'), list[0]?.['v']], [false, null], 'a list item is not a map entry');
-    const named = rows(attributeItems({ Paper: { key: 'own', day: 'Mon' } }), { fields: compileFields(undefined), bounds: null });
-    assert.deepEqual([named[0]?.['key'], named[0]?.['day'], named[0]?.['v']], ['Paper', 'Mon', null], 'the entry\u2019s key first; an object value is not v');
+    assert.deepEqual(
+      [Object.hasOwn(list[0] ?? {}, 'key'), list[0]?.['v']],
+      [false, null],
+      'a list item is not a map entry',
+    );
+    const named = rows(attributeItems({ Paper: { key: 'own', day: 'Mon' } }), {
+      fields: compileFields(undefined),
+      bounds: null,
+    });
+    assert.deepEqual(
+      [named[0]?.['key'], named[0]?.['day'], named[0]?.['v']],
+      ['Paper', 'Mon', null],
+      'the entry\u2019s key first; an object value is not v',
+    );
   });
 });

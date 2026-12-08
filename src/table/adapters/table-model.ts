@@ -20,16 +20,38 @@
 //   expanding and visibility features have nothing to add.
 
 import {
-  aggregationFn_count, aggregationFn_max, aggregationFn_mean, aggregationFn_min, aggregationFn_sum, columnGroupingFeature,
-  constructAggregationFn, constructSortFn, constructTable, createColumnHelper, createGroupedRowModel, createSortedRowModel,
-  rowAggregationFeature, rowSortingFeature, sortFn_basic, sortFn_datetime, tableFeatures,
+  aggregationFn_count,
+  aggregationFn_max,
+  aggregationFn_mean,
+  aggregationFn_min,
+  aggregationFn_sum,
+  columnGroupingFeature,
+  constructAggregationFn,
+  constructSortFn,
+  constructTable,
+  createColumnHelper,
+  createGroupedRowModel,
+  createSortedRowModel,
+  rowAggregationFeature,
+  rowSortingFeature,
+  sortFn_basic,
+  sortFn_datetime,
+  tableFeatures,
 } from '@tanstack/table-core';
 import { storeReactivityBindings } from '@tanstack/table-core/store-reactivity-bindings';
 import type { Formatter } from '../../core/adapters/format.ts';
 import type { Row } from '../../core/domain/rows.ts';
 import type { ChartWindow } from '../../core/domain/time.ts';
 import {
-  aggregateText, cellAlign, type CellContext, cellText, cellValue, groupText, isEmpty, type ValueKind, valueKind,
+  aggregateText,
+  cellAlign,
+  type CellContext,
+  cellText,
+  cellValue,
+  groupText,
+  isEmpty,
+  type ValueKind,
+  valueKind,
 } from '../domain/cells.ts';
 import type { AggregateName, Align, Column, SortKey, TableSpec } from '../domain/config.ts';
 import { pluralForm, textsFor } from './texts.ts';
@@ -122,7 +144,10 @@ const NO_VALUE = '\u2014';
 // TanStack's sum counts a value that is not a number as 0, so a sum of no numbers would read "0,00 zł" where a mean
 // of none is empty: none is undefined here too.
 const sumOfNumbers = constructAggregationFn({
-  aggregate: (context) => (context.rows.some((r) => typeof context.getValue(r) === 'number') ? aggregationFn_sum.aggregate(context) : undefined),
+  aggregate: (context) =>
+    context.rows.some((r) => typeof context.getValue(r) === 'number')
+      ? aggregationFn_sum.aggregate(context)
+      : undefined,
 });
 
 // The key a row's value groups by (TanStack groups by its text, and its group row id is "column:key"): no value is
@@ -130,7 +155,7 @@ const sumOfNumbers = constructAggregationFn({
 const groupKey = (v: unknown): string => {
   if (isEmpty(v)) return '';
   if (v instanceof Date) return v.toISOString();
-  return typeof v === 'object' && v !== null ? JSON.stringify(v) ?? '' : String(v);
+  return typeof v === 'object' && v !== null ? (JSON.stringify(v) ?? '') : String(v);
 };
 
 // The features, per language (the text sort's collator).
@@ -147,7 +172,13 @@ function makeFeatures(language: string) {
     },
     rowAggregationFeature,
     // `count` is the number of rows, whatever their values (empty ones too): "12 bills" counts bills.
-    aggregationFns: { sum: sumOfNumbers, mean: aggregationFn_mean, count: aggregationFn_count, min: aggregationFn_min, max: aggregationFn_max },
+    aggregationFns: {
+      sum: sumOfNumbers,
+      mean: aggregationFn_mean,
+      count: aggregationFn_count,
+      min: aggregationFn_min,
+      max: aggregationFn_max,
+    },
     columnGroupingFeature,
     groupedRowModel: createGroupedRowModel(),
   });
@@ -163,7 +194,11 @@ function featuresFor(language: string): Features {
   return features;
 }
 
-const SORT_FN: Readonly<Record<ValueKind, 'basic' | 'datetime' | 'text'>> = { number: 'basic', date: 'datetime', text: 'text' };
+const SORT_FN: Readonly<Record<ValueKind, 'basic' | 'datetime' | 'text'>> = {
+  number: 'basic',
+  date: 'datetime',
+  text: 'text',
+};
 
 /** The table of `input.rows` as the card shows it (see the top of this file). */
 export function tableModel(input: ModelInput): TableModel {
@@ -171,37 +206,55 @@ export function tableModel(input: ModelInput): TableModel {
   const scope = { hass: input.hass, range: input.range };
   // What a column holds is decided on all its values as the rows give them; then each value is read as that.
   const raws = input.rows.map((row) => spec.columns.map((c) => c.read(row, scope)));
-  const kinds: ValueKind[] = spec.columns.map((c, i) => valueKind(c, raws.map((r) => r[i])));
-  const records: Entry[] = input.rows.map((row, n) => ({ row, values: kinds.map((kind, i) => cellValue(kind, raws[n]?.[i])) }));
+  const kinds: ValueKind[] = spec.columns.map((c, i) =>
+    valueKind(
+      c,
+      raws.map((r) => r[i]),
+    ),
+  );
+  const records: Entry[] = input.rows.map((row, n) => ({
+    row,
+    values: kinds.map((kind, i) => cellValue(kind, raws[n]?.[i])),
+  }));
   const features = featuresFor(fmt.language);
   const h = createColumnHelper<Features, Entry>();
-  const defs = h.columns(spec.columns.map((c, i) => h.accessor((r: Entry) => r.values[i], {
-    id: c.id,
-    sortFn: SORT_FN[kinds[i] ?? 'text'],
-    sortUndefined: 'last',
-    // Given as undefined without an aggregate: left out, TanStack would sum every number column ("auto").
-    aggregationFn: c.aggregate ?? undefined,
-    getGroupingValue: (r: Entry) => groupKey(r.values[i]),
-  })));
+  const defs = h.columns(
+    spec.columns.map((c, i) =>
+      h.accessor((r: Entry) => r.values[i], {
+        id: c.id,
+        sortFn: SORT_FN[kinds[i] ?? 'text'],
+        sortUndefined: 'last',
+        // Given as undefined without an aggregate: left out, TanStack would sum every number column ("auto").
+        aggregationFn: c.aggregate ?? undefined,
+        getGroupingValue: (r: Entry) => groupKey(r.values[i]),
+      }),
+    ),
+  );
   const sorted = (data: readonly Entry[], sorting: readonly SortKey[]): Entry[] => {
     if (!sorting.length) return [...data];
-    const table = constructTable({ features, columns: defs, data: [...data], state: { sorting: sorting.map((s) => ({ ...s })) } });
+    const table = constructTable({
+      features,
+      columns: defs,
+      data: [...data],
+      state: { sorting: sorting.map((s) => ({ ...s })) },
+    });
     return table.getSortedRowModel().rows.map((r) => r.original);
   };
   const limited = spec.limit === null ? records : sorted(records, spec.sort).slice(0, spec.limit);
   const sorting = input.sorting ?? spec.sort;
   const group = spec.group;
-  const grouped = (order: readonly SortKey[]) => constructTable({
-    features,
-    columns: defs,
-    // In that order already: groups come in the order of their first row.
-    data: sorted(limited, order),
-    state: {
-      sorting: order.map((s) => ({ ...s })),
-      grouping: group ? [group.id] : [],
-    },
-    groupedColumnMode: false,
-  });
+  const grouped = (order: readonly SortKey[]) =>
+    constructTable({
+      features,
+      columns: defs,
+      // In that order already: groups come in the order of their first row.
+      data: sorted(limited, order),
+      state: {
+        sorting: order.map((s) => ({ ...s })),
+        grouping: group ? [group.id] : [],
+      },
+      groupedColumnMode: false,
+    });
   const table = grouped(sorting);
 
   const shown = spec.columns.map((c, i) => ({ c, i })).filter(({ c }) => !c.key);
@@ -228,10 +281,11 @@ export function tableModel(input: ModelInput): TableModel {
       return cell(c, () => cellText(c, v, ctx(record.row)), v, record.row);
     }),
   });
-  const aggregates = (value: (c: Column) => unknown): ModelCell[] => shown.map(({ c }) => {
-    const aggregate = c.aggregate;
-    return aggregate ? cell(c, () => aggregateText(c, aggregate, value(c), ctx(null)), undefined, null) : EMPTY_CELL;
-  });
+  const aggregates = (value: (c: Column) => unknown): ModelCell[] =>
+    shown.map(({ c }) => {
+      const aggregate = c.aggregate;
+      return aggregate ? cell(c, () => aggregateText(c, aggregate, value(c), ctx(null)), undefined, null) : EMPTY_CELL;
+    });
 
   const language = fmt.language;
   const groups: ModelGroup[] = [];
@@ -241,7 +295,10 @@ export function tableModel(input: ModelInput): TableModel {
     const forms = group.count === 'default' ? textsFor(language).rows : group.count;
     const isGroup = (r: { getIsGrouped(): boolean }): boolean => r.getIsGrouped();
     // The first group in the order of the config's sort, whatever the user's.
-    const first = group.open === 'first' ? (input.sorting ? grouped(spec.sort) : table).getRowModel().rows.find(isGroup)?.id : undefined;
+    const first =
+      group.open === 'first'
+        ? (input.sorting ? grouped(spec.sort) : table).getRowModel().rows.find(isGroup)?.id
+        : undefined;
     for (const r of table.getRowModel().rows) {
       if (!isGroup(r)) continue;
       const open = group.open === 'all' || r.id === first;
@@ -274,15 +331,19 @@ export function tableModel(input: ModelInput): TableModel {
     aggregate: c.aggregate,
   }));
   const texts = textsFor(language);
-  const footer = spec.footer !== null && limited.length
-    ? { label: spec.footer === true ? texts.total : spec.footer, cells: aggregates((c) => table.getColumn(c.id)?.getAggregationValue()) }
-    : null;
+  const footer =
+    spec.footer !== null && limited.length
+      ? {
+          label: spec.footer === true ? texts.total : spec.footer,
+          cells: aggregates((c) => table.getColumn(c.id)?.getAggregationValue()),
+        }
+      : null;
   return {
     columns,
     groups: group ? groups : null,
     rows,
     footer,
-    empty: limited.length ? null : spec.empty ?? texts.empty,
+    empty: limited.length ? null : (spec.empty ?? texts.empty),
     size: limited.length,
     problem,
   };

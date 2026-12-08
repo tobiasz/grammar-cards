@@ -4,7 +4,12 @@
 
 import * as tc from '@tanstack/charts';
 import type {
-  ChartColorOptions, ChartColorScale, ChartKey, ColorLegendIndicatorRenderContext, ColorLegendOptions, SceneNode,
+  ChartColorOptions,
+  ChartColorScale,
+  ChartKey,
+  ColorLegendIndicatorRenderContext,
+  ColorLegendOptions,
+  SceneNode,
 } from '@tanstack/charts';
 import { type ColorConfig, type LegendConfig, legendToggle } from '../../domain/config.ts';
 import { isExpression } from '../../../core/domain/expression.ts';
@@ -84,11 +89,27 @@ function strokeItems(strokes: ReadonlyMap<string, LineStroke>): ColorLegendOptio
         const { x, y, width, height } = c.bounds;
         const stroke = strokes.get(String(value));
         if (!stroke) {
-          return { kind: 'dot', key: `legend-dot:${String(value)}`, x: x + width / 2, y: y + height / 2, radius: Math.min(width, height) / 2, style: { fill: c.color } };
+          return {
+            kind: 'dot',
+            key: `legend-dot:${String(value)}`,
+            x: x + width / 2,
+            y: y + height / 2,
+            radius: Math.min(width, height) / 2,
+            style: { fill: c.color },
+          };
         }
         return {
-          kind: 'rule', key: `legend-line:${String(value)}`, x1: x, x2: x + width, y1: y + height / 2, y2: y + height / 2,
-          style: { stroke: c.color, strokeWidth: Math.min(3, stroke.width ?? 2), ...(stroke.dash ? { strokeDasharray: stroke.dash } : {}) },
+          kind: 'rule',
+          key: `legend-line:${String(value)}`,
+          x1: x,
+          x2: x + width,
+          y1: y + height / 2,
+          y2: y + height / 2,
+          style: {
+            stroke: c.color,
+            strokeWidth: Math.min(3, stroke.width ?? 2),
+            ...(stroke.dash ? { strokeDasharray: stroke.dash } : {}),
+          },
         };
       },
     },
@@ -107,11 +128,17 @@ export interface LegendBuild {
  * The color options of the chart spec; `strokes` (legendStrokes) of its line marks. With `legend.toggle` the legend
  * is the card's buttons (legend.ts); while a series is hidden the domain keeps it, so no color moves.
  */
-export function colorOptions(ctx: CardContext, k: ColorConfig, strokes: ReadonlyMap<string, LineStroke> = new Map(), build?: LegendBuild): ChartColorOptions {
+export function colorOptions(
+  ctx: CardContext,
+  k: ColorConfig,
+  strokes: ReadonlyMap<string, LineStroke> = new Map(),
+  build?: LegendBuild,
+): ChartColorOptions {
   const out: ChartColorOptions = {};
   const continuous = k.type === 'continuous' || k.type === 'sequential';
   // A continuous domain is numeric: [min, max].
-  if (continuous) out.resolver = continuousColor(k.range || DEFAULT_CONTINUOUS_RANGE, k.domain as readonly number[] | undefined);
+  if (continuous)
+    out.resolver = continuousColor(k.range || DEFAULT_CONTINUOUS_RANGE, k.domain as readonly number[] | undefined);
   else {
     if (k.domain) out.domain = k.domain;
     if (k.range) out.range = k.range;
@@ -121,7 +148,9 @@ export function colorOptions(ctx: CardContext, k: ColorConfig, strokes: Readonly
     const format = formatOf(ctx, yaml.format, undefined) || ((v: unknown) => ctx.num(v, k.precision ?? 1));
     const legend = asTanStackOptions<ColorLegendOptions>({ ...yaml, format });
     const dashed = [...strokes.values()].some((s) => s.dash);
-    out.legend = continuous ? tc.colorGradientLegend(legend) : tc.colorLegend(dashed ? { ...legend, items: strokeItems(strokes) } : legend);
+    out.legend = continuous
+      ? tc.colorGradientLegend(legend)
+      : tc.colorLegend(dashed ? { ...legend, items: strokeItems(strokes) } : legend);
     if (!continuous && build && legendToggle(ctx.config)) {
       const hidden = ctx.view.hidden ?? new Set<string>();
       const texts = textsFor(ctx.fmt.language);

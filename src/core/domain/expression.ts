@@ -37,7 +37,11 @@ export function expressionCode(text: unknown): string {
 }
 
 // The one place that turns dashboard text into code. A syntax error says which snippet: `${source}: ${message}`.
-function compile<Args extends unknown[]>(params: readonly string[], body: string, source: string): (...args: Args) => unknown {
+function compile<Args extends unknown[]>(
+  params: readonly string[],
+  body: string,
+  source: string,
+): (...args: Args) => unknown {
   try {
     // oxlint-disable-next-line typescript/no-implied-eval -- dashboard expressions are JavaScript by design
     return new Function(...params, body) as (...args: Args) => unknown;
@@ -75,14 +79,28 @@ export interface TransformRow {
 }
 
 /** Data `transform`: a value `v` → the value drawn (null: a gap); `row`, `hass` and `range` in scope. */
-export function compileValueTransform(text: unknown, scope: ExpressionScope = NO_SCOPE): (v: number, row: TransformRow) => unknown {
-  const f = compileExpression<[v: number, row: TransformRow, hass: unknown, range: unknown]>(text, ['v', 'row', 'hass', 'range'], 'transform');
+export function compileValueTransform(
+  text: unknown,
+  scope: ExpressionScope = NO_SCOPE,
+): (v: number, row: TransformRow) => unknown {
+  const f = compileExpression<[v: number, row: TransformRow, hass: unknown, range: unknown]>(
+    text,
+    ['v', 'row', 'hass', 'range'],
+    'transform',
+  );
   return (v, row) => f(v, row, scope.hass, scope.range);
 }
 
 /** Data `filter`: false for rows to drop; `d` is the row, `v` its value; `hass` and `range` in scope. */
-export function compileRowFilter(text: unknown, scope: ExpressionScope = NO_SCOPE): (d: unknown, v: unknown) => unknown {
-  const f = compileExpression<[d: unknown, v: unknown, hass: unknown, range: unknown]>(text, ['d', 'v', 'hass', 'range'], 'filter');
+export function compileRowFilter(
+  text: unknown,
+  scope: ExpressionScope = NO_SCOPE,
+): (d: unknown, v: unknown) => unknown {
+  const f = compileExpression<[d: unknown, v: unknown, hass: unknown, range: unknown]>(
+    text,
+    ['d', 'v', 'hass', 'range'],
+    'filter',
+  );
   return (d, v) => f(d, v, scope.hass, scope.range);
 }
 
@@ -143,6 +161,9 @@ export function compileChartExpression<Args extends unknown[]>(
 }
 
 /** A function body (the `definition` escape hatch) with `names` destructured from its one argument. */
-export function compileFunctionBody<Api extends object>(body: unknown, names: readonly (keyof Api & string)[]): (api: Api) => unknown {
+export function compileFunctionBody<Api extends object>(
+  body: unknown,
+  names: readonly (keyof Api & string)[],
+): (api: Api) => unknown {
   return compile<[api: Api]>(['api'], `const {${names.join(', ')}} = api;\n${String(body)}`, 'definition');
 }

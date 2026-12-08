@@ -140,7 +140,9 @@ async function main() {
   }
   const results = await Promise.all(waits);
   const bad = results.filter((ok) => !ok).length;
-  status.textContent = bad ? `${bad} of ${results.length} cards failed, see the console.` : `${results.length} cards drawn.`;
+  status.textContent = bad
+    ? `${bad} of ${results.length} cards failed, see the console.`
+    : `${results.length} cards drawn.`;
   document.documentElement.dataset.ready = 'true';
 }
 

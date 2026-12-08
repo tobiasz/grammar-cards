@@ -24,17 +24,25 @@ function cellLabel(ctx: CardContext, label: FacetConfig['label']): boolean | ((k
 // The color options of the cells and of the chart around them. A cell's own domain would be its rows' series only
 // (every cell of a facet by series would get the first color), so every cell colors with the whole dataset's values;
 // the legend is drawn once around the cells (TanStack does not share outer axes between cells with a legend).
-function facetColors(ctx: CardContext, color: ChartColorOptions | undefined, values: readonly ChartKey[]): { cell?: ChartColorOptions; outer?: ChartColorOptions } {
+function facetColors(
+  ctx: CardContext,
+  color: ChartColorOptions | undefined,
+  values: readonly ChartKey[],
+): { cell?: ChartColorOptions; outer?: ChartColorOptions } {
   if (!color) return {};
   const k = ctx.config.color;
   const categorical = k?.type !== 'continuous' && k?.type !== 'sequential';
-  const scale: ChartColorOptions = categorical && !color.domain && values.length ? { ...color, domain: values } : { ...color };
+  const scale: ChartColorOptions =
+    categorical && !color.domain && values.length ? { ...color, domain: values } : { ...color };
   const { legend, ...cell } = scale;
   return { cell, outer: legend ? scale : undefined };
 }
 
 // The chart around the cells has no margin, except on the legend's side: TanStack makes room for the legend there.
-function outerMargin(ctx: CardContext, legend: boolean): number | Partial<Record<'top' | 'right' | 'bottom' | 'left', number>> {
+function outerMargin(
+  ctx: CardContext,
+  legend: boolean,
+): number | Partial<Record<'top' | 'right' | 'bottom' | 'left', number>> {
   if (!legend) return 0;
   const yaml = ctx.config.color?.legend;
   const side = typeof yaml === 'object' && yaml['placement'] === 'bottom' ? 'bottom' : 'top';
@@ -42,7 +50,10 @@ function outerMargin(ctx: CardContext, legend: boolean): number | Partial<Record
 }
 
 /** The facet chart, the marks its tooltip describes and how they highlight. */
-export function facetChart(ctx: CardContext, f: FacetConfig): { definition: CardDefinition; marks: TooltipMarks; highlight: HighlightPlan | null } {
+export function facetChart(
+  ctx: CardContext,
+  f: FacetConfig,
+): { definition: CardDefinition; marks: TooltipMarks; highlight: HighlightPlan | null } {
   const key = String(f.data ?? defaultDataset(ctx.config));
   const rows: readonly Row[] = ownValue(ctx.data, key) || [];
   // A field name or an "=" expression, as in mark channels.

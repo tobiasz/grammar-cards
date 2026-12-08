@@ -32,8 +32,11 @@ const TEXTS: Readonly<Record<string, Texts>> = { en, pl };
 
 /** The texts of a language ("pl", "pl-PL"); English for a language without its own. */
 export function textsFor(language: string | undefined): Texts {
-  const base = String(language ?? '').toLowerCase().split(/[-_]/)[0] ?? '';
-  return Object.hasOwn(TEXTS, base) ? TEXTS[base] ?? en : en;
+  const base =
+    String(language ?? '')
+      .toLowerCase()
+      .split(/[-_]/)[0] ?? '';
+  return Object.hasOwn(TEXTS, base) ? (TEXTS[base] ?? en) : en;
 }
 
 const rules = new Map<string, Intl.PluralRules>();

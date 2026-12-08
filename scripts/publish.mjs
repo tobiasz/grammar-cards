@@ -28,8 +28,10 @@ const dry = args.includes('--dry-run');
 const notesIndex = args.indexOf('--release');
 const notes = notesIndex >= 0 ? args[notesIndex + 1] : undefined;
 const config = CARDS[card];
-if (!config || docs === (notesIndex >= 0) || (notesIndex >= 0 && !notes)) {
-  console.error(`usage: node scripts/publish.mjs <${Object.keys(CARDS).join('|')}> (--docs | --release <notes.md>) [--dry-run]`);
+if (!config || docs === notesIndex >= 0 || (notesIndex >= 0 && !notes)) {
+  console.error(
+    `usage: node scripts/publish.mjs <${Object.keys(CARDS).join('|')}> (--docs | --release <notes.md>) [--dry-run]`,
+  );
   process.exit(2);
 }
 
@@ -42,10 +44,11 @@ const fail = (message) => {
   console.error(`publish: ${message}`);
   process.exit(1);
 };
-const files = (dir, base = dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-  const path = join(dir, e.name);
-  return e.isDirectory() ? files(path, base) : [relative(base, path)];
-});
+const files = (dir, base = dir) =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const path = join(dir, e.name);
+    return e.isDirectory() ? files(path, base) : [relative(base, path)];
+  });
 
 // --- This repository --------------------------------------------------------------------------------------------
 const source = join(root, 'hacs', card);
@@ -72,7 +75,8 @@ if (existsSync(target)) {
   if (run('git', ['status', '--porcelain'], target)) fail(`uncommitted changes in ${target}`);
   step('git', ['pull', '-q', '--ff-only'], target);
 }
-if (notes && existsSync(target) && run('git', ['tag', '--list', `v${version}`], target)) fail(`v${version} is already released`);
+if (notes && existsSync(target) && run('git', ['tag', '--list', `v${version}`], target))
+  fail(`v${version} is already released`);
 
 // Everything of hacs/<card>/ and the license; files the source no longer has are removed (outside KEEP).
 const wanted = new Map(files(source).map((f) => [f, join(source, f)]));
@@ -106,8 +110,20 @@ if (!run('git', ['status', '--porcelain'], target)) {
 if (notes) {
   step('git', ['tag', `v${version}`], target);
   step('git', ['push', '-q', 'origin', `v${version}`], target);
-  step('gh', ['release', 'create', `v${version}`, join(target, 'dist', `${card}.js`), '--repo', config.repo,
-    '--verify-tag', '--title', `v${version}`, '--notes-file', resolve(notes), '--latest']);
+  step('gh', [
+    'release',
+    'create',
+    `v${version}`,
+    join(target, 'dist', `${card}.js`),
+    '--repo',
+    config.repo,
+    '--verify-tag',
+    '--title',
+    `v${version}`,
+    '--notes-file',
+    resolve(notes),
+    '--latest',
+  ]);
   step('git', ['tag', `${card}-v${version}`, sha]);
   step('git', ['push', '-q', 'origin', `${card}-v${version}`]);
 }

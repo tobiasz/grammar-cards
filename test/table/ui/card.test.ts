@@ -32,7 +32,15 @@ const BILLS: CardConfig = {
     { value: 'number', label: 'Numer', hide_below: 520 },
     { value: 'energy', label: 'Energia', unit: 'kWh', precision: 0, aggregate: 'sum' },
     { value: 'vat', label: 'VAT', unit: '€', precision: 2, aggregate: 'sum', hide_below: 440 },
-    { value: 'gross', label: 'Kwota', unit: '€', precision: 2, aggregate: 'sum', strong: true, color: "= d.paid ? null : 'error'" },
+    {
+      value: 'gross',
+      label: 'Kwota',
+      unit: '€',
+      precision: 2,
+      aggregate: 'sum',
+      strong: true,
+      color: "= d.paid ? null : 'error'",
+    },
   ],
   sort: { by: 't', order: 'desc' },
   group_by: { by: 'year', open: 'first', count: ['faktura', 'faktury', 'faktur'] },
@@ -46,7 +54,10 @@ afterEach(() => {
   mock.restoreAll();
 });
 
-async function drawn(config: CardConfig, hass: Hass = createFakeHass({ now: NOW, language: 'pl' }) as unknown as Hass): Promise<TableGrammarCard> {
+async function drawn(
+  config: CardConfig,
+  hass: Hass = createFakeHass({ now: NOW, language: 'pl' }) as unknown as Hass,
+): Promise<TableGrammarCard> {
   mock.method(Date, 'now', () => NOW);
   const card = new Card();
   cards.push(card);
@@ -57,19 +68,26 @@ async function drawn(config: CardConfig, hass: Hass = createFakeHass({ now: NOW,
   return card;
 }
 
-const box = (card: TableGrammarCard): Element => (card.shadowRoot as unknown as ShadowRoot).querySelector('.table') ?? assert.fail('no .table');
-const all = (root: Element, tag: string): Element[] => root.descendants().filter((e) => e.tagName === tag.toUpperCase());
+const box = (card: TableGrammarCard): Element =>
+  (card.shadowRoot as unknown as ShadowRoot).querySelector('.table') ?? assert.fail('no .table');
+const all = (root: Element, tag: string): Element[] =>
+  root.descendants().filter((e) => e.tagName === tag.toUpperCase());
 /** Every row of the table: its cells' texts (header cells too). */
-const rows = (card: TableGrammarCard, section = 'tbody'): string[][] => all(box(card), section)
-  .flatMap((s) => all(s, 'tr'))
-  .map((tr) => tr.children.map((cell) => cell.textContent));
-const button = (card: TableGrammarCard, label: string): Element => all(box(card), 'button').find((b) => b.textContent.startsWith(label)) ?? assert.fail(`no button ${label}`);
+const rows = (card: TableGrammarCard, section = 'tbody'): string[][] =>
+  all(box(card), section)
+    .flatMap((s) => all(s, 'tr'))
+    .map((tr) => tr.children.map((cell) => cell.textContent));
+const button = (card: TableGrammarCard, label: string): Element =>
+  all(box(card), 'button').find((b) => b.textContent.startsWith(label)) ?? assert.fail(`no button ${label}`);
 
 describe('table card', () => {
   it('registers the element, its card picker entry and the version', () => {
     assert.ok(customElements.get(CARD_TAG));
     const page = window as unknown as Record<string, unknown> & { customCards?: { type: string }[] };
-    assert.deepEqual(page.customCards?.map((c) => c.type), [CARD_TAG]);
+    assert.deepEqual(
+      page.customCards?.map((c) => c.type),
+      [CARD_TAG],
+    );
     assert.deepEqual(page[GLOBAL_NAME], { version: VERSION });
     assert.doesNotThrow(() => new Card().setConfig(Card.getStubConfig()));
   });
@@ -79,8 +97,14 @@ describe('table card', () => {
     const table = all(box(card), 'table')[0] ?? assert.fail('no table');
     assert.equal(table.getAttribute('aria-label'), 'Energy bills');
     const head = all(table, 'th').filter((th) => th.getAttribute('scope') === 'col');
-    assert.deepEqual(head.map((th) => th.textContent), ['Wystawiona', 'Numer', 'Energia', 'VAT', 'Kwota']);
-    assert.deepEqual(head.map((th) => th.getAttribute('aria-sort')), ['descending', null, null, null, null]);
+    assert.deepEqual(
+      head.map((th) => th.textContent),
+      ['Wystawiona', 'Numer', 'Energia', 'VAT', 'Kwota'],
+    );
+    assert.deepEqual(
+      head.map((th) => th.getAttribute('aria-sort')),
+      ['descending', null, null, null, null],
+    );
     const body = rows(card);
     // 2026 (12 bills) is open, 2025 and 2024 are closed.
     assert.equal(body.length, 1 + 12 + 2);
@@ -89,7 +113,11 @@ describe('table card', () => {
     assert.deepEqual(body.at(-1)?.[0], '2024 11 faktur');
     const footer = rows(card, 'tfoot')[0] ?? assert.fail('no footer');
     assert.equal(footer[0], 'Razem');
-    assert.match(footer.at(-1) ?? '', /^\d\u00a0\d{3},\d{2}\u00a0€$/, 'thousands grouped always, even with four digits');
+    assert.match(
+      footer.at(-1) ?? '',
+      /^\d\u00a0\d{3},\d{2}\u00a0€$/,
+      'thousands grouped always, even with four digits',
+    );
     // The unpaid bill in the error color, every amount bold.
     const first = all(all(box(card), 'tbody')[0] ?? assert.fail(), 'tr')[1] ?? assert.fail();
     const amount = first.children.at(-1);
@@ -97,22 +125,37 @@ describe('table card', () => {
     assert.match(amount?.className ?? '', /\bstrong\b/);
     assert.equal(first.children[0]?.tagName, 'TH', 'the first cell heads its row');
     const toggles = all(box(card), 'button').filter((b) => b.className === 'toggle');
-    assert.deepEqual(toggles.map((b) => b.getAttribute('aria-expanded')), ['true', 'false', 'false']);
+    assert.deepEqual(
+      toggles.map((b) => b.getAttribute('aria-expanded')),
+      ['true', 'false', 'false'],
+    );
     assert.ok(card.getCardSize() > 3);
   });
 
   it('sorts by a header click, the focus staying on that header', async () => {
     const card = await drawn({ ...BILLS, group_by: undefined, footer: false, limit: 4 });
-    assert.deepEqual(rows(card).map((r) => r[1]), ['E/2026/11', 'E/2026/10', 'E/2026/09', 'E/2026/08']);
+    assert.deepEqual(
+      rows(card).map((r) => r[1]),
+      ['E/2026/11', 'E/2026/10', 'E/2026/09', 'E/2026/08'],
+    );
     button(card, 'Energia').dispatch('click');
     const sorted = rows(card).map((r) => Number.parseInt(r[2] ?? '', 10));
-    assert.deepEqual(sorted, [...sorted].sort((a, b) => b - a), 'numbers: the largest first');
+    assert.deepEqual(
+      sorted,
+      [...sorted].sort((a, b) => b - a),
+      'numbers: the largest first',
+    );
     assert.equal(sorted.length, 4, 'only the rows `limit` kept');
     const header = all(box(card), 'th').find((th) => th.textContent === 'Energia');
     assert.equal(header?.getAttribute('aria-sort'), 'descending');
     assert.equal(focus.element, button(card, 'Energia'), 'the new table\u2019s button has the focus');
     button(card, 'Energia').dispatch('click');
-    assert.equal(all(box(card), 'th').find((th) => th.textContent === 'Energia')?.getAttribute('aria-sort'), 'ascending');
+    assert.equal(
+      all(box(card), 'th')
+        .find((th) => th.textContent === 'Energia')
+        ?.getAttribute('aria-sort'),
+      'ascending',
+    );
   });
 
   it('opens and closes a group from its heading', async () => {
@@ -125,13 +168,20 @@ describe('table card', () => {
     assert.equal(rows(card).length, 1 + 1 + 12 + 1);
     // A refresh keeps what the user opened and closed.
     card._render();
-    assert.deepEqual(all(box(card), 'button').filter((b) => b.className === 'toggle').map((b) => b.getAttribute('aria-expanded')), ['false', 'true', 'false']);
+    assert.deepEqual(
+      all(box(card), 'button')
+        .filter((b) => b.className === 'toggle')
+        .map((b) => b.getAttribute('aria-expanded')),
+      ['false', 'true', 'false'],
+    );
   });
 
   it('hides hide_below columns on a narrow card and writes their values under each row', async () => {
     const card = await drawn(BILLS);
     card._resized(390);
-    const head = all(box(card), 'th').filter((th) => th.getAttribute('scope') === 'col').map((th) => th.textContent);
+    const head = all(box(card), 'th')
+      .filter((th) => th.getAttribute('scope') === 'col')
+      .map((th) => th.textContent);
     assert.deepEqual(head, ['Wystawiona', 'Energia', 'Kwota']);
     const body = rows(card);
     assert.deepEqual(body[0], ['2026 12 faktur', body[0]?.[1], body[0]?.[2]]);
@@ -141,14 +191,22 @@ describe('table card', () => {
     const detail = all(box(card), 'tr').filter((tr) => tr.className === 'detail')[1];
     assert.equal(detail?.children[0]?.getAttribute('colspan'), '3');
     card._resized(480);
-    assert.deepEqual(all(box(card), 'th').filter((th) => th.getAttribute('scope') === 'col').map((th) => th.textContent), ['Wystawiona', 'Energia', 'VAT', 'Kwota']);
+    assert.deepEqual(
+      all(box(card), 'th')
+        .filter((th) => th.getAttribute('scope') === 'col')
+        .map((th) => th.textContent),
+      ['Wystawiona', 'Energia', 'VAT', 'Kwota'],
+    );
     card._resized(1300);
     assert.equal(all(box(card), 'tr').filter((tr) => tr.className === 'detail').length, 0);
   });
 
   it('a table drawn before the card was attached hides the columns of its width once attached', async () => {
     const card = await drawn(BILLS);
-    const head = (): unknown[] => all(box(card), 'th').filter((th) => th.getAttribute('scope') === 'col').map((th) => th.textContent);
+    const head = (): unknown[] =>
+      all(box(card), 'th')
+        .filter((th) => th.getAttribute('scope') === 'col')
+        .map((th) => th.textContent);
     assert.equal(head().length, 5, 'no width yet: every column');
     Object.defineProperty(card, 'clientWidth', { value: 390, configurable: true });
     card.connectedCallback();
@@ -175,7 +233,9 @@ describe('table card', () => {
   });
 
   it('rejects a bad config in setConfig and shows an error that comes with the data', async () => {
-    assert.throws(() => new Card().setConfig({ ...BILLS, columns: [{ value: 'net', aggregate: 'avg' }] }), { message: /aggregate: sum, mean/ });
+    assert.throws(() => new Card().setConfig({ ...BILLS, columns: [{ value: 'net', aggregate: 'avg' }] }), {
+      message: /aggregate: sum, mean/,
+    });
     mock.method(console, 'error', () => {});
     const card = await drawn({ ...BILLS, columns: [{ value: '= d.missing.field', id: 'broken' }], footer: false });
     assert.equal(box(card).className, 'table error');
@@ -195,26 +255,43 @@ describe('table card', () => {
   });
 
   it('writes the aggregates of a first column in the label\u2019s cell, after the label', async () => {
-    const card = await drawn({ ...BILLS, columns: [{ value: 'gross', label: 'Kwota', unit: '€', precision: 2, aggregate: 'sum' }, 'number'] });
+    const card = await drawn({
+      ...BILLS,
+      columns: [{ value: 'gross', label: 'Kwota', unit: '€', precision: 2, aggregate: 'sum' }, 'number'],
+    });
     const [heading] = rows(card);
     assert.equal(heading?.length, 2);
-    assert.match(heading?.[0] ?? '', /^2026 12 faktur [\d\u00a0]+,\d{2}\u00a0€$/, 'the toggle with its count, then the sum');
+    assert.match(
+      heading?.[0] ?? '',
+      /^2026 12 faktur [\d\u00a0]+,\d{2}\u00a0€$/,
+      'the toggle with its count, then the sum',
+    );
     assert.equal(button(card, '2026').textContent, '2026 12 faktur', 'the toggle holds the label and the count only');
     const footer = rows(card, 'tfoot')[0];
     assert.equal(footer?.length, 2);
     assert.match(footer?.[0] ?? '', /^Razem \d\u00a0\d{3},\d{2}\u00a0€$/);
-    const value = all(all(box(card), 'tfoot')[0] ?? assert.fail(), 'span').find((e) => e.className.startsWith('value')) ?? assert.fail('no value');
+    const value =
+      all(all(box(card), 'tfoot')[0] ?? assert.fail(), 'span').find((e) => e.className.startsWith('value')) ??
+      assert.fail('no value');
     assert.equal(value.className, 'value nowrap', 'the first column aligns at the start: right after the label');
   });
 
   it('keeps the aggregate when the first visible column has one at a narrow width, at the cell\u2019s end', async () => {
-    const card = await drawn({ ...BILLS, columns: [{ value: 't', format: 'd.MM.yyyy', hide_below: 500 }, { value: 'gross', label: 'Kwota', unit: '€', precision: 2, aggregate: 'sum' }] });
+    const card = await drawn({
+      ...BILLS,
+      columns: [
+        { value: 't', format: 'd.MM.yyyy', hide_below: 500 },
+        { value: 'gross', label: 'Kwota', unit: '€', precision: 2, aggregate: 'sum' },
+      ],
+    });
     card._resized(390);
     const [heading] = rows(card);
     assert.deepEqual(heading?.length, 1);
     assert.match(heading?.[0] ?? '', /^2026 12 faktur [\d\u00a0]+,\d{2}\u00a0€$/);
     assert.match(rows(card, 'tfoot')[0]?.[0] ?? '', /^Razem \d\u00a0\d{3},\d{2}\u00a0€$/);
-    const value = all(all(box(card), 'tfoot')[0] ?? assert.fail(), 'span').find((e) => e.className.startsWith('value')) ?? assert.fail('no value');
+    const value =
+      all(all(box(card), 'tfoot')[0] ?? assert.fail(), 'span').find((e) => e.className.startsWith('value')) ??
+      assert.fail('no value');
     assert.equal(value.className, 'value aside nowrap', 'an end-aligned column: at the end, under its values');
   });
 
@@ -233,11 +310,22 @@ describe('table card', () => {
 
   it('draws for a new width on the next animation frame, once for every width of that frame', async () => {
     const observers: ((entries: { contentRect: { width: number } }[]) => void)[] = [];
-    Object.assign(globalThis, { ResizeObserver: class { constructor(report: (typeof observers)[number]) { observers.push(report); } observe() {} disconnect() {} } });
+    Object.assign(globalThis, {
+      ResizeObserver: class {
+        constructor(report: (typeof observers)[number]) {
+          observers.push(report);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    });
     try {
       frames.splice(0);
       const card = await drawn(BILLS);
-      const head = (): unknown[] => all(box(card), 'th').filter((th) => th.getAttribute('scope') === 'col').map((th) => th.textContent);
+      const head = (): unknown[] =>
+        all(box(card), 'th')
+          .filter((th) => th.getAttribute('scope') === 'col')
+          .map((th) => th.textContent);
       const report = observers.at(-1) ?? assert.fail('no observer');
       const table = box(card).children[0];
       report([{ contentRect: { width: 480 } }]);
@@ -255,12 +343,21 @@ describe('table card', () => {
   it('names the toggle of the group of rows without a value', async () => {
     const card = await drawn({ ...BILLS, group_by: { by: 'paid_on', count: true } });
     const toggles = all(box(card), 'button').filter((b) => b.className === 'toggle');
-    assert.deepEqual(toggles.map((b) => b.textContent), ['\u2014 35 wierszy']);
+    assert.deepEqual(
+      toggles.map((b) => b.textContent),
+      ['\u2014 35 wierszy'],
+    );
   });
 
   it('writes a cell whose format throws as \u26a0 and its error in the badge, the table drawn', async () => {
     const errors = mock.method(console, 'error', () => {});
-    const card = await drawn({ ...BILLS, columns: [...(BILLS.columns ?? []).slice(0, 4), { value: 'gross', label: 'Kwota', aggregate: 'sum', format: "= d.paid ? fmt(v, 2) : '?'" }] });
+    const card = await drawn({
+      ...BILLS,
+      columns: [
+        ...(BILLS.columns ?? []).slice(0, 4),
+        { value: 'gross', label: 'Kwota', aggregate: 'sum', format: "= d.paid ? fmt(v, 2) : '?'" },
+      ],
+    });
     assert.equal(box(card).className, 'table');
     assert.deepEqual([rows(card)[1]?.[4], rows(card)[2]?.[4]], ['?', '78,12'], 'rows are written, with their row as d');
     assert.equal(rows(card)[0]?.at(-1), '\u26a0', 'the group row (d is null) is marked');
@@ -271,7 +368,11 @@ describe('table card', () => {
   });
 
   it('reads a color name only as a theme color, never a property of objects', async () => {
-    const card = await drawn({ ...BILLS, group_by: undefined, columns: ['number', { value: 'gross', aggregate: 'sum', color: 'constructor' }] });
+    const card = await drawn({
+      ...BILLS,
+      group_by: undefined,
+      columns: ['number', { value: 'gross', aggregate: 'sum', color: 'constructor' }],
+    });
     const cell = all(box(card), 'td')[0] ?? assert.fail();
     assert.equal(cell.style.getPropertyValue('color'), 'constructor', 'a CSS color as written');
   });
@@ -288,14 +389,23 @@ describe('table card: shared time range', () => {
     ],
     sort: { by: 't', order: 'desc' },
     group_by: { by: 'month', open: 'first' },
-    range: { group: 'house', options: ['7d', { span: '30d', label: '30 dni' }, { span: { length: '12mo', end: 'month' }, label: 'Rok', period: 'month' }] },
+    range: {
+      group: 'house',
+      options: [
+        '7d',
+        { span: '30d', label: '30 dni' },
+        { span: { length: '12mo', end: 'month' }, label: 'Rok', period: 'month' },
+      ],
+    },
   };
   const FOLLOWER: CardConfig = { ...DAILY, name: 'Energia', range: { group: 'house' } };
   beforeEach(() => setRangeStorage(null));
   afterEach(() => setRangeStorage(undefined));
 
-  const row = (card: TableGrammarCard): Element => (card.shadowRoot as unknown as ShadowRoot).querySelector('.range') ?? assert.fail('no .range');
-  const pressed = (card: TableGrammarCard): (string | null)[] => row(card).children.map((b) => b.getAttribute('aria-pressed'));
+  const row = (card: TableGrammarCard): Element =>
+    (card.shadowRoot as unknown as ShadowRoot).querySelector('.range') ?? assert.fail('no .range');
+  const pressed = (card: TableGrammarCard): (string | null)[] =>
+    row(card).children.map((b) => b.getAttribute('aria-pressed'));
   const press = (card: TableGrammarCard, label: string): void => {
     (row(card).children.find((b) => b.textContent === label) ?? assert.fail(`no button ${label}`)).dispatch('click');
   };
@@ -316,7 +426,14 @@ describe('table card: shared time range', () => {
     assert.equal(row(picker).hidden, false);
     assert.equal(row(picker).getAttribute('role'), 'group');
     assert.equal(row(picker).getAttribute('aria-label'), 'Zakres czasu');
-    assert.deepEqual(row(picker).children.map((b) => [b.getAttribute('type'), b.textContent]), [['button', '7d'], ['button', '30 dni'], ['button', 'Rok']]);
+    assert.deepEqual(
+      row(picker).children.map((b) => [b.getAttribute('type'), b.textContent]),
+      [
+        ['button', '7d'],
+        ['button', '30 dni'],
+        ['button', 'Rok'],
+      ],
+    );
     assert.deepEqual(pressed(picker), ['false', 'false', 'false']);
     assert.equal(row(follower).hidden, true);
     assert.equal(row(alone).hidden, true);
@@ -350,9 +467,12 @@ describe('table card: shared time range', () => {
   });
 
   it('rejects a bad range in setConfig, naming the option', () => {
-    assert.throws(() => new Card().setConfig({ ...DAILY, range: { group: 'house', options: [{ span: '30d', period: 'days' }] } }), {
-      message: /^range option "30d": period: /,
-    });
+    assert.throws(
+      () => new Card().setConfig({ ...DAILY, range: { group: 'house', options: [{ span: '30d', period: 'days' }] } }),
+      {
+        message: /^range option "30d": period: /,
+      },
+    );
     assert.throws(() => new Card().setConfig({ ...DAILY, range: { options: ['7d'] } }), { message: /^range\.group: / });
   });
 });

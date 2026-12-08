@@ -33,7 +33,7 @@ export function markRows(ctx: CardContext, o: MarkOptionsConfig, data: Datasets)
 /** The dataset a mark draws, or null for literal rows and `values`. */
 export function markDatasetKey(ctx: CardContext, o: MarkOptionsConfig): string | null {
   if (typeof o.data === 'string') return o.data;
-  return o.values === undefined && !Array.isArray(o.data) ? defaultDataset(ctx.config) ?? null : null;
+  return o.values === undefined && !Array.isArray(o.data) ? (defaultDataset(ctx.config) ?? null) : null;
 }
 
 /** Labels and units of a dataset's values, for the tooltip. */
@@ -62,7 +62,8 @@ export function datasetMeta(ctx: CardContext, key: string): DatasetMeta {
     for (const [field, unit] of Object.entries(dataset.units || {})) meta.units[field] = unit;
     // The `v` of a state is the entity's state, in the entity's unit.
     const states = dataset.state === undefined ? [] : entitiesOf(dataset.state).list;
-    if (meta.unit === undefined && states.length === 1 && states[0] !== undefined) meta.unit = ctx.entities.unit(states[0]);
+    if (meta.unit === undefined && states.length === 1 && states[0] !== undefined)
+      meta.unit = ctx.entities.unit(states[0]);
     return meta;
   }
   const { list, columns } = entitiesOf(source);

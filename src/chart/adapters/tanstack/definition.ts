@@ -23,7 +23,15 @@ export interface DefinitionApi {
   theme: CardTheme;
 }
 
-const API_NAMES = ['data', 'tc', 'helpers', 'hass', 'range', 'fmt', 'theme'] as const satisfies readonly (keyof DefinitionApi)[];
+const API_NAMES = [
+  'data',
+  'tc',
+  'helpers',
+  'hass',
+  'range',
+  'fmt',
+  'theme',
+] as const satisfies readonly (keyof DefinitionApi)[];
 
 /** No marks of the card's own: the tooltip describes the definition's points generically. */
 const NO_MARKS: TooltipMarks = { descriptions: dictionary(), order: [] };
@@ -31,10 +39,19 @@ const NO_MARKS: TooltipMarks = { descriptions: dictionary(), order: [] };
 /** Whatever the definition returns; a spec ({marks, …}) becomes a definition with the card's theme and tooltip. */
 export function definitionChart(ctx: CardContext, body: string): unknown {
   const run = compileFunctionBody<DefinitionApi>(body, API_NAMES);
-  const result = run({ data: ctx.data, tc, helpers: ctx.helpers, hass: ctx.hass, range: ctx.range, fmt: ctx.num, theme: ctx.theme });
+  const result = run({
+    data: ctx.data,
+    tc,
+    helpers: ctx.helpers,
+    hass: ctx.hass,
+    range: ctx.range,
+    fmt: ctx.num,
+    theme: ctx.theme,
+  });
   if (!result || !fieldValue(result, 'marks')) return result;
   const spec: Record<string, unknown> = { theme: ctx.theme, ...result };
-  if (spec['tooltip'] === undefined && ctx.config.tooltip !== false) spec['tooltip'] = cardTooltip(ctx, NO_MARKS, { fill: false });
+  if (spec['tooltip'] === undefined && ctx.config.tooltip !== false)
+    spec['tooltip'] = cardTooltip(ctx, NO_MARKS, { fill: false });
   // A spec written in the dashboard: TanStack checks it.
   return tc.defineChart(asTanStackOptions<CardSpec>(spec));
 }

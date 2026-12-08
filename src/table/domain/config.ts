@@ -13,13 +13,23 @@
 // `refresh` the same way (checkTimeOptions, core/domain/time.ts).
 
 import { checkDatasets, datasetExpressions, type DatasetsConfig } from '../../core/domain/datasets.ts';
-import { compileExpression, entitiesReadIn, type Expression, type ExpressionFormat, isExpression } from '../../core/domain/expression.ts';
+import {
+  compileExpression,
+  entitiesReadIn,
+  type Expression,
+  type ExpressionFormat,
+  isExpression,
+} from '../../core/domain/expression.ts';
 import type { HeaderItemConfig } from '../../core/domain/header.ts';
 import { isRecord, ownValue } from '../../core/domain/objects.ts';
 import { parseRange, type RangeConfig, type RangeSpec } from '../../core/domain/range.ts';
 import type { Row, TimeFields } from '../../core/domain/rows.ts';
 import {
-  checkTimeOptions, type Duration, hasTimePatternToken, type SpanConfig, TIME_PATTERN_TOKENS,
+  checkTimeOptions,
+  type Duration,
+  hasTimePatternToken,
+  type SpanConfig,
+  TIME_PATTERN_TOKENS,
 } from '../../core/domain/time.ts';
 
 // --- Vocabulary --------------------------------------------------------------------------------------------------
@@ -94,8 +104,19 @@ export interface ColumnConfig {
 }
 
 const COLUMN_OPTIONS: readonly string[] = [
-  'value', 'id', 'label', 'unit', 'precision', 'format', 'align', 'strong', 'color', 'aggregate', 'hide_below',
-  'sortable', 'digit_grouping',
+  'value',
+  'id',
+  'label',
+  'unit',
+  'precision',
+  'format',
+  'align',
+  'strong',
+  'color',
+  'aggregate',
+  'hide_below',
+  'sortable',
+  'digit_grouping',
 ];
 
 /** One sort key: a column id (or a row field, or "= expression"), ascending unless `desc` or `order: desc`. */
@@ -104,12 +125,14 @@ export type SortKeyConfig = string | { by?: string; desc?: boolean; order?: 'asc
 export type SortConfig = SortKeyConfig | readonly SortKeyConfig[];
 
 /** Group rows under a heading per value of a column (or a row field, `year`), with aggregates and a toggle. */
-export type GroupByConfig = string | {
-  by?: string;
-  open?: GroupOpen;
-  /** The number of rows after the heading: true (in the user's language) or the noun's plural forms. */
-  count?: boolean | string | readonly string[];
-};
+export type GroupByConfig =
+  | string
+  | {
+      by?: string;
+      open?: GroupOpen;
+      /** The number of rows after the heading: true (in the user's language) or the noun's plural forms. */
+      count?: boolean | string | readonly string[];
+    };
 
 export interface CardConfig {
   type?: string;
@@ -219,11 +242,14 @@ const quote = (v: unknown): string => JSON.stringify(v) ?? String(v);
 const isText = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
 const isSet = (v: unknown): boolean => v !== undefined && v !== null;
 // A YAML mapping without its options that have no value (null): those are not set.
-const withoutNulls = (o: Readonly<Record<string, unknown>>): Record<string, unknown> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null));
-const unknownOptions = (o: Readonly<Record<string, unknown>>, known: readonly string[]): string[] => Object.keys(o).filter((k) => !known.includes(k));
+const withoutNulls = (o: Readonly<Record<string, unknown>>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null));
+const unknownOptions = (o: Readonly<Record<string, unknown>>, known: readonly string[]): string[] =>
+  Object.keys(o).filter((k) => !known.includes(k));
 // isExpression without its type guard: where it is false, a text is still a text.
 const isCode = (v: unknown): boolean => isExpression(v);
-const oneOf = <T extends string>(list: readonly T[], v: unknown): v is T => typeof v === 'string' && (list as readonly string[]).includes(v);
+const oneOf = <T extends string>(list: readonly T[], v: unknown): v is T =>
+  typeof v === 'string' && (list as readonly string[]).includes(v);
 
 function choice<T extends string>(where: string, list: readonly T[], v: unknown): T | null {
   if (v === undefined || v === null) return null;
@@ -247,7 +273,7 @@ export function parseTableConfig(raw: unknown): TableSpec {
   if (isSet(config.dataset) && !(typeof config.dataset === 'string' && names.includes(config.dataset))) {
     throw new Error(`dataset: no dataset ${quote(config.dataset)} in data: (${names.join(', ')})`);
   }
-  const dataset = typeof config.dataset === 'string' ? config.dataset : names[0] ?? '';
+  const dataset = typeof config.dataset === 'string' ? config.dataset : (names[0] ?? '');
   const grouping = choice('digit_grouping', DIGIT_GROUPINGS, config.digit_grouping) ?? 'auto';
   if (!isSet(config.columns)) throw new Error('Missing `columns:` (the table columns)');
   if (!Array.isArray(config.columns) || !config.columns.length) throw new Error('columns: expected a list of columns');
@@ -280,7 +306,8 @@ export function parseTableConfig(raw: unknown): TableSpec {
   if (limit !== undefined && limit !== null && !(typeof limit === 'number' && Number.isInteger(limit) && limit > 0)) {
     throw new Error(`limit: a whole number of rows above 0, not ${quote(limit)}`);
   }
-  if (config.empty !== undefined && config.empty !== null && typeof config.empty !== 'string') throw new Error('empty: a text');
+  if (config.empty !== undefined && config.empty !== null && typeof config.empty !== 'string')
+    throw new Error('empty: a text');
   return {
     config,
     dataset,
@@ -297,39 +324,51 @@ export function parseTableConfig(raw: unknown): TableSpec {
 
 // A column as written (a text is a field: `- numer`), checked and compiled.
 function parseColumn(raw: unknown, index: number, cardGrouping: DigitGrouping): Column {
-  if (typeof raw !== 'string' && !isRecord(raw)) throw new Error(`column ${index + 1}: a row field or a mapping (value, label, …)`);
+  if (typeof raw !== 'string' && !isRecord(raw))
+    throw new Error(`column ${index + 1}: a row field or a mapping (value, label, …)`);
   const c = (typeof raw === 'string' ? { value: raw } : withoutNulls(raw)) as ColumnConfig;
   const unknown = unknownOptions(c as Readonly<Record<string, unknown>>, COLUMN_OPTIONS);
   // An id may be a number in YAML (`id: 2026`): the same name as text.
   const ownId = typeof c.id === 'number' && Number.isFinite(c.id) ? String(c.id) : c.id;
   const named = isText(ownId) ? ownId : isText(c.value) && !isCode(c.value) ? c.value : String(index + 1);
   const where = `column ${quote(named)}`;
-  if (unknown.length) throw new Error(`${where}: unknown option ${unknown.map(quote).join(', ')} (${COLUMN_OPTIONS.join(', ')})`);
+  if (unknown.length)
+    throw new Error(`${where}: unknown option ${unknown.map(quote).join(', ')} (${COLUMN_OPTIONS.join(', ')})`);
   if (!isText(c.value)) throw new Error(`${where}: needs value: (a row field or "= expression")`);
   if (ownId !== undefined && !isText(ownId)) throw new Error(`${where}: id: a name for sort and group_by`);
   const field = isCode(c.value) ? null : c.value.trim();
-  const id = isText(ownId) ? ownId : field ?? `column_${index + 1}`;
+  const id = isText(ownId) ? ownId : (field ?? `column_${index + 1}`);
   if (id.startsWith(KEY_PREFIX)) {
-    throw new Error(`${where}: id: ${quote(id)} starts with "${KEY_PREFIX}", which the card keeps for the fields sort and group_by name (give the column an id without it)`);
+    throw new Error(
+      `${where}: id: ${quote(id)} starts with "${KEY_PREFIX}", which the card keeps for the fields sort and group_by name (give the column an id without it)`,
+    );
   }
-  if (c.label !== undefined && typeof c.label !== 'string' && typeof c.label !== 'number') throw new Error(`${where}: label: a text`);
+  if (c.label !== undefined && typeof c.label !== 'string' && typeof c.label !== 'number')
+    throw new Error(`${where}: label: a text`);
   if (c.unit !== undefined && typeof c.unit !== 'string') throw new Error(`${where}: unit: a text`);
   const p = c.precision;
   if (p !== undefined && !(typeof p === 'number' && Number.isInteger(p) && p >= 0 && p <= 20)) {
     throw new Error(`${where}: precision: a whole number of decimals (0–20), not ${quote(p)}`);
   }
-  if (c.format !== undefined && !isText(c.format)) throw new Error(`${where}: format: ${DATE_FORMATS.join(', ')}, a time pattern or "= expression"`);
+  if (c.format !== undefined && !isText(c.format))
+    throw new Error(`${where}: format: ${DATE_FORMATS.join(', ')}, a time pattern or "= expression"`);
   // A text without a pattern token would be written as it is in every cell ("number", "0.00").
   if (!isCode(c.format) && !oneOf(DATE_FORMATS, c.format) && c.format !== undefined && !hasTimePatternToken(c.format)) {
-    throw new Error(`${where}: format: ${quote(c.format)} is no time pattern (none of ${TIME_PATTERN_TOKENS.join(', ')}); a format is ${DATE_FORMATS.join(', ')}, a time pattern or "= expression" (numbers take unit and precision)`);
+    throw new Error(
+      `${where}: format: ${quote(c.format)} is no time pattern (none of ${TIME_PATTERN_TOKENS.join(', ')}); a format is ${DATE_FORMATS.join(', ')}, a time pattern or "= expression" (numbers take unit and precision)`,
+    );
   }
-  if (c.strong !== undefined && typeof c.strong !== 'boolean' && !isExpression(c.strong)) throw new Error(`${where}: strong: true, false or "= expression"`);
-  if (c.color !== undefined && !isText(c.color)) throw new Error(`${where}: color: a CSS color, a theme color or "= expression"`);
+  if (c.strong !== undefined && typeof c.strong !== 'boolean' && !isExpression(c.strong))
+    throw new Error(`${where}: strong: true, false or "= expression"`);
+  if (c.color !== undefined && !isText(c.color))
+    throw new Error(`${where}: color: a CSS color, a theme color or "= expression"`);
   const h = c.hide_below;
-  if (h !== undefined && !(typeof h === 'number' && Number.isFinite(h) && h > 0)) throw new Error(`${where}: hide_below: a card width in px, not ${quote(h)}`);
+  if (h !== undefined && !(typeof h === 'number' && Number.isFinite(h) && h > 0))
+    throw new Error(`${where}: hide_below: a card width in px, not ${quote(h)}`);
   if (c.sortable !== undefined && typeof c.sortable !== 'boolean') throw new Error(`${where}: sortable: true or false`);
   // Years and hours of a row's time are never grouped (see CALENDAR_NUMBERS); a column's own choice wins.
-  const calendar = field !== null && (CALENDAR_NUMBERS as readonly string[]).includes(field) && !isText(c.unit) && p === undefined;
+  const calendar =
+    field !== null && (CALENDAR_NUMBERS as readonly string[]).includes(field) && !isText(c.unit) && p === undefined;
   return {
     id,
     // Every header has a name (a sort button without one has no accessible name).
@@ -345,7 +384,8 @@ function parseColumn(raw: unknown, index: number, cardGrouping: DigitGrouping): 
     aggregate: choice(`${where}: aggregate`, AGGREGATES, c.aggregate),
     hideBelow: typeof h === 'number' ? h : null,
     sortable: c.sortable !== false,
-    grouping: choice(`${where}: digit_grouping`, DIGIT_GROUPINGS, c.digit_grouping) ?? (calendar ? 'never' : cardGrouping),
+    grouping:
+      choice(`${where}: digit_grouping`, DIGIT_GROUPINGS, c.digit_grouping) ?? (calendar ? 'never' : cardGrouping),
     key: false,
   };
 }
@@ -353,9 +393,21 @@ function parseColumn(raw: unknown, index: number, cardGrouping: DigitGrouping): 
 // What `sort` or `group_by` names when no column has that id: a field or an expression, never shown.
 function keyColumn(id: string, by: string, where: string): Column {
   return {
-    id, label: '', field: isExpression(by) ? null : by, read: reader(by, where), unit: null, precision: null,
-    format: { kind: 'auto' }, align: null, strong: () => false, color: () => null, aggregate: null, hideBelow: null,
-    sortable: true, grouping: 'never', key: true,
+    id,
+    label: '',
+    field: isExpression(by) ? null : by,
+    read: reader(by, where),
+    unit: null,
+    precision: null,
+    format: { kind: 'auto' },
+    align: null,
+    strong: () => false,
+    color: () => null,
+    aggregate: null,
+    hideBelow: null,
+    sortable: true,
+    grouping: 'never',
+    key: true,
   };
 }
 
@@ -380,7 +432,11 @@ function guarded<T>(where: string, run: () => T): T {
 function cellFormat(format: string | undefined, where: string): CellFormat {
   if (format === undefined) return { kind: 'auto' };
   if (isExpression(format)) {
-    const f = compileExpression<[v: unknown, d: Row | null, fmt: ExpressionFormat, hass: unknown]>(format, ['v', 'd', 'fmt', 'hass'], where);
+    const f = compileExpression<[v: unknown, d: Row | null, fmt: ExpressionFormat, hass: unknown]>(
+      format,
+      ['v', 'd', 'fmt', 'hass'],
+      where,
+    );
     return { kind: 'expression', write: (v, d, fmt, hass) => guarded(where, () => f(v, d, fmt, hass)) };
   }
   return oneOf(DATE_FORMATS, format) ? { kind: 'date', name: format } : { kind: 'pattern', pattern: format };
@@ -434,7 +490,12 @@ function parseGroup(raw: unknown, resolve: (where: string, by: unknown) => strin
   if (unknown.length) throw new Error(`group_by: unknown option ${unknown.map(quote).join(', ')} (by, open, count)`);
   const count = group['count'];
   const forms = typeof count === 'string' ? [count] : Array.isArray(count) ? [...count] : null;
-  if (count !== undefined && count !== null && typeof count !== 'boolean' && !(forms && forms.length && forms.every(isText))) {
+  if (
+    count !== undefined &&
+    count !== null &&
+    typeof count !== 'boolean' &&
+    !(forms && forms.length && forms.every(isText))
+  ) {
     throw new Error('group_by.count: true, or the plural forms of the noun ([invoice, invoices])');
   }
   return {

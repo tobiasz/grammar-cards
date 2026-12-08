@@ -58,12 +58,18 @@ const DAY_TOKEN = /(?<!d)dd?(?!d)/;
 // hass.locale.number_format → Intl locale (same mapping as the Home Assistant frontend).
 function numberLocale(language: string, format: string | undefined): string | string[] | undefined {
   switch (format) {
-    case 'comma_decimal': return ['en-US', 'en'];
-    case 'decimal_comma': return ['de', 'es', 'it'];
-    case 'space_comma': return ['fr', 'sv', 'cs'];
-    case 'quote_decimal': return ['de-CH'];
-    case 'system': return undefined;
-    default: return language;
+    case 'comma_decimal':
+      return ['en-US', 'en'];
+    case 'decimal_comma':
+      return ['de', 'es', 'it'];
+    case 'space_comma':
+      return ['fr', 'sv', 'cs'];
+    case 'quote_decimal':
+      return ['de-CH'];
+    case 'system':
+      return undefined;
+    default:
+      return language;
   }
 }
 
@@ -119,7 +125,11 @@ function buildFormatter(locale: LocaleSettings): Formatter {
   const cycle = hourCycle(locale.time_format);
   // Like Home Assistant: "1:00 PM" with a 12-hour clock, "13:00" / "01:00" with a 24-hour clock.
   const twelve = new Intl.DateTimeFormat(dateLocale, { hour: 'numeric', hourCycle: cycle }).resolvedOptions().hour12;
-  const timeFmt = new Intl.DateTimeFormat(dateLocale, { hour: twelve ? 'numeric' : '2-digit', minute: '2-digit', hourCycle: cycle });
+  const timeFmt = new Intl.DateTimeFormat(dateLocale, {
+    hour: twelve ? 'numeric' : '2-digit',
+    minute: '2-digit',
+    hourCycle: cycle,
+  });
   const dayFmt = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'numeric' });
   const weekdayFmt = new Intl.DateTimeFormat(language, { weekday: 'short' });
   const monthFmt = new Intl.DateTimeFormat(language, { month: 'short', year: 'numeric' });
@@ -133,14 +143,18 @@ function buildFormatter(locale: LocaleSettings): Formatter {
       format = new Intl.DateTimeFormat(language, withDay ? { day: 'numeric', month } : { month });
       names.set(k, format);
     }
-    return withDay ? format.formatToParts(d).find((part) => part.type === 'month')?.value ?? '' : format.format(d);
+    return withDay ? (format.formatToParts(d).find((part) => part.type === 'month')?.value ?? '') : format.format(d);
   };
   const numbers = new Map<string, Intl.NumberFormat>();
   const numberWith = (min: number, max: number, grouping: DigitGrouping = 'auto'): Intl.NumberFormat => {
     const k = `${min}|${max}|${grouping}`;
     let format = numbers.get(k);
     if (!format) {
-      format = numberFormat(numLocale, { minimumFractionDigits: min, maximumFractionDigits: max, useGrouping: useGrouping(grouping) });
+      format = numberFormat(numLocale, {
+        minimumFractionDigits: min,
+        maximumFractionDigits: max,
+        useGrouping: useGrouping(grouping),
+      });
       numbers.set(k, format);
     }
     return format;
@@ -151,10 +165,16 @@ function buildFormatter(locale: LocaleSettings): Formatter {
     return (d) => {
       if (!(d instanceof Date)) return String(d);
       const parts: Readonly<Record<string, () => string>> = {
-        yyyy: () => String(d.getFullYear()), yy: () => pad(d.getFullYear() % 100),
-        MMMM: () => monthName(d, 'long', withDay), MMM: () => monthName(d, 'short', withDay), MM: () => pad(d.getMonth() + 1),
-        ddd: () => weekdayFmt.format(d), dd: () => pad(d.getDate()), d: () => String(d.getDate()),
-        HH: () => pad(d.getHours()), mm: () => pad(d.getMinutes()),
+        yyyy: () => String(d.getFullYear()),
+        yy: () => pad(d.getFullYear() % 100),
+        MMMM: () => monthName(d, 'long', withDay),
+        MMM: () => monthName(d, 'short', withDay),
+        MM: () => pad(d.getMonth() + 1),
+        ddd: () => weekdayFmt.format(d),
+        dd: () => pad(d.getDate()),
+        d: () => String(d.getDate()),
+        HH: () => pad(d.getHours()),
+        mm: () => pad(d.getMinutes()),
       };
       return p.replace(PATTERN_TOKENS, (t) => parts[t]?.() ?? t);
     };
@@ -168,10 +188,12 @@ function buildFormatter(locale: LocaleSettings): Formatter {
     const t = parseTime(v);
     return t === null ? null : new Date(t);
   };
-  const withDate = (write: (d: Date) => string) => (v: unknown): string => {
-    const d = dateOf(v);
-    return d ? write(d) : '–';
-  };
+  const withDate =
+    (write: (d: Date) => string) =>
+    (v: unknown): string => {
+      const d = dateOf(v);
+      return d ? write(d) : '–';
+    };
   const expression: ExpressionFormat = Object.assign((v: unknown, precision?: unknown) => number(v, precision), {
     date: (v: unknown, p?: string) => withDate((d) => (typeof p === 'string' ? pattern(p)(d) : dateFmt.format(d)))(v),
     time: withDate((d) => timeFmt.format(d)),

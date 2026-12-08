@@ -24,12 +24,29 @@ const page = window as unknown as Record<string, unknown> & { customCards?: { ty
 describe('dist/chart-grammar-card.js', () => {
   it('registers the element, the card picker entry and the registry', () => {
     assert.ok(customElements.get(CARD_TAG), `<${CARD_TAG}> is defined`);
-    assert.deepEqual(page.customCards?.map((c) => c.type), [CARD_TAG]);
-    const registry = page[GLOBAL_NAME] as { tc: { lineY?: unknown }; helpers: Record<string, unknown>; marks: object; version: string };
+    assert.deepEqual(
+      page.customCards?.map((c) => c.type),
+      [CARD_TAG],
+    );
+    const registry = page[GLOBAL_NAME] as {
+      tc: { lineY?: unknown };
+      helpers: Record<string, unknown>;
+      marks: object;
+      version: string;
+    };
     assert.equal(registry.version, VERSION, 'the bundle is built from these sources (npm run build)');
     assert.equal(typeof registry.tc.lineY, 'function');
     assert.deepEqual(Object.keys(registry.helpers).sort(), [
-      'd3AreaXCurve', 'd3Curve', 'decorative', 'scaleBand', 'scaleLinear', 'scaleOrdinal', 'scalePoint', 'scaleTime', 'scaleUtc', 'tooltip',
+      'd3AreaXCurve',
+      'd3Curve',
+      'decorative',
+      'scaleBand',
+      'scaleLinear',
+      'scaleOrdinal',
+      'scalePoint',
+      'scaleTime',
+      'scaleUtc',
+      'tooltip',
     ]);
     assert.deepEqual(registry.marks, {});
   });
@@ -37,7 +54,9 @@ describe('dist/chart-grammar-card.js', () => {
   it('draws a documented card from the rows the sources load', async () => {
     mock.method(Date, 'now', () => NOW);
     mock.method(console, 'warn', () => {}); // TanStack: no unique row key in the example's marks
-    const config = load(readFileSync(new URL('../../hacs/chart-grammar-card/examples/room-temperatures.yaml', import.meta.url), 'utf8')) as CardConfig;
+    const config = load(
+      readFileSync(new URL('../../hacs/chart-grammar-card/examples/room-temperatures.yaml', import.meta.url), 'utf8'),
+    ) as CardConfig;
     const Card = customElements.get(CARD_TAG) as typeof ChartGrammarCard;
     const card = new Card();
     card.setConfig(config);
@@ -61,7 +80,9 @@ describe('dist/chart-grammar-card.js', () => {
   it('draws an interactive card: legend buttons over the chart, in its sync group while mounted', async () => {
     mock.method(Date, 'now', () => NOW);
     mock.method(console, 'warn', () => {});
-    const config = load(readFileSync(new URL('../../hacs/chart-grammar-card/examples/rooms-zoom-sync.yaml', import.meta.url), 'utf8')) as CardConfig;
+    const config = load(
+      readFileSync(new URL('../../hacs/chart-grammar-card/examples/rooms-zoom-sync.yaml', import.meta.url), 'utf8'),
+    ) as CardConfig;
     const Card = customElements.get(CARD_TAG) as typeof ChartGrammarCard;
     const card = new Card();
     card.setConfig(config);
@@ -73,7 +94,10 @@ describe('dist/chart-grammar-card.js', () => {
       assert.equal(chart?.className, 'chart zoomable brushable', chart?.textContent);
       const legend = chart?.descendants().find((n) => n.className === 'series-legend');
       assert.ok(legend, 'the legend buttons');
-      assert.deepEqual(legend.children.filter((n) => n.tagName === 'BUTTON').map((b) => b.textContent), ['Living room', 'Bedroom', 'Kitchen']);
+      assert.deepEqual(
+        legend.children.filter((n) => n.tagName === 'BUTTON').map((b) => b.textContent),
+        ['Living room', 'Bedroom', 'Kitchen'],
+      );
       assert.ok(card._sync, 'in its sync group');
     } finally {
       card.disconnectedCallback();
@@ -84,7 +108,9 @@ describe('dist/chart-grammar-card.js', () => {
 
   it('subscribes to forecasts and draws them, and ends the subscriptions when detached', async () => {
     mock.method(Date, 'now', () => NOW);
-    const config = load(readFileSync(new URL('../../hacs/chart-grammar-card/examples/weather-forecast.yaml', import.meta.url), 'utf8')) as CardConfig;
+    const config = load(
+      readFileSync(new URL('../../hacs/chart-grammar-card/examples/weather-forecast.yaml', import.meta.url), 'utf8'),
+    ) as CardConfig;
     const Card = customElements.get(CARD_TAG) as typeof ChartGrammarCard;
     const card = new Card();
     const hass = createFakeHass({ now: NOW });
@@ -92,14 +118,18 @@ describe('dist/chart-grammar-card.js', () => {
     card.connectedCallback();
     card.hass = hass;
     await card._loading;
-    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
     assert.equal(hass.subscriptions.length, 2);
     const expected = await fetchData(createFakeHass({ now: NOW }), config.data, chartWindow(config, NOW));
     assert.deepEqual(card._data, expected);
     assert.ok((card._data?.['hours']?.length ?? 0) > 0);
     assert.match(markup.at(-1) ?? '', /<path /);
     card.disconnectedCallback();
-    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
     assert.equal(hass.subscriptions.length, 0);
     mock.restoreAll();
   });

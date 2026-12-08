@@ -87,7 +87,13 @@ function reading(desc: MarkDescription): MarkReading | null {
     const column = desc.x;
     if (!row || !column) return null;
     // Rows by y, a column per x: the cells as they lie on the chart.
-    return { key: (d) => ({ key: row(d), column: column(d) }), keyAxis: 'y', keyField: fieldName(o.y), range: false, pivot: fieldName(o.x) ?? 'x' };
+    return {
+      key: (d) => ({ key: row(d), column: column(d) }),
+      keyAxis: 'y',
+      keyField: fieldName(o.y),
+      range: false,
+      pivot: fieldName(o.x) ?? 'x',
+    };
   }
   const read = keyAxis === 'x' ? desc.x : desc.y;
   if (read) {
@@ -99,13 +105,22 @@ function reading(desc: MarkDescription): MarkReading | null {
         const t = byStart ? fieldValue(d, 't') : undefined;
         return { key: isDate(k) && isDate(t) ? t : k };
       },
-      keyAxis, keyField: fieldName(o[keyAxis]), range: false, pivot: null,
+      keyAxis,
+      keyField: fieldName(o[keyAxis]),
+      range: false,
+      pivot: null,
     };
   }
   const k1 = fieldName(o[`${keyAxis}1`]);
   const k2 = fieldName(o[`${keyAxis}2`]);
   if (!k1) return null;
-  return { key: (d) => ({ key: fieldValue(d, k1), end: k2 ? fieldValue(d, k2) : undefined }), keyAxis, keyField: k1, range: Boolean(k2), pivot: null };
+  return {
+    key: (d) => ({ key: fieldValue(d, k1), end: k2 ? fieldValue(d, k2) : undefined }),
+    keyAxis,
+    keyField: k1,
+    range: Boolean(k2),
+    pivot: null,
+  };
 }
 
 /**
@@ -113,7 +128,11 @@ function reading(desc: MarkDescription): MarkReading | null {
  * marks fill in step-wise. In a facet, a series of the faceted dataset is named with its cell ("am · outdoor")
  * unless its name has the cell already ("Living room").
  */
-export function dataSeries(ctx: CardContext, { descriptions, order }: TooltipMarks, { fill }: { fill: boolean }): DataSeries[] {
+export function dataSeries(
+  ctx: CardContext,
+  { descriptions, order }: TooltipMarks,
+  { fill }: { fill: boolean },
+): DataSeries[] {
   const c = ctx.config;
   const facetKey = c.facet ? rowAccessor(ctx, c.facet.by ?? 'series') : null;
   const facetData = c.facet ? String(c.facet.data ?? defaultDataset(c)) : null;
@@ -137,14 +156,15 @@ export function dataSeries(ctx: CardContext, { descriptions, order }: TooltipMar
         if (!label.includes(cell)) label = `${cell} · ${label}`;
       }
       const byAxis = Boolean(axisFormat) && part.unit === undefined && desc.precision === undefined;
-      const key = `${label}\u0000${byAxis ? '' : part.unit ?? ''}\u0000${read.pivot ?? ''}`;
+      const key = `${label}\u0000${byAxis ? '' : (part.unit ?? '')}\u0000${read.pivot ?? ''}`;
       let s = out.get(key);
       if (!s) {
         const precision = part.precision;
         s = {
           label,
           unit: byAxis ? undefined : part.unit,
-          format: byAxis && axisFormat ? axisFormat : (v) => (typeof v === 'number' ? ctx.num(v, precision) : String(v)),
+          format:
+            byAxis && axisFormat ? axisFormat : (v) => (typeof v === 'number' ? ctx.num(v, precision) : String(v)),
           axisFormat: byAxis,
           keyAxis: read.keyAxis,
           keys: 'category',
@@ -195,20 +215,34 @@ export function pointSeries(ctx: CardContext, points: readonly TooltipPoint[], u
   const out = new Map<string, DataSeries>();
   for (const p of points) {
     const x = p.xValue;
-    if (x == null || typeof x === 'object' && !isDate(x)) continue;
-    const label = p.group != null ? String(p.groupLabel ?? p.group) : fieldHolding(p.datum, p.yValue) ?? unnamed;
+    if (x == null || (typeof x === 'object' && !isDate(x))) continue;
+    const label = p.group != null ? String(p.groupLabel ?? p.group) : (fieldHolding(p.datum, p.yValue) ?? unnamed);
     let s = out.get(label);
     if (!s) {
       s = {
-        label, unit: undefined, format: (v) => (typeof v === 'number' ? ctx.num(v, 1) : String(v)), axisFormat: false,
-        keyAxis: 'x', keys: kindOf(x), keyField: fieldHolding(p.datum, x), range: false, pivot: null, fill: false,
-        shifted: false, customTooltip: false, entries: [],
+        label,
+        unit: undefined,
+        format: (v) => (typeof v === 'number' ? ctx.num(v, 1) : String(v)),
+        axisFormat: false,
+        keyAxis: 'x',
+        keys: kindOf(x),
+        keyField: fieldHolding(p.datum, x),
+        range: false,
+        pivot: null,
+        fill: false,
+        shifted: false,
+        customTooltip: false,
+        entries: [],
       };
       out.set(label, s);
     }
     const y = p.yValue;
     const t = fieldValue(p.datum, 't');
-    s.entries.push({ key: keyOf(x), at: isDate(t) ? t.getTime() : undefined, value: y != null && typeof y !== 'object' ? y : null });
+    s.entries.push({
+      key: keyOf(x),
+      at: isDate(t) ? t.getTime() : undefined,
+      value: y != null && typeof y !== 'object' ? y : null,
+    });
   }
   return [...out.values()];
 }

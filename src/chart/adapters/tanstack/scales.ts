@@ -3,13 +3,24 @@
 // the window; linear domains may end at null (from the data) or at an expression over the data extent; axes over
 // derived fields cover every slot of the window (a linear one over `hour`: 0–23).
 
-import type { ChartAxisPresentationOptions, ChartAxisViewportOptions, ChartPositionScaleOptions, InferableScaleLike } from '@tanstack/charts';
+import type {
+  ChartAxisPresentationOptions,
+  ChartAxisViewportOptions,
+  ChartPositionScaleOptions,
+  InferableScaleLike,
+} from '@tanstack/charts';
 import { scaleBand } from '@tanstack/charts/scales/band';
 import { type LinearScale, scaleLinear } from '@tanstack/charts/scales/linear';
 import { scalePoint } from '@tanstack/charts/scales/point';
 import { scaleUtc } from '@tanstack/charts/scales/time';
 import {
-  type DomainEnd, isDatalessMarkName, markEntry, type MarkOptionsConfig, type ScaleConfig, type ScaleType, scaleType,
+  type DomainEnd,
+  isDatalessMarkName,
+  markEntry,
+  type MarkOptionsConfig,
+  type ScaleConfig,
+  type ScaleType,
+  scaleType,
 } from '../../domain/config.ts';
 import { isFetchedDataset } from '../../../core/domain/datasets.ts';
 import { compileChartExpression, isExpression } from '../../../core/domain/expression.ts';
@@ -76,7 +87,8 @@ export function scaleLinearLocale(fmt: Formatter, decimals?: number): () => Line
 }
 
 // The step between ticks (Infinity for fewer than two).
-const tickStep = (ticks: readonly unknown[]): number => (ticks.length > 1 ? Math.abs(Number(ticks[1]) - Number(ticks[0])) : Number.POSITIVE_INFINITY);
+const tickStep = (ticks: readonly unknown[]): number =>
+  ticks.length > 1 ? Math.abs(Number(ticks[1]) - Number(ticks[0])) : Number.POSITIVE_INFINITY;
 // A tolerance for steps computed in floating point (0.30000000000000004 − 0.2).
 const EPSILON = 1e-9;
 
@@ -88,7 +100,8 @@ function coarseTicks(ticks: number[], domain: readonly number[], decimals: numbe
   const [a = 0, b = 0] = domain;
   const f = 10 ** decimals;
   const out: number[] = [];
-  for (let k = Math.ceil(Math.min(a, b) * f - EPSILON); k <= Math.floor(Math.max(a, b) * f + EPSILON); k += 1) out.push(k / f);
+  for (let k = Math.ceil(Math.min(a, b) * f - EPSILON); k <= Math.floor(Math.max(a, b) * f + EPSILON); k += 1)
+    out.push(k / f);
   return a > b ? out.reverse() : out;
 }
 
@@ -113,14 +126,18 @@ function formatDecimals(s: ScaleConfig): number | undefined {
 
 function scaleFactory(ctx: CardContext, type: ScaleType, s: ScaleConfig): ScaleFactory {
   switch (type) {
-    case 'time': return ctx.helpers.scaleTime;
-    case 'utc': return scaleUtc;
+    case 'time':
+      return ctx.helpers.scaleTime;
+    case 'utc':
+      return scaleUtc;
     case 'linear': {
       const decimals = formatDecimals(s);
       return decimals === undefined ? ctx.scaleLinear : scaleLinearLocale(ctx.fmt, decimals);
     }
-    case 'band': return scaleBand;
-    case 'point': return scalePoint;
+    case 'band':
+      return scaleBand;
+    case 'point':
+      return scalePoint;
   }
 }
 
@@ -158,9 +175,8 @@ function rowsOrNull(ctx: CardContext, o: MarkOptionsConfig, data: Datasets): rea
   }
 }
 
-const axisFields = (o: MarkOptionsConfig, axis: 'x' | 'y'): string[] => [o[axis], o[`${axis}1`], o[`${axis}2`]]
-  .map(fieldName)
-  .filter((f): f is string => Boolean(f));
+const axisFields = (o: MarkOptionsConfig, axis: 'x' | 'y'): string[] =>
+  [o[axis], o[`${axis}1`], o[`${axis}2`]].map(fieldName).filter((f): f is string => Boolean(f));
 
 // The axis a category mark lays its categories on: bars in barY sit on x, cells on both.
 function isCategoryAxis(name: string, axis: 'x' | 'y'): boolean {
@@ -175,7 +191,10 @@ function sample(ctx: CardContext, target: ScaleTarget, data: Datasets): AxisSamp
   // A category mark on the axis decides first, wherever it is in the list: a band under bars must not turn the
   // bars' hour axis into a numeric one.
   const marks = dataMarks(ctx, target);
-  const ordered = [...marks.filter(([name]) => isCategoryAxis(name, axis)), ...marks.filter(([name]) => !isCategoryAxis(name, axis))];
+  const ordered = [
+    ...marks.filter(([name]) => isCategoryAxis(name, axis)),
+    ...marks.filter(([name]) => !isCategoryAxis(name, axis)),
+  ];
   for (const [name, o] of ordered) {
     const field = axisFields(o, axis)[0];
     if (!field) continue;
@@ -218,9 +237,13 @@ function axisValues(ctx: CardContext, target: ScaleTarget, data: Datasets): numb
     if (!rows) continue;
     const channels = [o[axis], o[`${axis}1`], o[`${axis}2`]];
     const fields = axisFields(o, axis);
-    const expressions = channels.filter(isExpression).map((c) => rowAccessor(ctx, c)).filter((f) => f !== null);
+    const expressions = channels
+      .filter(isExpression)
+      .map((c) => rowAccessor(ctx, c))
+      .filter((f) => f !== null);
     for (const r of rows) {
-      if (typeof r === 'number' && fields.length === 0 && !expressions.length && name.endsWith(axis.toUpperCase())) push(r);
+      if (typeof r === 'number' && fields.length === 0 && !expressions.length && name.endsWith(axis.toUpperCase()))
+        push(r);
       else if (r && typeof r === 'object') {
         for (const f of fields) push(fieldValue(r, f));
         for (const read of expressions) {
@@ -270,7 +293,11 @@ function windowSlots(ctx: CardContext, found: AxisSample | null): DerivedSlots |
 }
 
 // A label per local period (day, month, year) the window touches, in order, with the period's start.
-function periods({ start, end }: ChartWindow, unit: 'day' | 'month' | 'year', label: (d: Date) => unknown): DerivedSlots {
+function periods(
+  { start, end }: ChartWindow,
+  unit: 'day' | 'month' | 'year',
+  label: (d: Date) => unknown,
+): DerivedSlots {
   const dates = new Map<unknown, Date>();
   for (let t = startOfPeriod(unit, start); t < end; t = nextPeriod(unit, t)) {
     const d = new Date(t);
@@ -286,13 +313,19 @@ function isDerivedHour(ctx: CardContext, found: AxisSample | null): boolean {
 
 // `domain: [0, null]` (end from the data) or `["= min - 5", "= max + 5"]` (expressions over the data extent of the
 // marks on the scale).
-function resolveLinearDomain(ctx: CardContext, domain: readonly DomainEnd[], target: ScaleTarget, data: Datasets): unknown[] {
+function resolveLinearDomain(
+  ctx: CardContext,
+  domain: readonly DomainEnd[],
+  target: ScaleTarget,
+  data: Datasets,
+): unknown[] {
   const values = axisValues(ctx, target, data);
   const min = values.length ? Math.min(...values) : 0;
   const max = values.length ? Math.max(...values) : 1;
   return domain.map((d, i) => {
     if (d === null) return i === 0 ? min : max;
-    if (typeof d === 'string') return Number(compileChartExpression<[min: number, max: number]>(d, ['min', 'max'])(min, max, ctx.num));
+    if (typeof d === 'string')
+      return Number(compileChartExpression<[min: number, max: number]>(d, ['min', 'max'])(min, max, ctx.num));
     return d;
   });
 }
@@ -336,7 +369,11 @@ function axisDomain(
 }
 
 // A fixed domain or padding needs a configured instance: a bare factory tells TanStack to infer from the data.
-function scaleInput(factory: ScaleFactory, domain: readonly unknown[] | undefined, padding: number | undefined): AnyScale | ScaleFactory {
+function scaleInput(
+  factory: ScaleFactory,
+  domain: readonly unknown[] | undefined,
+  padding: number | undefined,
+): AnyScale | ScaleFactory {
   if (!domain && padding === undefined) return factory;
   let instance = factory();
   if (domain) instance = instance.domain(domain);
@@ -358,14 +395,23 @@ function positionScale(
   const axis = target.channel;
   const found = sample(ctx, target, data);
   const first = found?.values[0];
-  const categories = found && (typeof first === 'string' || (CATEGORY_MARKS.includes(found.name) && typeof first === 'number'
-    && !(axis === 'y' && found.name === 'barY') && !(axis === 'x' && found.name === 'barX')));
+  const categories =
+    found &&
+    (typeof first === 'string' ||
+      (CATEGORY_MARKS.includes(found.name) &&
+        typeof first === 'number' &&
+        !(axis === 'y' && found.name === 'barY') &&
+        !(axis === 'x' && found.name === 'barX')));
   const type = scaleType(s.type || (first instanceof Date ? 'time' : categories ? 'band' : 'linear'));
   const factory = scaleFactory(ctx, type, s);
   const derived = type === 'band' || type === 'point' ? derivedSlots(ctx, found) : null;
-  const out: ChartPositionScaleOptions = { scale: scaleInput(factory, axisDomain(ctx, s, type, target, found, data, faceted, derived), s.padding) };
+  const out: ChartPositionScaleOptions = {
+    scale: scaleInput(factory, axisDomain(ctx, s, type, target, found, data, faceted, derived), s.padding),
+  };
   out.axis = axisOptions(ctx, s, type, axis, derived?.dates ?? null);
-  if (type === 'linear') out.nice = !s.domain && s.nice === undefined && isDerivedHour(ctx, found) ? false : niceOption(ctx, s, out.axis, axis);
+  if (type === 'linear')
+    out.nice =
+      !s.domain && s.nice === undefined && isDerivedHour(ctx, found) ? false : niceOption(ctx, s, out.axis, axis);
   else if (s.nice !== undefined) out.nice = s.nice;
   if (target.id === 'y' && type === 'linear') out.grid = s.grid ?? true;
   else if (s.grid !== undefined) out.grid = s.grid;
@@ -373,7 +419,10 @@ function positionScale(
   if (s.side !== undefined) out.side = s.side;
   if (target.id !== 'x' && target.id !== 'y') out.channel = axis;
   // The card's zoom (interactions.zoom) on x, else the viewport as written.
-  const viewport = target.id === 'x' && ctx.view.zoom !== undefined ? zoomViewport(ctx.view.zoom, type) : writtenViewport(s.viewport, type);
+  const viewport =
+    target.id === 'x' && ctx.view.zoom !== undefined
+      ? zoomViewport(ctx.view.zoom, type)
+      : writtenViewport(s.viewport, type);
   if (viewport !== undefined && viewport !== null) out.viewport = asTanStackOptions(viewport);
   return out;
 }
@@ -384,7 +433,10 @@ function writtenViewport(v: unknown, type: ScaleType): unknown {
   if ((type !== 'time' && type !== 'utc') || !v || typeof v !== 'object') return v;
   const domain = (v as { domain?: unknown }).domain;
   if (!Array.isArray(domain)) return v;
-  return { ...v, domain: domain.map((d: unknown) => (typeof d === 'string' || typeof d === 'number' ? new Date(d) : d)) };
+  return {
+    ...v,
+    domain: domain.map((d: unknown) => (typeof d === 'string' || typeof d === 'number' ? new Date(d) : d)),
+  };
 }
 
 // The zoom window as TanStack's axis viewport: dates on a time axis, numbers on a linear one; none on other axes.
@@ -413,17 +465,25 @@ export function buildScales(ctx: CardContext, data: Datasets, full: Layers['full
 // Tick policy from YAML: `ticks: 5` or `axis: {ticks: {count | spacing | values}}`.
 function authoredTicks(s: ScaleConfig): boolean {
   const t = s.axis && typeof s.axis === 'object' ? s.axis.ticks : undefined;
-  return typeof s.ticks === 'number'
-    || Boolean(t && typeof t === 'object' && (t.count !== undefined || t.spacing !== undefined || t.values !== undefined));
+  return (
+    typeof s.ticks === 'number' ||
+    Boolean(t && typeof t === 'object' && (t.count !== undefined || t.spacing !== undefined || t.values !== undefined))
+  );
 }
 
 // Default `nice` of a linear scale: on, rounded with the tick count of the axis (see Y_TICK_SPACING), so the
 // domain ends on ticks. A hidden axis (sparkline) or a low card rounds with a fixed count instead: few ticks
 // would round loosely (2 ticks can double the range).
-function niceOption(ctx: CardContext, s: ScaleConfig, axis: ChartPositionScaleOptions['axis'], channelName: 'x' | 'y'): boolean | number {
+function niceOption(
+  ctx: CardContext,
+  s: ScaleConfig,
+  axis: ChartPositionScaleOptions['axis'],
+  channelName: 'x' | 'y',
+): boolean | number {
   if (s.nice !== undefined && s.nice !== true) return s.nice;
   if (axis === false || ctx.config.guides === false) return HIDDEN_AXIS_NICE;
-  if (channelName === 'y' && !authoredTicks(s) && (Number(ctx.config.height) || DEFAULT_HEIGHT) < DEFAULT_HEIGHT) return SMALL_CARD_NICE;
+  if (channelName === 'y' && !authoredTicks(s) && (Number(ctx.config.height) || DEFAULT_HEIGHT) < DEFAULT_HEIGHT)
+    return SMALL_CARD_NICE;
   return true;
 }
 

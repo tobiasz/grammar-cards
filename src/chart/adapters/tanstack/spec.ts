@@ -45,11 +45,17 @@ export interface BuiltSpec {
  * The spec over `data`. A facet cell (`faceted`) has no tooltip or focus of its own: the facet chart around the
  * cells has them. `options` decide how the marks highlight (see LayerOptions).
  */
-export function buildSpec(ctx: CardContext, data: Datasets, faceted: boolean, options: Omit<LayerOptions, 'focus'> = {}): BuiltSpec {
+export function buildSpec(
+  ctx: CardContext,
+  data: Datasets,
+  faceted: boolean,
+  options: Omit<LayerOptions, 'focus'> = {},
+): BuiltSpec {
   const c = ctx.config;
   // Lines and areas share one tooltip at the hovered time, unless `focus: nearest`.
-  const grouped = !faceted && c.focus !== 'nearest' && (c.marks || []).some((e) => SERIES_MARKS.includes(markEntry(e)?.[0] ?? ''));
-  const focus = faceted ? undefined : c.focus ?? (grouped ? 'group-x' : undefined);
+  const grouped =
+    !faceted && c.focus !== 'nearest' && (c.marks || []).some((e) => SERIES_MARKS.includes(markEntry(e)?.[0] ?? ''));
+  const focus = faceted ? undefined : (c.focus ?? (grouped ? 'group-x' : undefined));
   // Without the tooltip the spec sets no focus: TanStack's default (nearest).
   const layers = buildLayers(ctx, data, { ...options, focus: c.tooltip !== false ? focus : undefined });
   const spec: CardSpec = {
@@ -63,12 +69,14 @@ export function buildSpec(ctx: CardContext, data: Datasets, faceted: boolean, op
   };
   if (c.color) {
     spec.color = colorOptions(ctx, c.color, c.color.legend ? legendStrokes(layers.descriptions) : undefined, {
-      domain: layers.colorValues, hover: layers.highlight !== null,
+      domain: layers.colorValues,
+      hover: layers.highlight !== null,
     });
   }
   if (!faceted && interactionOptions(c).sync !== null) {
     // Synced cards show the shared x: a crosshair unless the card draws its own.
-    if (!(c.marks || []).some((e) => markEntry(e)?.[0] === 'crosshair')) spec.marks.push(tc.crosshair({ x: true, y: false }));
+    if (!(c.marks || []).some((e) => markEntry(e)?.[0] === 'crosshair'))
+      spec.marks.push(tc.crosshair({ x: true, y: false }));
     if (ctx.view.cursor) spec.cursor = ctx.view.cursor;
   }
   const marks: TooltipMarks = { descriptions: layers.descriptions, order: layers.order };

@@ -46,7 +46,8 @@ export class ForecastFeed {
   }
 
   /** The latest forecast of the entity and type, or undefined before the first one. */
-  readonly latest = (entity: string, type: ForecastType): readonly ForecastItem[] | undefined => this.#latest.get(idOf(entity, type));
+  readonly latest = (entity: string, type: ForecastType): readonly ForecastItem[] | undefined =>
+    this.#latest.get(idOf(entity, type));
 
   #subscribe(source: ForecastSource, id: string, key: ForecastKey): void {
     let unsubscribe: (() => void) | null = null;
@@ -59,16 +60,21 @@ export class ForecastFeed {
     // Callbacks of a subscription that is no longer the active one (ended, or replaced) do nothing.
     const current = (): boolean => this.#active.get(id) === token;
     this.#active.set(id, token);
-    unsubscribe = source.subscribe(key.entity, key.type, (forecast) => {
-      if (!current()) return;
-      this.#latest.set(id, forecast);
-      this.#onUpdate(key);
-    }, (error) => {
-      if (!current()) return;
-      // A failed subscription is gone: the next sync tries again.
-      this.#active.delete(id);
-      this.#onError(error, key);
-    });
+    unsubscribe = source.subscribe(
+      key.entity,
+      key.type,
+      (forecast) => {
+        if (!current()) return;
+        this.#latest.set(id, forecast);
+        this.#onUpdate(key);
+      },
+      (error) => {
+        if (!current()) return;
+        // A failed subscription is gone: the next sync tries again.
+        this.#active.delete(id);
+        this.#onError(error, key);
+      },
+    );
     if (ended) unsubscribe();
   }
 }

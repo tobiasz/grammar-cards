@@ -2,7 +2,12 @@
 // its forecast subscriptions), and a ChartBuilder for a hass object.
 
 import { createFormatter } from '../../src/core/adapters/format.ts';
-import { type Hass, homeAssistantEntities, homeAssistantForecasts, homeAssistantHistory } from '../../src/core/adapters/home-assistant.ts';
+import {
+  type Hass,
+  homeAssistantEntities,
+  homeAssistantForecasts,
+  homeAssistantHistory,
+} from '../../src/core/adapters/home-assistant.ts';
 import { ChartBuilder, type ChartBuilderInput } from '../../src/chart/adapters/tanstack/chart-builder.ts';
 import { tanstackTransforms } from '../../src/core/adapters/tanstack/transforms.ts';
 import { ForecastFeed } from '../../src/core/application/forecasts.ts';
@@ -26,7 +31,10 @@ export type TestRow = {
 } & Record<string, unknown>;
 
 /** The first forecast of every forecast dataset, subscribed over hass.connection and unsubscribed again. */
-export async function firstForecasts(hass: Pick<Hass, 'connection'>, data: Readonly<Record<string, DatasetConfig>> | undefined): Promise<ForecastLookup> {
+export async function firstForecasts(
+  hass: Pick<Hass, 'connection'>,
+  data: Readonly<Record<string, DatasetConfig>> | undefined,
+): Promise<ForecastLookup> {
   const keys = forecastKeys(data);
   if (!keys.length) return () => undefined;
   let feed: ForecastFeed | undefined;
@@ -49,7 +57,11 @@ export async function fetchData(
 ): Promise<Record<string, TestRow[]>> {
   const forecasts = await firstForecasts(hass, data);
   const rows = await loadDatasets(data, window, {
-    source: homeAssistantHistory(hass), entities: homeAssistantEntities(hass), labels, transforms: tanstackTransforms, forecasts,
+    source: homeAssistantHistory(hass),
+    entities: homeAssistantEntities(hass),
+    labels,
+    transforms: tanstackTransforms,
+    forecasts,
   });
   return rows as Record<string, TestRow[]>;
 }
@@ -61,7 +73,15 @@ export interface TestHass {
 }
 
 /** A ChartBuilder as the card makes it: units from hass.states, numbers and dates in hass.locale. */
-export function builderFor({ hass, ...input }: Omit<ChartBuilderInput, 'entities' | 'fmt' | 'hass'> & { hass?: TestHass }): ChartBuilder {
+export function builderFor({
+  hass,
+  ...input
+}: Omit<ChartBuilderInput, 'entities' | 'fmt' | 'hass'> & { hass?: TestHass }): ChartBuilder {
   const states = hass?.states as Hass['states'];
-  return new ChartBuilder({ ...input, hass, entities: homeAssistantEntities({ states }), fmt: createFormatter(hass?.locale) });
+  return new ChartBuilder({
+    ...input,
+    hass,
+    entities: homeAssistantEntities({ states }),
+    fmt: createFormatter(hass?.locale),
+  });
 }

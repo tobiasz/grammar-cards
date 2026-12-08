@@ -33,19 +33,26 @@ const NBSP = '\u00a0';
 const isValidDate = (v: unknown): v is Date => v instanceof Date && !Number.isNaN(v.getTime());
 
 /** No value: null, undefined, "", NaN and an invalid Date (`new Date('garbage')` from an expression). */
-export const isEmpty = (v: unknown): boolean => v === undefined || v === null || v === ''
-  || (typeof v === 'number' && Number.isNaN(v)) || (v instanceof Date && !isValidDate(v));
+export const isEmpty = (v: unknown): boolean =>
+  v === undefined ||
+  v === null ||
+  v === '' ||
+  (typeof v === 'number' && Number.isNaN(v)) ||
+  (v instanceof Date && !isValidDate(v));
 
 // A number in text as data gives it ("21.5", "-3", "1e3", Home Assistant states): not one with leading zeros ("007",
 // a code that keeps its zeros), a comma or a unit.
 const NUMERIC_TEXT = /^[+-]?(?:0|[1-9]\d*)(?:\.\d+)?(?:e[+-]?\d+)?$/i;
-const isNumeric = (v: unknown): boolean => (typeof v === 'number' ? Number.isFinite(v)
-  : typeof v === 'string' && NUMERIC_TEXT.test(v.trim()) && Number.isFinite(Number(v)));
+const isNumeric = (v: unknown): boolean =>
+  typeof v === 'number'
+    ? Number.isFinite(v)
+    : typeof v === 'string' && NUMERIC_TEXT.test(v.trim()) && Number.isFinite(Number(v));
 
 // A time as data gives it: a valid Date or a time text of a day ("2026-11-05", ISO 8601). Not a number by itself,
 // nor a month key ("2026-11"): written as a date it would say a day; `format: month` reads it as the month.
 const DAY_TEXT = /^\d{4}-\d{2}-\d{2}/;
-const isTime = (v: unknown): boolean => isValidDate(v) || (typeof v === 'string' && DAY_TEXT.test(v.trim()) && parseTime(v) !== null);
+const isTime = (v: unknown): boolean =>
+  isValidDate(v) || (typeof v === 'string' && DAY_TEXT.test(v.trim()) && parseTime(v) !== null);
 
 /** A column of numbers whatever its values say: it has a unit or precision, or sums or averages them. */
 export function isNumberColumn(column: Column): boolean {
@@ -165,10 +172,14 @@ function dateText(column: Column, d: Date, ctx: CellContext): string {
   if (format.kind === 'pattern') return fmt.pattern(format.pattern)(d);
   if (format.kind === 'date') {
     switch (format.name) {
-      case 'date': return date();
-      case 'time': return fmt.time(d);
-      case 'datetime': return `${date()} ${fmt.time(d)}`;
-      case 'month': return fmt.pattern(d.getFullYear() === new Date(now).getFullYear() ? 'MMMM' : 'MMMM yyyy')(d);
+      case 'date':
+        return date();
+      case 'time':
+        return fmt.time(d);
+      case 'datetime':
+        return `${date()} ${fmt.time(d)}`;
+      case 'month':
+        return fmt.pattern(d.getFullYear() === new Date(now).getFullYear() ? 'MMMM' : 'MMMM yyyy')(d);
     }
   }
   // No format: the start of its day is a day, anything else a day and a time. The start, not 00:00: where DST skips

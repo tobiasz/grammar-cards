@@ -14,12 +14,33 @@ type CalendarUnit = Exclude<TimeUnit, 'millisecond'>;
 type TimeInterval = readonly [unit: TimeUnit, step: number];
 
 const UNIT_MS: Readonly<Record<CalendarUnit, number>> = {
-  second: 1e3, minute: 6e4, hour: 36e5, day: 864e5, week: 6048e5, month: 2592e6, year: 31536e6,
+  second: 1e3,
+  minute: 6e4,
+  hour: 36e5,
+  day: 864e5,
+  week: 6048e5,
+  month: 2592e6,
+  year: 31536e6,
 };
 const TIME_INTERVALS: readonly (readonly [CalendarUnit, number])[] = [
-  ['second', 1], ['second', 5], ['second', 15], ['second', 30], ['minute', 1], ['minute', 5], ['minute', 15],
-  ['minute', 30], ['hour', 1], ['hour', 3], ['hour', 6], ['hour', 12], ['day', 1], ['day', 2], ['week', 1],
-  ['month', 1], ['month', 3], ['year', 1],
+  ['second', 1],
+  ['second', 5],
+  ['second', 15],
+  ['second', 30],
+  ['minute', 1],
+  ['minute', 5],
+  ['minute', 15],
+  ['minute', 30],
+  ['hour', 1],
+  ['hour', 3],
+  ['hour', 6],
+  ['hour', 12],
+  ['day', 1],
+  ['day', 2],
+  ['week', 1],
+  ['month', 1],
+  ['month', 3],
+  ['year', 1],
 ];
 // Past the last date a Date can hold: a safety stop for the calendar loops.
 const MAX_TIME = 864e13;
@@ -52,13 +73,31 @@ function timeInterval(start: number, stop: number, count: number): TimeInterval 
 function startOf(d: Date, unit: CalendarUnit): Date {
   const ms = d.getMilliseconds();
   switch (unit) {
-    case 'year': d.setMonth(0, 1); d.setHours(0, 0, 0, 0); break;
-    case 'month': d.setDate(1); d.setHours(0, 0, 0, 0); break;
-    case 'week': d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); d.setHours(0, 0, 0, 0); break;
-    case 'day': d.setHours(0, 0, 0, 0); break;
-    case 'hour': d.setTime(d.getTime() - d.getMinutes() * 6e4 - d.getSeconds() * 1e3 - ms); break;
-    case 'minute': d.setTime(d.getTime() - d.getSeconds() * 1e3 - ms); break;
-    case 'second': d.setTime(d.getTime() - ms); break;
+    case 'year':
+      d.setMonth(0, 1);
+      d.setHours(0, 0, 0, 0);
+      break;
+    case 'month':
+      d.setDate(1);
+      d.setHours(0, 0, 0, 0);
+      break;
+    case 'week':
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+      d.setHours(0, 0, 0, 0);
+      break;
+    case 'day':
+      d.setHours(0, 0, 0, 0);
+      break;
+    case 'hour':
+      d.setTime(d.getTime() - d.getMinutes() * 6e4 - d.getSeconds() * 1e3 - ms);
+      break;
+    case 'minute':
+      d.setTime(d.getTime() - d.getSeconds() * 1e3 - ms);
+      break;
+    case 'second':
+      d.setTime(d.getTime() - ms);
+      break;
   }
   return d;
 }
@@ -66,11 +105,20 @@ function startOf(d: Date, unit: CalendarUnit): Date {
 // n local units later (calendar arithmetic for days and longer, so DST days stay aligned), then floored again.
 function addUnits(d: Date, unit: CalendarUnit, n: number): Date {
   switch (unit) {
-    case 'year': d.setFullYear(d.getFullYear() + n); break;
-    case 'month': d.setMonth(d.getMonth() + n); break;
-    case 'week': d.setDate(d.getDate() + 7 * n); break;
-    case 'day': d.setDate(d.getDate() + n); break;
-    default: d.setTime(d.getTime() + n * UNIT_MS[unit]);
+    case 'year':
+      d.setFullYear(d.getFullYear() + n);
+      break;
+    case 'month':
+      d.setMonth(d.getMonth() + n);
+      break;
+    case 'week':
+      d.setDate(d.getDate() + 7 * n);
+      break;
+    case 'day':
+      d.setDate(d.getDate() + n);
+      break;
+    default:
+      d.setTime(d.getTime() + n * UNIT_MS[unit]);
   }
   return startOf(d, unit);
 }
@@ -78,13 +126,20 @@ function addUnits(d: Date, unit: CalendarUnit, n: number): Date {
 // The local calendar field a step counts in: every 3 hours = local hours 0, 3, 6…; every 2 days = days 1, 3, 5…
 function field(d: Date, unit: CalendarUnit): number {
   switch (unit) {
-    case 'second': return d.getSeconds();
-    case 'minute': return d.getMinutes();
-    case 'hour': return d.getHours();
-    case 'day': return d.getDate() - 1;
-    case 'month': return d.getMonth();
-    case 'year': return d.getFullYear();
-    default: return 0;
+    case 'second':
+      return d.getSeconds();
+    case 'minute':
+      return d.getMinutes();
+    case 'hour':
+      return d.getHours();
+    case 'day':
+      return d.getDate() - 1;
+    case 'month':
+      return d.getMonth();
+    case 'year':
+      return d.getFullYear();
+    default:
+      return 0;
   }
 }
 
@@ -122,7 +177,8 @@ function ceilTime(t: number, interval: TimeInterval): number {
   const [unit, step] = interval;
   if (unit === 'millisecond') return floor + step;
   const d = new Date(floor);
-  do addUnits(d, unit, 1); while (field(d, unit) % step && d.getTime() < MAX_TIME);
+  do addUnits(d, unit, 1);
+  while (field(d, unit) % step && d.getTime() < MAX_TIME);
   return d.getTime();
 }
 

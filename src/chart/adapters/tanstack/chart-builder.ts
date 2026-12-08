@@ -25,7 +25,13 @@ import { scaleLinearLocale } from './scales.ts';
 import { buildSpec, type CardSpec } from './spec.ts';
 import { fieldName, fieldValue, markDatasetKey } from './mark-data.ts';
 import {
-  type AtLookup, atLookup, type CardTooltip, cardTooltip, markDescription, type TooltipMarks, type TooltipPoint,
+  type AtLookup,
+  atLookup,
+  type CardTooltip,
+  cardTooltip,
+  markDescription,
+  type TooltipMarks,
+  type TooltipPoint,
 } from './tooltip.ts';
 
 export type { CardDefinition, ChartView } from './context.ts';
@@ -61,7 +67,17 @@ export class ChartBuilder {
   #series: DataSeries[] | null = null;
   #highlight: HighlightPlan | null = null;
 
-  constructor({ config, data, range, hass, entities, fmt, theme = DEFAULT_THEME, customMarks = {}, view = {} }: ChartBuilderInput) {
+  constructor({
+    config,
+    data,
+    range,
+    hass,
+    entities,
+    fmt,
+    theme = DEFAULT_THEME,
+    customMarks = {},
+    view = {},
+  }: ChartBuilderInput) {
     const longWindow = range.end - range.start > LONG_WINDOW;
     // Time tick labels: times; in long windows the date at midnight ("4.12 12:00 5.12", not "4.12 4.12"); the
     // month ("sty 2026") or the year on ticks that step by months or years.
@@ -139,7 +155,7 @@ export class ChartBuilder {
     const id = String(point.markId);
     const end = id.endsWith(':comparison') ? '1' : id.endsWith(':primary') ? '2' : '';
     const field = fieldName(desc.o[`${axis}${end}`]) ?? fieldName(desc.o[`${axis}1`]) ?? fieldName(desc.o[`${axis}2`]);
-    return field === null ? null : ownValue(columns, field) ?? null;
+    return field === null ? null : (ownValue(columns, field) ?? null);
   }
 
   /** The spec of the configured marks over `data` (default: the card's rows), with the card's tooltip. */

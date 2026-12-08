@@ -65,7 +65,11 @@ export function atLookup(data: Datasets, x: unknown): AtLookup {
     const rows = ownValue(data, key) || [];
     const t = Number(x);
     if (rows.length && isDate(rows[0]?.['start'])) {
-      return rows.find((r) => isDate(r['start']) && isDate(r['end']) && r['start'].getTime() <= t && t < r['end'].getTime()) || null;
+      return (
+        rows.find(
+          (r) => isDate(r['start']) && isDate(r['end']) && r['start'].getTime() <= t && t < r['end'].getTime(),
+        ) || null
+      );
     }
     let last: Readonly<Record<string, unknown>> | null = null;
     for (const r of rows) {
@@ -73,7 +77,7 @@ export function atLookup(data: Datasets, x: unknown): AtLookup {
       if (!isDate(rt) || rt.getTime() > t) break;
       last = r;
     }
-    return last ? ownValue(last, field) ?? null : null;
+    return last ? (ownValue(last, field) ?? null) : null;
   };
 }
 
@@ -98,13 +102,20 @@ function seriesRows(desc: MarkDescription): SeriesRows {
 }
 
 /** The card's tooltip over the described marks; `fill` adds missing series step-wise (grouped focus). */
-export function cardTooltip(ctx: CardContext, { descriptions, order }: TooltipMarks, { fill }: { fill: boolean }): CardTooltip {
+export function cardTooltip(
+  ctx: CardContext,
+  { descriptions, order }: TooltipMarks,
+  { fill }: { fill: boolean },
+): CardTooltip {
   const options: TooltipConfig = typeof ctx.config.tooltip === 'object' && ctx.config.tooltip ? ctx.config.tooltip : {};
   type TitleArgs = [x: unknown, points: readonly TooltipPoint[], hass: unknown, data: Datasets, at: AtLookup];
-  const title = options.title ? compileChartExpression<TitleArgs>(options.title, ['x', 'points', 'hass', 'data', 'at']) : null;
+  const title = options.title
+    ? compileChartExpression<TitleArgs>(options.title, ['x', 'points', 'hass', 'data', 'at'])
+    : null;
   const marks = [...order];
   // Points of composite marks carry a suffixed markId: "m0:primary" (difference), "facet-0:…:m0" (facet).
-  const descId = (id: string): string | undefined => [id, id.split(':').pop(), id.split(':')[0]].find((k) => hasOwn(descriptions, k));
+  const descId = (id: string): string | undefined =>
+    [id, id.split(':').pop(), id.split(':')[0]].find((k) => hasOwn(descriptions, k));
   const describe = (id: string): MarkDescription | undefined => {
     const k = descId(id);
     return k === undefined ? undefined : descriptions[k];
@@ -229,14 +240,20 @@ function genericLine(ctx: CardContext, p: TooltipPoint): string | null {
   if (v == null || typeof v === 'object') return null;
   const value = typeof v === 'number' ? ctx.num(v, 1) : String(v);
   // Without `z` a point has no group, and its groupLabel is just the mark id.
-  const g = p.group != null ? p.groupLabel ?? p.group : null;
+  const g = p.group != null ? (p.groupLabel ?? p.group) : null;
   return g != null && g !== '' ? `${g}: ${value}` : value;
 }
 
-const tooltipLines = new WeakMap<MarkDescription, (d: unknown, p: TooltipPoint, hass: unknown, fmt: CardContext['num']) => unknown>();
+const tooltipLines = new WeakMap<
+  MarkDescription,
+  (d: unknown, p: TooltipPoint, hass: unknown, fmt: CardContext['num']) => unknown
+>();
 
 // A mark's `tooltip: "= …"` line, compiled on first use.
-function customLine(desc: MarkDescription, code: string): (d: unknown, p: TooltipPoint, hass: unknown, fmt: CardContext['num']) => unknown {
+function customLine(
+  desc: MarkDescription,
+  code: string,
+): (d: unknown, p: TooltipPoint, hass: unknown, fmt: CardContext['num']) => unknown {
   let f = tooltipLines.get(desc);
   if (!f) {
     f = compileChartExpression<[d: unknown, p: TooltipPoint, hass: unknown]>(code, ['d', 'p', 'hass']);
@@ -281,9 +298,10 @@ export function pointParts(desc: MarkDescription, d: unknown, p: PointPosition |
   const { o, meta } = desc;
   const series = fieldValue(d, 'series');
   // `precision: {bought: 0, sold: 2}`: decimals per series (by `series` or label).
-  const precision = typeof desc.precision === 'object' && desc.precision !== null
-    ? ownValue(desc.precision, d ? series : d) ?? ownValue(desc.precision, desc.label) ?? 1
-    : desc.precision ?? 1;
+  const precision =
+    typeof desc.precision === 'object' && desc.precision !== null
+      ? (ownValue(desc.precision, d ? series : d) ?? ownValue(desc.precision, desc.label) ?? 1)
+      : (desc.precision ?? 1);
   const fields = (names: readonly string[]): string[] => names.filter((n) => fieldName(o[n]));
   if (desc.name === 'differenceY' || desc.name === 'differenceX') {
     const ends = desc.name === 'differenceY' ? ['y2', 'y1'] : ['x2', 'x1'];
@@ -294,7 +312,7 @@ export function pointParts(desc: MarkDescription, d: unknown, p: PointPosition |
   }
   const axis = desc.name.endsWith('X') ? 'x' : 'y';
   const valueChannel = fields([axis, `${axis}2`])[0];
-  const colorField = (desc.name === 'cell' || desc.name === 'rect') ? fieldName(o.color) : null;
+  const colorField = desc.name === 'cell' || desc.name === 'rect' ? fieldName(o.color) : null;
   const field = colorField || (valueChannel ? String(o[valueChannel]) : null);
   let v: unknown;
   if (field) v = d ? fieldValue(d, field) : d;
@@ -306,8 +324,7 @@ export function pointParts(desc: MarkDescription, d: unknown, p: PointPosition |
   // A label on a mark with several entities (e.g. `z: series`): "label · series", or the lines look alike.
   else if (desc.label != null) {
     label = desc.several && rowSeries !== undefined ? `${String(desc.label)} · ${String(rowSeries)}` : desc.label;
-  }
-  else label = rowSeries ?? (field && meta.labels[field]) ?? (p && p.group != null ? p.groupLabel : undefined);
+  } else label = rowSeries ?? (field && meta.labels[field]) ?? (p && p.group != null ? p.groupLabel : undefined);
   const text = label != null && label !== '' && String(label) !== 'null' ? String(label) : null;
   return [{ label: text, field, value: v, unit: partUnit(desc, field), precision }];
 }
@@ -326,9 +343,14 @@ function markLine(ctx: CardContext, desc: MarkDescription, p: TooltipPoint): str
   // Both ends of a difference ("–" for a missing one); another mark's point only with a value.
   const parts = desc.name === 'differenceY' || desc.name === 'differenceX' ? all : all.filter(hasValue);
   if (!parts.length) return null;
-  return parts.map(({ label, value, unit, precision }) => {
-    // Difference ends without a value read "–"; other values that are not numbers as they are ("on").
-    const text = typeof value === 'string' || typeof value === 'boolean' ? String(value) : ctx.fmt.withUnit(ctx.num(value, precision), unit);
-    return label !== null ? `${label}: ${text}` : text;
-  }).join('\n');
+  return parts
+    .map(({ label, value, unit, precision }) => {
+      // Difference ends without a value read "–"; other values that are not numbers as they are ("on").
+      const text =
+        typeof value === 'string' || typeof value === 'boolean'
+          ? String(value)
+          : ctx.fmt.withUnit(ctx.num(value, precision), unit);
+      return label !== null ? `${label}: ${text}` : text;
+    })
+    .join('\n');
 }

@@ -37,6 +37,7 @@ npm test           # builds dist/, then node:test in three time zones, without a
                    # documented card and the built bundles
 npm run typecheck  # tsc over src/ and test/
 npm run lint       # oxlint with type-aware rules (tsgolint), e.g. promises left without await; .oxlintrc.json
+npm run format     # oxfmt (Prettier style, 120 columns, single quotes; .oxfmtrc.json); CI runs format:check
 npm run build      # dist/chart-grammar-card.js (minified, third-party licenses appended)
 npm run dev        # dist/chart-grammar-card-dev.js, element <chart-grammar-card-dev>, next to an installed card
 ```

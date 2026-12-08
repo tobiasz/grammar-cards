@@ -15,7 +15,15 @@ import { scaleTime } from './local-time-scale.ts';
 
 /** The helpers; `scaleTime` labels its ticks in English until a chart build gives it the card's labels. */
 export const HELPERS = {
-  decorative, d3AreaXCurve, d3Curve, scaleBand, scaleLinear, scaleOrdinal, scalePoint, scaleTime: scaleTime(), scaleUtc,
+  decorative,
+  d3AreaXCurve,
+  d3Curve,
+  scaleBand,
+  scaleLinear,
+  scaleOrdinal,
+  scalePoint,
+  scaleTime: scaleTime(),
+  scaleUtc,
   tooltip,
 };
 export type Helpers = typeof HELPERS;

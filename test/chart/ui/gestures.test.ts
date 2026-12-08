@@ -12,7 +12,14 @@ const EXTENT: ZoomWindow = [0, 1000];
 
 function setup({ brush = false, window = EXTENT }: { brush?: boolean; window?: ZoomWindow } = {}) {
   const state = { window, bands: [] as (readonly [number, number] | null)[], pauses: 0, zooms: 0 };
-  const frame = (): ZoomFrame => ({ plotX: 0, plotY: 10, plotWidth: 100, plotHeight: 80, extent: EXTENT, window: state.window });
+  const frame = (): ZoomFrame => ({
+    plotX: 0,
+    plotY: 10,
+    plotWidth: 100,
+    plotHeight: 80,
+    extent: EXTENT,
+    window: state.window,
+  });
   const gestures = new ZoomGestures(brush, frame, {
     zoom: (w) => {
       state.zooms += 1;
@@ -25,9 +32,31 @@ function setup({ brush = false, window = EXTENT }: { brush?: boolean; window?: Z
   });
   return { gestures, state };
 }
-const mouse = (x: number, extra: Partial<GesturePointer> = {}): GesturePointer => ({ id: 1, kind: 'mouse', x, button: 0, shift: false, time: 0, ...extra });
-const finger = (id: number, x: number, time = 0): GesturePointer => ({ id, kind: 'touch', x, button: 0, shift: false, time });
-const wheel = (x: number, deltaY: number, extra = {}) => ({ x, deltaX: 0, deltaY, zoomKey: false, shift: false, ...extra });
+const mouse = (x: number, extra: Partial<GesturePointer> = {}): GesturePointer => ({
+  id: 1,
+  kind: 'mouse',
+  x,
+  button: 0,
+  shift: false,
+  time: 0,
+  ...extra,
+});
+const finger = (id: number, x: number, time = 0): GesturePointer => ({
+  id,
+  kind: 'touch',
+  x,
+  button: 0,
+  shift: false,
+  time,
+});
+const wheel = (x: number, deltaY: number, extra = {}) => ({
+  x,
+  deltaX: 0,
+  deltaY,
+  zoomKey: false,
+  shift: false,
+  ...extra,
+});
 
 describe('zoom gestures', () => {
   it('Ctrl/⌘ + wheel zooms at the pointer; a plain wheel is the page’s', () => {
@@ -143,7 +172,14 @@ describe('zoom gestures', () => {
 });
 
 describe('press on a point', () => {
-  const interactions = (extra: Partial<Interactions> = {}): Interactions => ({ tap: 'more-info', pin: true, zoom: false, brush: false, sync: null, ...extra });
+  const interactions = (extra: Partial<Interactions> = {}): Interactions => ({
+    tap: 'more-info',
+    pin: true,
+    zoom: false,
+    brush: false,
+    sync: null,
+    ...extra,
+  });
   const known = (e: string): boolean => e !== 'sensor.gone';
 
   it('a click activates; a finger first shows the moment, a second tap on it activates', () => {

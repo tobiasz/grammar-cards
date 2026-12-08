@@ -42,7 +42,10 @@ const alignClass = (c: ModelColumn): string => (c.align === 'start' ? '' : c.ali
 export const FOCUS_KEY = 'data-focus';
 
 /** The visible columns' cells of a row, and the line under it from the hidden ones. */
-function split(columns: readonly ModelColumn[], cells: readonly ModelCell[]): { shown: [ModelColumn, ModelCell][]; detail: DetailItem[] } {
+function split(
+  columns: readonly ModelColumn[],
+  cells: readonly ModelCell[],
+): { shown: [ModelColumn, ModelCell][]; detail: DetailItem[] } {
   const shown: [ModelColumn, ModelCell][] = [];
   const detail: DetailItem[] = [];
   columns.forEach((c, i) => {
@@ -55,7 +58,11 @@ function split(columns: readonly ModelColumn[], cells: readonly ModelCell[]): { 
 
 function cellNode(tag: 'td' | 'th', column: ModelColumn, cell: ModelCell): HTMLElement {
   // Numbers and dates stay on one line wherever they align; text wraps.
-  const node = element(tag, [alignClass(column), column.kind === 'text' ? '' : 'nowrap', cell.strong ? 'strong' : ''].filter(Boolean).join(' '), cell.text);
+  const node = element(
+    tag,
+    [alignClass(column), column.kind === 'text' ? '' : 'nowrap', cell.strong ? 'strong' : ''].filter(Boolean).join(' '),
+    cell.text,
+  );
   if (tag === 'th') node.setAttribute('scope', 'row');
   colored(node, cell);
   return node;
@@ -98,7 +105,18 @@ function labelCell(th: HTMLElement, shown: readonly [ModelColumn, ModelCell][]):
   const [first] = shown;
   if (!first) return [];
   const [column, cell] = first;
-  const value = element('span', ['value', column.align === 'end' ? 'aside' : '', column.kind === 'text' ? '' : 'nowrap', cell.strong ? 'strong' : ''].filter(Boolean).join(' '), cell.text);
+  const value = element(
+    'span',
+    [
+      'value',
+      column.align === 'end' ? 'aside' : '',
+      column.kind === 'text' ? '' : 'nowrap',
+      cell.strong ? 'strong' : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
+    cell.text,
+  );
   colored(value, cell);
   th.append(' ', value);
   return shown.slice(1);
@@ -113,7 +131,13 @@ function appendRow(target: HTMLElement, tr: HTMLElement, detail: readonly Detail
 }
 
 /** Draws `model` into `box`; `focus` is the key of the button to focus afterwards ("sort:id", "group:id"). */
-export function renderTable(box: HTMLElement, model: TableModel, actions: TableActions, label: string, focus: string | null): void {
+export function renderTable(
+  box: HTMLElement,
+  model: TableModel,
+  actions: TableActions,
+  label: string,
+  focus: string | null,
+): void {
   const buttons = new Map<string, HTMLElement>();
   const visible = model.columns.filter((c) => !c.hidden);
   const span = Math.max(1, visible.length);

@@ -79,7 +79,10 @@ export function mountChart(container: Element, options: unknown): RecordedHost {
       if (laidOut.scene && laidOut.options === host.options) return laidOut.scene;
       const o = current();
       laidOut.options = host.options;
-      laidOut.scene = tc.createChartScene(o.definition as StaticChartDefinition, { width: 600, height: o.height ?? 180 });
+      laidOut.scene = tc.createChartScene(o.definition as StaticChartDefinition, {
+        width: 600,
+        height: o.height ?? 180,
+      });
       return laidOut.scene;
     },
     // Like the real host: idempotent, clears the container.

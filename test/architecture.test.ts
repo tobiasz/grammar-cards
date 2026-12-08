@@ -66,7 +66,9 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-const PACKAGES = readdirSync(SRC, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+const PACKAGES = readdirSync(SRC, { withFileTypes: true })
+  .filter((e) => e.isDirectory())
+  .map((e) => e.name);
 const CORE = 'core';
 
 /** The packages `pkg` may import: itself, and `core` for a card. */
@@ -74,21 +76,31 @@ const reachable = (pkg: string): string[] => (pkg === CORE ? [CORE] : [pkg, CORE
 
 /** Relative imports of the files under `dir` (relative to SRC), with their targets relative to SRC. */
 function imports(dir: string): { name: string; spec: string; target: string | null }[] {
-  return sourceFiles(join(SRC, dir)).flatMap((file) => specifiers(readFileSync(file, 'utf8')).map((spec) => ({
-    name: relative(SRC, file),
-    spec,
-    target: spec.startsWith('.') ? relative(SRC, resolve(dirname(file), spec)) : null,
-  })));
+  return sourceFiles(join(SRC, dir)).flatMap((file) =>
+    specifiers(readFileSync(file, 'utf8')).map((spec) => ({
+      name: relative(SRC, file),
+      spec,
+      target: spec.startsWith('.') ? relative(SRC, resolve(dirname(file), spec)) : null,
+    })),
+  );
 }
 
 /**
  * Imports of the files in `layer` of every package that leave the allowed layers (of the package and of the ones it
  * may import) or files of the package: "file: specifier".
  */
-function violations(layer: string, allowed: readonly string[], allowPackages: boolean, files: readonly string[] = []): string[] {
+function violations(
+  layer: string,
+  allowed: readonly string[],
+  allowPackages: boolean,
+  files: readonly string[] = [],
+): string[] {
   const out: string[] = [];
   for (const pkg of PACKAGES) {
-    const paths = [...reachable(pkg).flatMap((p) => allowed.map((l) => `${p}/${l}`)), ...files.map((f) => `${pkg}/${f}`)];
+    const paths = [
+      ...reachable(pkg).flatMap((p) => allowed.map((l) => `${p}/${l}`)),
+      ...files.map((f) => `${pkg}/${f}`),
+    ];
     for (const { name, spec, target } of imports(`${pkg}/${layer}`)) {
       if (target === null) {
         if (!allowPackages) out.push(`${name}: ${spec}`);
@@ -112,15 +124,23 @@ describe('architecture', () => {
       "const text = 'window and document';",
       'const el = document.createElement("div"); const w = options.window;',
     ].join('\n');
-    assert.deepEqual(specifiers(code).sort(), ['../adapters/x.ts', '../ui/card.ts', './c.ts', '@tanstack/charts', 'd3-shape']);
+    assert.deepEqual(specifiers(code).sort(), [
+      '../adapters/x.ts',
+      '../ui/card.ts',
+      './c.ts',
+      '@tanstack/charts',
+      'd3-shape',
+    ]);
     assert.deepEqual(browserGlobals(code), ['document']);
   });
 
   it('core imports only core; a card imports only itself and core', () => {
     assert.ok(PACKAGES.includes(CORE) && PACKAGES.includes('chart'), PACKAGES.join(', '));
-    const out = PACKAGES.flatMap((pkg) => imports(pkg)
-      .filter(({ target }) => target !== null && !reachable(pkg).some((p) => target.startsWith(`${p}/`)))
-      .map(({ name, spec }) => `${name}: ${spec}`));
+    const out = PACKAGES.flatMap((pkg) =>
+      imports(pkg)
+        .filter(({ target }) => target !== null && !reachable(pkg).some((p) => target.startsWith(`${p}/`)))
+        .map(({ name, spec }) => `${name}: ${spec}`),
+    );
     assert.deepEqual(out, []);
   });
 
@@ -129,8 +149,9 @@ describe('architecture', () => {
   });
 
   it('the domain uses no browser globals', () => {
-    const used = PACKAGES.flatMap((pkg) => sourceFiles(join(SRC, pkg, 'domain')))
-      .flatMap((file) => browserGlobals(readFileSync(file, 'utf8')).map((g) => `${relative(SRC, file)}: ${g}`));
+    const used = PACKAGES.flatMap((pkg) => sourceFiles(join(SRC, pkg, 'domain'))).flatMap((file) =>
+      browserGlobals(readFileSync(file, 'utf8')).map((g) => `${relative(SRC, file)}: ${g}`),
+    );
     assert.deepEqual(used, []);
   });
 

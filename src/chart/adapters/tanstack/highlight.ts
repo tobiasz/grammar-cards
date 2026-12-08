@@ -15,8 +15,24 @@ import type { FocusPreset, HighlightMode } from '../../domain/config.ts';
 
 /** Marks the card builds whose TanStack options take `states`. */
 export const STATE_MARKS: readonly string[] = [
-  'areaX', 'areaY', 'barX', 'barY', 'cell', 'differenceX', 'differenceY', 'dot', 'lineX', 'lineY', 'rect',
-  'ridgelineX', 'ridgelineY', 'text', 'violinX', 'violinY', 'waffleX', 'waffleY',
+  'areaX',
+  'areaY',
+  'barX',
+  'barY',
+  'cell',
+  'differenceX',
+  'differenceY',
+  'dot',
+  'lineX',
+  'lineY',
+  'rect',
+  'ridgelineX',
+  'ridgelineY',
+  'text',
+  'violinX',
+  'violinY',
+  'waffleX',
+  'waffleY',
 ];
 /** Marks whose second boundary has its own `comparisonStates`; their fills take none, so they never dim. */
 const COMPARISON_MARKS: readonly string[] = ['differenceX', 'differenceY'];
@@ -56,7 +72,8 @@ export interface HighlightMark {
   dataset: string | null;
 }
 
-const isKey = (v: unknown): v is ChartKey => (typeof v === 'string' && v !== '') || (typeof v === 'number' && Number.isFinite(v));
+const isKey = (v: unknown): v is ChartKey =>
+  (typeof v === 'string' && v !== '') || (typeof v === 'number' && Number.isFinite(v));
 
 // A mark's series key of a row, as TanStack groups its points: `z`, else a bar's `color`.
 function seriesKey(m: Pick<HighlightMark, 'name' | 'z' | 'color'>): ((d: unknown) => unknown) | null {
@@ -88,7 +105,11 @@ export function chartSeries(marks: readonly HighlightMark[]): Set<ChartKey> {
  * The most series one facet cell draws: those of the marks over the faceted `dataset`, per cell (`cellOf` a row),
  * with those of the other marks, which every cell draws.
  */
-export function seriesPerCell(marks: readonly HighlightMark[], dataset: string, cellOf: (d: unknown) => unknown): number {
+export function seriesPerCell(
+  marks: readonly HighlightMark[],
+  dataset: string,
+  cellOf: (d: unknown) => unknown,
+): number {
   const everywhere = new Set<ChartKey>();
   const cells = new Map<unknown, Set<ChartKey>>();
   for (const m of marks) {
@@ -186,7 +207,11 @@ export function dims(plan: HighlightPlan, c: ChartMarkStateContext): boolean {
 const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? [...v] : v == null ? [] : [v]);
 
 /** The mark's TanStack options with the dim state before its own `states` (which still apply, and win). */
-export function highlightOptions(name: string, options: Readonly<Record<string, unknown>>, plan: HighlightPlan): Record<string, unknown> {
+export function highlightOptions(
+  name: string,
+  options: Readonly<Record<string, unknown>>,
+  plan: HighlightPlan,
+): Record<string, unknown> {
   const dim: ChartMarkState = { when: (c) => dims(plan, c), style: { opacity: DIMMED_OPACITY } };
   const out: Record<string, unknown> = { ...options, states: [dim, ...listOf(options['states'])] };
   if (COMPARISON_MARKS.includes(name)) out['comparisonStates'] = [dim, ...listOf(options['comparisonStates'])];

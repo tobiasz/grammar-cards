@@ -11,14 +11,22 @@ import type { Hass } from '../../../src/core/adapters/home-assistant.ts';
 import type { LegendControl } from '../../../src/chart/adapters/tanstack/legend.ts';
 import type { CardConfig } from '../../../src/chart/domain/config.ts';
 import type { ChartGrammarCard } from '../../../src/chart/ui/card.ts';
-import { dispatched, type Element, runFrames, type ShadowRoot, type TestEvent, testDocument } from '../../fixtures/dom.ts';
+import {
+  dispatched,
+  type Element,
+  runFrames,
+  type ShadowRoot,
+  type TestEvent,
+  testDocument,
+} from '../../fixtures/dom.ts';
 import { createFakeHass } from '../../fixtures/fake-hass.js';
 import { hosts, type RecordedHost, recorder } from '../../fixtures/tc-recorder.ts';
 
 const RECORDER = new URL('../../fixtures/tc-recorder.ts', import.meta.url).href;
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier === '@tanstack/charts' && context.parentURL?.endsWith('/src/chart/ui/card.ts')) return { url: RECORDER, shortCircuit: true };
+    if (specifier === '@tanstack/charts' && context.parentURL?.endsWith('/src/chart/ui/card.ts'))
+      return { url: RECORDER, shortCircuit: true };
     return nextResolve(specifier, context);
   },
 });
@@ -30,10 +38,16 @@ const Card = customElements.get(CARD_TAG) as typeof ChartGrammarCard;
 const NOW = Date.parse('2026-12-06T13:45:00Z');
 const H = 36e5;
 const ROOM = 'sensor.living_room_temperature';
-const A: CardConfig = { data: { a: { history: ROOM, resample: '1h' } }, marks: [{ lineY: { data: 'a', x: 't', y: 'v' } }] };
+const A: CardConfig = {
+  data: { a: { history: ROOM, resample: '1h' } },
+  marks: [{ lineY: { data: 'a', x: 't', y: 'v' } }],
+};
 
 const cards: ChartGrammarCard[] = [];
-async function card(config: CardConfig, hass: Hass = createFakeHass({ now: () => Date.now() }) as unknown as Hass): Promise<ChartGrammarCard> {
+async function card(
+  config: CardConfig,
+  hass: Hass = createFakeHass({ now: () => Date.now() }) as unknown as Hass,
+): Promise<ChartGrammarCard> {
   const c = new Card();
   cards.push(c);
   c.setConfig(config);
@@ -66,8 +80,21 @@ const pointNear = (c: ChartGrammarCard, hoursBack: number): ChartPoint => {
   return p;
 };
 /** A press at the point: pointerdown, pointerup and click on the chart area (target: the chart). */
-function press(c: ChartGrammarCard, p: ChartPoint, pointerType = 'mouse', extra: Record<string, unknown> = {}): TestEvent {
-  const at = { target: svg(c), clientX: p.x, clientY: p.y, pointerType, pointerId: pointerType === 'mouse' ? 1 : 7, button: 0, ...extra };
+function press(
+  c: ChartGrammarCard,
+  p: ChartPoint,
+  pointerType = 'mouse',
+  extra: Record<string, unknown> = {},
+): TestEvent {
+  const at = {
+    target: svg(c),
+    clientX: p.x,
+    clientY: p.y,
+    pointerType,
+    pointerId: pointerType === 'mouse' ? 1 : 7,
+    button: 0,
+    ...extra,
+  };
   box(c).dispatch('pointerdown', at);
   box(c).dispatch('pointerup', at);
   return box(c).dispatch('click', at);
@@ -100,7 +127,10 @@ describe('card: more-info', () => {
     const c = await card(A);
     const click = press(c, pointNear(c, 3));
     assert.deepEqual(moreInfo(), [{ entityId: ROOM }]);
-    assert.deepEqual(dispatched.map((e) => [e.bubbles, e.composed]), [[true, true]]);
+    assert.deepEqual(
+      dispatched.map((e) => [e.bubbles, e.composed]),
+      [[true, true]],
+    );
     assert.equal(click.stopped, true, 'TanStack does not pin it too');
     assert.equal(hostOf(c).controlled.at(-1)?.target, null, 'the tooltip goes');
   });
@@ -120,7 +150,11 @@ describe('card: more-info', () => {
     const p = pointNear(c, 3);
     assert.equal(press(c, p, 'touch').stopped, true);
     assert.deepEqual(moreInfo(), []);
-    assert.equal((hostOf(c).controlled.at(-1)?.target as { point?: unknown } | null)?.point, p, 'the tooltip of the tapped moment');
+    assert.equal(
+      (hostOf(c).controlled.at(-1)?.target as { point?: unknown } | null)?.point,
+      p,
+      'the tooltip of the tapped moment',
+    );
     press(c, pointNear(c, 5), 'touch');
     assert.deepEqual(moreInfo(), [], 'another moment: shown, not opened');
     press(c, pointNear(c, 5), 'touch');
@@ -170,7 +204,7 @@ describe('card: zoom', () => {
     assert.equal(viewport(c), null, 'drawn on the next frame');
     runFrames();
     const w = viewport(c);
-    assert.ok(w && w[1] - w[0] < 24 * H / 3, 'a quarter of the window or less');
+    assert.ok(w && w[1] - w[0] < (24 * H) / 3, 'a quarter of the window or less');
     assert.equal($(c, '.zoom-reset').hidden, false);
     assert.equal($(c, '.zoom-reset').getAttribute('aria-label'), 'Reset zoom');
     assert.match(box(c).className, /\bzoomable\b.*\bzoomed\b/);
@@ -216,7 +250,14 @@ describe('card: zoom', () => {
     const c = await card({ ...A, interactions: { brush: true } });
     const from = pointNear(c, 8);
     const to = pointNear(c, 4);
-    const at = (p: ChartPoint) => ({ target: svg(c), clientX: p.x, clientY: 50, pointerType: 'mouse', pointerId: 1, button: 0 });
+    const at = (p: ChartPoint) => ({
+      target: svg(c),
+      clientX: p.x,
+      clientY: 50,
+      pointerType: 'mouse',
+      pointerId: 1,
+      button: 0,
+    });
     box(c).dispatch('pointerdown', at(from));
     assert.equal(box(c).dispatch('pointermove', at(to)).stopped, true, 'no hover while brushing');
     const band = box(c).children.find((n) => n.className === 'brush');
@@ -227,7 +268,10 @@ describe('card: zoom', () => {
     runFrames();
     const w = viewport(c);
     assert.ok(w, 'zoomed');
-    assert.ok(Math.abs(w[0] - +(from.xValue as Date)) < H / 4 && Math.abs(w[1] - +(to.xValue as Date)) < H / 4, `${w.map((t) => new Date(t).toISOString())}`);
+    assert.ok(
+      Math.abs(w[0] - +(from.xValue as Date)) < H / 4 && Math.abs(w[1] - +(to.xValue as Date)) < H / 4,
+      `${w.map((t) => new Date(t).toISOString())}`,
+    );
     assert.equal(band.hidden, true);
   });
 
@@ -252,7 +296,10 @@ describe('card: zoom', () => {
 
   it('adds the zoom keys to the description; + zooms at the focused point', async () => {
     const c = await card(Z);
-    assert.match(String((hostOf(c).options as { ariaDescription?: string }).ariaDescription), /Plus and minus zoom in and out/);
+    assert.match(
+      String((hostOf(c).options as { ariaDescription?: string }).ariaDescription),
+      /Plus and minus zoom in and out/,
+    );
     const focused = pointNear(c, 6);
     (hostOf(c).options as { onFocusChange: (p: ChartPoint | null) => void }).onFocusChange(focused);
     assert.equal(box(c).dispatch('keydown', { target: svg(c), key: '+' }).stopped, true);
@@ -269,7 +316,9 @@ describe('card: legend and sync', () => {
     color: { legend: true },
   };
   const legend = (c: ChartGrammarCard): LegendControl => {
-    const control = hostOf(c).getScene()?.controls?.find((k) => (k as { kind?: string }).kind === 'card-legend');
+    const control = hostOf(c)
+      .getScene()
+      ?.controls?.find((k) => (k as { kind?: string }).kind === 'card-legend');
     assert.ok(control, 'the legend');
     return control as LegendControl;
   };
@@ -296,8 +345,13 @@ describe('card: legend and sync', () => {
   it('cards of a group share one cursor while their charts are mounted', async () => {
     const S: CardConfig = { ...A, interactions: { sync: 'living-room' } };
     const a = await card(S);
-    const b = await card({ ...S, data: { b: { history: 'sensor.bedroom_temperature' } }, marks: [{ lineY: { data: 'b', x: 't', y: 'v' } }] });
-    const cursorOf = (c: ChartGrammarCard) => (hostOf(c).options as { definition: { cursor?: { controller: unknown } } }).definition.cursor;
+    const b = await card({
+      ...S,
+      data: { b: { history: 'sensor.bedroom_temperature' } },
+      marks: [{ lineY: { data: 'b', x: 't', y: 'v' } }],
+    });
+    const cursorOf = (c: ChartGrammarCard) =>
+      (hostOf(c).options as { definition: { cursor?: { controller: unknown } } }).definition.cursor;
     assert.ok(cursorOf(a));
     assert.equal(cursorOf(a)?.controller, cursorOf(b)?.controller);
     assert.deepEqual(syncGroups(), ['living-room']);

@@ -16,29 +16,38 @@ import type { AnyMark } from './context.ts';
 export type AreaFunction = (rows: readonly unknown[], options: Record<string, unknown>) => AnyMark;
 
 /** The area of `name` over `rows`, filling to the bottom of its axis (see the top of this file). */
-export function baselineArea(name: 'areaY' | 'areaX', area: AreaFunction, rows: readonly unknown[], options: Record<string, unknown>): AnyMark {
+export function baselineArea(
+  name: 'areaY' | 'areaX',
+  area: AreaFunction,
+  rows: readonly unknown[],
+  options: Record<string, unknown>,
+): AnyMark {
   const axis = name === 'areaY' ? 'y' : 'x';
   const start = `${axis}1`;
   const scaleId = String(options[`${axis}Scale`] ?? axis);
   // With a baseline of NaN, the area's channels hold its values alone: no zero, and no zero in the domain.
   const probe = area(rows, { ...options, [start]: Number.NaN });
-  return tc.createMark((context) => {
-    const { render: _draws, ...initialized } = probe.initialize(context);
-    // The layout may run several times (margins converging): one area per baseline.
-    const filled = new Map<number, ReturnType<AnyMark['initialize']>>();
-    return {
-      ...initialized,
-      resolveLayout(layout: MarkResolvedLayoutContext) {
-        const from = baseline(layout.scales[scaleId]?.domain);
-        let mark = filled.get(from);
-        if (!mark) {
-          mark = area(rows, { ...options, [start]: from }).initialize(context);
-          filled.set(from, mark);
-        }
-        return { render: mark.render, ...(mark.states ? { states: mark.states } : {}) };
-      },
-    };
-  }, probe.motion, probe.renderer);
+  return tc.createMark(
+    (context) => {
+      const { render: _draws, ...initialized } = probe.initialize(context);
+      // The layout may run several times (margins converging): one area per baseline.
+      const filled = new Map<number, ReturnType<AnyMark['initialize']>>();
+      return {
+        ...initialized,
+        resolveLayout(layout: MarkResolvedLayoutContext) {
+          const from = baseline(layout.scales[scaleId]?.domain);
+          let mark = filled.get(from);
+          if (!mark) {
+            mark = area(rows, { ...options, [start]: from }).initialize(context);
+            filled.set(from, mark);
+          }
+          return { render: mark.render, ...(mark.states ? { states: mark.states } : {}) };
+        },
+      };
+    },
+    probe.motion,
+    probe.renderer,
+  );
 }
 
 /** Where an area fills from: 0 when the domain holds it, else the lower end of the domain. */

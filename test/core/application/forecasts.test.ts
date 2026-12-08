@@ -65,7 +65,9 @@ describe('forecast feed', () => {
   it('close ends everything and ignores late events; the forecasts stay until the next sync', () => {
     const source = fakeSource();
     let updates = 0;
-    const feed = new ForecastFeed(() => { updates += 1; }, assert.fail);
+    const feed = new ForecastFeed(() => {
+      updates += 1;
+    }, assert.fail);
     feed.sync(source, [HOME_HOURLY]);
     source.all[0]?.send([{ temperature: 1 }]);
     feed.close();
@@ -85,7 +87,10 @@ describe('forecast feed', () => {
   it('reports a failed subscription once and tries again on the next sync', () => {
     const source = fakeSource();
     const errors: unknown[] = [];
-    const feed = new ForecastFeed(() => {}, (e, key) => errors.push([e, key]));
+    const feed = new ForecastFeed(
+      () => {},
+      (e, key) => errors.push([e, key]),
+    );
     feed.sync(source, [HOME_HOURLY]);
     source.all[0]?.fail('not supported');
     source.all[0]?.fail('again');
@@ -97,12 +102,27 @@ describe('forecast feed', () => {
 
   it('handles a source that answers or fails while subscribing', () => {
     const errors: unknown[] = [];
-    const failing: ForecastSource = { subscribe: (_e, _t, _l, onError) => { onError('no connection'); return () => assert.fail('nothing to end'); } };
-    const feed = new ForecastFeed(() => {}, (e) => errors.push(e));
+    const failing: ForecastSource = {
+      subscribe: (_e, _t, _l, onError) => {
+        onError('no connection');
+        return () => assert.fail('nothing to end');
+      },
+    };
+    const feed = new ForecastFeed(
+      () => {},
+      (e) => errors.push(e),
+    );
     feed.sync(failing, [HOME_HOURLY]);
     assert.deepEqual(errors, ['no connection']);
     let ended = 0;
-    const eager: ForecastSource = { subscribe: (_e, _t, listener) => { listener([{ temperature: 4 }]); return () => { ended += 1; }; } };
+    const eager: ForecastSource = {
+      subscribe: (_e, _t, listener) => {
+        listener([{ temperature: 4 }]);
+        return () => {
+          ended += 1;
+        };
+      },
+    };
     const other = new ForecastFeed(() => other.close(), assert.fail);
     other.sync(eager, [HOME_HOURLY]);
     assert.deepEqual(other.latest('weather.home', 'hourly'), [{ temperature: 4 }]);

@@ -14,6 +14,11 @@ export function themeFromCss(element: Element): CardTheme {
     muted: v(`${P}-muted`) || v('--secondary-text-color') || DEFAULT_THEME.muted,
     grid: v(`${P}-grid`) || v('--divider-color') || DEFAULT_THEME.grid,
     background: 'transparent',
-    palette: palette ? palette.split(',').map((s) => s.trim()).filter(Boolean) : DEFAULT_THEME.palette,
+    palette: palette
+      ? palette
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : DEFAULT_THEME.palette,
   };
 }

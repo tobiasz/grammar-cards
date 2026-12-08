@@ -46,7 +46,9 @@ function tanstackReducer(reduce: Reducer): string | ReducerFunction {
 }
 
 function withReducers(outputs: Readonly<Record<string, StepOutput>>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(outputs).map(([name, o]) => [name, { ...o, reduce: tanstackReducer(o.reduce) }]));
+  return Object.fromEntries(
+    Object.entries(outputs).map(([name, o]) => [name, { ...o, reduce: tanstackReducer(o.reduce) }]),
+  );
 }
 
 export const tanstackTransforms: TransformRunner = {

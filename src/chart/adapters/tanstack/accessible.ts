@@ -29,17 +29,28 @@ export interface TableModel {
 export function windowText(ctx: CardContext, texts: Texts): string {
   const w = windowWords(ctx.config, ctx.range);
   switch (w.kind) {
-    case 'last': return texts.last(durationText(ctx.fmt.language, w.amount, w.unit), w.amount, w.unit);
-    case 'today': return texts.today;
-    case 'yesterday': return texts.yesterday;
-    case 'today-tomorrow': return texts.todayTomorrow;
-    case 'yesterday-today': return texts.yesterdayToday;
-    case 'this-week': return texts.thisWeek;
-    case 'last-week': return texts.lastWeek;
-    case 'this-month': return texts.thisMonth;
-    case 'last-month': return texts.lastMonth;
-    case 'this-year': return texts.thisYear;
-    case 'last-year': return texts.lastYear;
+    case 'last':
+      return texts.last(durationText(ctx.fmt.language, w.amount, w.unit), w.amount, w.unit);
+    case 'today':
+      return texts.today;
+    case 'yesterday':
+      return texts.yesterday;
+    case 'today-tomorrow':
+      return texts.todayTomorrow;
+    case 'yesterday-today':
+      return texts.yesterdayToday;
+    case 'this-week':
+      return texts.thisWeek;
+    case 'last-week':
+      return texts.lastWeek;
+    case 'this-month':
+      return texts.thisMonth;
+    case 'last-month':
+      return texts.lastMonth;
+    case 'this-year':
+      return texts.thisYear;
+    case 'last-year':
+      return texts.lastYear;
     case 'range':
       // Whole days: the last day is the one before the (exclusive) end.
       if (w.days) return texts.range(ctx.fmt.day(new Date(w.start)), ctx.fmt.day(new Date(w.end - 1)));
@@ -47,7 +58,8 @@ export function windowText(ctx: CardContext, texts: Texts): string {
   }
 }
 
-const unitSuffix = (ctx: CardContext, unit: string | undefined): string => (unit ? `${ctx.fmt.unitSpace(unit)}${unit}` : '');
+const unitSuffix = (ctx: CardContext, unit: string | undefined): string =>
+  unit ? `${ctx.fmt.unitSpace(unit)}${unit}` : '';
 
 /**
  * The description: the window, then per series its name, the lowest and highest value with the unit and, for
@@ -60,9 +72,10 @@ export function describeChart(ctx: CardContext, series: readonly DataSeries[], t
     const summary = seriesSummary(s.entries, atNow);
     if (!summary) return texts.single(s.label, texts.noData);
     const unit = unitSuffix(ctx, s.unit);
-    const extent = summary.min === summary.max
-      ? texts.single(s.label, `${s.format(summary.min)}${unit}`)
-      : texts.extent(s.label, s.format(summary.min), s.format(summary.max), unit);
+    const extent =
+      summary.min === summary.max
+        ? texts.single(s.label, `${s.format(summary.min)}${unit}`)
+        : texts.extent(s.label, s.format(summary.min), s.format(summary.max), unit);
     return summary.current === null ? extent : `${extent}, ${texts.now(`${s.format(summary.current)}${unit}`)}`;
   });
   if (series.length > DESCRIBED_SERIES) parts.push(texts.more(ctx.fmt.number(series.length - DESCRIBED_SERIES, 0)));
@@ -80,7 +93,12 @@ function keyHeader(ctx: CardContext, s: DataSeries | undefined, keys: readonly T
   if (s.range) return texts.binRange;
   if (s.keys === 'time') return keys.every((k) => typeof k === 'number' && isMidnight(k)) ? texts.date : texts.time;
   const words: Readonly<Record<string, string>> = {
-    hour: texts.hour, day: texts.day, weekday: texts.weekday, month: texts.month, year: texts.year, date: texts.date,
+    hour: texts.hour,
+    day: texts.day,
+    weekday: texts.weekday,
+    month: texts.month,
+    year: texts.year,
+    date: texts.date,
   };
   return (s.keyField && Object.hasOwn(words, s.keyField) ? words[s.keyField] : s.keyField) || texts.value;
 }
@@ -108,7 +126,10 @@ function timeText(ctx: CardContext, keys: readonly TableKey[]): (k: TableKey) =>
  * category for heatmap cells), the unit in the column header, values as the tooltip writes them.
  */
 export function tableModel(ctx: CardContext, series: readonly DataSeries[], texts: Texts): TableModel {
-  const grid = tableGrid(series.map((s) => ({ entries: s.entries, fill: s.fill })), { cap: TABLE_ROWS, now: ctx.range.now });
+  const grid = tableGrid(
+    series.map((s) => ({ entries: s.entries, fill: s.fill })),
+    { cap: TABLE_ROWS, now: ctx.range.now },
+  );
   const first = series[0];
   const keys = grid.rows.map((r) => r.key);
   const pivots = series.filter((s) => s.pivot).length;
@@ -121,15 +142,19 @@ export function tableModel(ctx: CardContext, series: readonly DataSeries[], text
     }
     return s.unit ? `${s.label} (${s.unit})` : s.label;
   });
-  const one = first?.keys === 'time' ? timeText(ctx, keys) : keyText(ctx, first?.keyAxis ?? 'x', first?.keyField ?? null);
-  const header = (key: TableKey, end: TableKey | undefined): string => (end === undefined ? one(key) : `${one(key)} – ${one(end)}`);
+  const one =
+    first?.keys === 'time' ? timeText(ctx, keys) : keyText(ctx, first?.keyAxis ?? 'x', first?.keyField ?? null);
+  const header = (key: TableKey, end: TableKey | undefined): string =>
+    end === undefined ? one(key) : `${one(key)} – ${one(end)}`;
   // A heatmap's columns are its x categories: the caption names its series and unit.
   const pivoted = pivots === 1 ? series.find((s) => s.pivot) : undefined;
   const values = pivoted ? (pivoted.unit ? `${pivoted.label} (${pivoted.unit})` : pivoted.label) : null;
   const caption = [ctx.config.name, windowText(ctx, texts), values].filter(Boolean).join(' · ');
   const capped = grid.total > grid.rows.length;
   return {
-    caption: capped ? `${caption} · ${texts.shown(ctx.fmt.number(grid.rows.length, 0), ctx.fmt.number(grid.total, 0))}` : caption,
+    caption: capped
+      ? `${caption} · ${texts.shown(ctx.fmt.number(grid.rows.length, 0), ctx.fmt.number(grid.total, 0))}`
+      : caption,
     columns: [keyHeader(ctx, first, keys, texts), ...columns],
     rows: grid.rows.map((r) => ({
       header: header(r.key, r.end),

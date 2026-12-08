@@ -20,11 +20,29 @@
 // Members starting with "_" are internal; the cards' lifecycle tests read some of them through the card.
 
 import { ForecastFeed } from '../application/forecasts.ts';
-import { advanceRecorded, buildDatasets, fetchRecorded, type LiveState, type Recorded } from '../application/load-datasets.ts';
+import {
+  advanceRecorded,
+  buildDatasets,
+  fetchRecorded,
+  type LiveState,
+  type Recorded,
+} from '../application/load-datasets.ts';
 import { createFormatter } from '../adapters/format.ts';
-import { type Hass, homeAssistantEntities, homeAssistantForecasts, homeAssistantHistory } from '../adapters/home-assistant.ts';
+import {
+  type Hass,
+  homeAssistantEntities,
+  homeAssistantForecasts,
+  homeAssistantHistory,
+} from '../adapters/home-assistant.ts';
 import { tanstackTransforms } from '../adapters/tanstack/transforms.ts';
-import { type DatasetsConfig, type ForecastKey, forecastKeys, listEntities, liveHistory, stateEntities } from '../domain/datasets.ts';
+import {
+  type DatasetsConfig,
+  type ForecastKey,
+  forecastKeys,
+  listEntities,
+  liveHistory,
+  stateEntities,
+} from '../domain/datasets.ts';
 import { ownValue } from '../domain/objects.ts';
 import type { Datasets } from '../domain/rows.ts';
 import { type ChartWindow, type Duration, parseDuration } from '../domain/time.ts';
@@ -85,7 +103,10 @@ export class DataFeed {
   /** The recorder's answers of the last successful fetch, which rebuilds start from. */
   _recorded: Recorded | null = null;
   _fetchedAt = 0;
-  readonly _forecasts = new ForecastFeed(() => this.#forecastArrived(), (e, key) => this.#forecastFailed(e, key));
+  readonly _forecasts = new ForecastFeed(
+    () => this.#forecastArrived(),
+    (e, key) => this.#forecastFailed(e, key),
+  );
   /** Entities of `list:` datasets: a change of one rebuilds the rows (LIST_REBUILD_INTERVAL). */
   #listEntities: readonly string[] = [];
   /** Entities of `state:` datasets and of history datasets without an offset (LIVE_REBUILD_INTERVAL). */
@@ -242,10 +263,19 @@ export class DataFeed {
       const entities = homeAssistantEntities(hass);
       for (const entity of history) {
         const st = entities.state(entity);
-        if (st) this._liveStates.push({ entity, state: { time: Number.isFinite(st.lastUpdated) ? st.lastUpdated : Date.now(), state: st.state, attributes: st.attributes } });
+        if (st)
+          this._liveStates.push({
+            entity,
+            state: {
+              time: Number.isFinite(st.lastUpdated) ? st.lastUpdated : Date.now(),
+              state: st.state,
+              attributes: st.attributes,
+            },
+          });
       }
     }
-    if (history.length || this.#stateEntities.some(changed) || this.#expressionEntities.some(changed)) this.#scheduleRebuild(LIVE_REBUILD_INTERVAL);
+    if (history.length || this.#stateEntities.some(changed) || this.#expressionEntities.some(changed))
+      this.#scheduleRebuild(LIVE_REBUILD_INTERVAL);
     else if (this.#listEntities.some(changed)) this.#scheduleRebuild(LIST_REBUILD_INTERVAL);
   }
 

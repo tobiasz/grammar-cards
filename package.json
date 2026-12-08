@@ -6,6 +6,8 @@
     "dev": "node build.mjs --dev",
     "typecheck": "tsc -p . && tsc -p test",
     "lint": "oxlint --type-aware --deny-warnings",
+    "format": "oxfmt src test scripts demo build.mjs",
+    "format:check": "oxfmt --check src test scripts demo build.mjs",
     "pretest": "node build.mjs",
     "test": "TZ=Europe/Warsaw node --test \"test/**/*.test.ts\" && TZ=America/New_York node --test \"test/**/*.test.ts\" && TZ=Asia/Kolkata node --test \"test/**/*.test.ts\"",
     "publish-card": "node scripts/publish.mjs"

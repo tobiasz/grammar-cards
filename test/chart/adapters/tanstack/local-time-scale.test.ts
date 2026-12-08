@@ -26,7 +26,14 @@ describe('local time axis', () => {
     const range = { start: NOW - 3 * 864e5, end: NOW, now: NOW };
     const data = { t: [0, 3].map((d) => ({ t: new Date(range.start + d * 864e5), v: d })) };
     // 12 h ticks: before, every label was its day ("4.12 4.12 5.12 5.12 …").
-    assert.deepEqual(ticksOf(sceneOf(builder(LINE, data, range), { width: 600, height: 180 }), 'x'), ['4.12', '12:00', '5.12', '12:00', '6.12', '12:00']);
+    assert.deepEqual(ticksOf(sceneOf(builder(LINE, data, range), { width: 600, height: 180 }), 'x'), [
+      '4.12',
+      '12:00',
+      '5.12',
+      '12:00',
+      '6.12',
+      '12:00',
+    ]);
   });
 
   it('keeps type: utc on the UTC calendar', () => {
@@ -35,7 +42,10 @@ describe('local time axis', () => {
     const values = dateTicks(sceneOf(builder(config, data, ROLLING)), 'x');
     const step = Number(values[1]) - Number(values[0]);
     for (const v of values) assert.equal((v.getUTCHours() * H) % step, 0);
-    assert.ok(values.every((v) => v.getHours() !== 0), 'Warsaw midnight is 23:00 UTC: no tick there');
+    assert.ok(
+      values.every((v) => v.getHours() !== 0),
+      'Warsaw midnight is 23:00 UTC: no tick there',
+    );
   });
 
   it('generates local ticks across DST changes and weeks from Monday', () => {
@@ -50,14 +60,23 @@ describe('local time axis', () => {
     const fall = dstDay(25);
     const spring = dstDay(23);
     if (fall !== null) {
-      assert.deepEqual(localTimeTicks(fall, fall + 25 * H, 6).map((d) => d.getHours()), [0, 3, 6, 9, 12, 15, 18, 21, 0]);
+      assert.deepEqual(
+        localTimeTicks(fall, fall + 25 * H, 6).map((d) => d.getHours()),
+        [0, 3, 6, 9, 12, 15, 18, 21, 0],
+      );
       // Hourly ticks are every absolute hour, so the repeated local hour appears twice.
       const hourly = localTimeTicks(fall + H, fall + 5 * H, 5).map((d) => d.getHours());
-      assert.deepEqual(hourly, [1, 2, 3, 4, 5].map((k) => new Date(fall + k * H).getHours()));
+      assert.deepEqual(
+        hourly,
+        [1, 2, 3, 4, 5].map((k) => new Date(fall + k * H).getHours()),
+      );
       assert.equal(new Set(hourly).size, hourly.length - 1, 'the repeated hour appears twice');
     }
     if (spring !== null) {
-      assert.deepEqual(localTimeTicks(spring, spring + 23 * H, 6).map((d) => d.getHours()), [0, 3, 6, 9, 12, 15, 18, 21, 0]);
+      assert.deepEqual(
+        localTimeTicks(spring, spring + 23 * H, 6).map((d) => d.getHours()),
+        [0, 3, 6, 9, 12, 15, 18, 21, 0],
+      );
       const days = localTimeTicks(spring - 2 * 864e5, spring + 2 * 864e5, 4);
       assert.ok(days.every((d) => d.getHours() === 0 && d.getMinutes() === 0));
     }
@@ -69,7 +88,13 @@ describe('local time axis', () => {
     const b = builder({ definition: 'return null;' }, {}, ROLLING);
     const s = b.helpers.scaleTime().domain([new Date(ROLLING.start + 7 * 6e4), new Date(ROLLING.end)]);
     const niced = s.copy().nice(5).domain();
-    assert.deepEqual(niced.map((d) => [d.getHours(), d.getMinutes()]), [[12, 0], [18, 0]]);
+    assert.deepEqual(
+      niced.map((d) => [d.getHours(), d.getMinutes()]),
+      [
+        [12, 0],
+        [18, 0],
+      ],
+    );
     assert.equal(s.tickFormat()(new Date(2026, 11, 6, 13)), '13:00');
   });
 });

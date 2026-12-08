@@ -4,7 +4,8 @@
 // Every visual default comes from Home Assistant theme variables.
 
 /** The header in the card's shadow DOM: the icon circle and the name (filled by the card). */
-export const HEADER_HTML = '<div class="header"><div class="icon"><ha-icon></ha-icon></div><div class="name"></div></div>';
+export const HEADER_HTML =
+  '<div class="header"><div class="icon"><ha-icon></ha-icon></div><div class="name"></div></div>';
 
 /** The shared CSS, with the card's variables under `p` (`--chart-grammar`: `--chart-grammar-card-background`, …). */
 export function cardCss(p: string): string {

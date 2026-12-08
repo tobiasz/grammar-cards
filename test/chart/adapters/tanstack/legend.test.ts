@@ -12,16 +12,22 @@ import type { CardConfig } from '../../../../src/chart/domain/config.ts';
 import type { Datasets, Row } from '../../../../src/core/domain/rows.ts';
 import { at, builder, RANGE } from './helpers.ts';
 
-const rows = (series: string, base: number): Row[] => [0, 1, 2].map((h) => ({ t: at(h), v: base + h, series, entity: `sensor.${series}` }));
+const rows = (series: string, base: number): Row[] =>
+  [0, 1, 2].map((h) => ({ t: at(h), v: base + h, series, entity: `sensor.${series}` }));
 const config: CardConfig = {
   data: { a: { history: ['sensor.kitchen', 'sensor.office'] }, b: { history: 'sensor.goal' } },
-  marks: [{ lineY: { data: 'a', x: 't', y: 'v' } }, { lineY: { data: 'b', x: 't', y: 'v', strokeDasharray: '2 2', label: 'dashed' } }],
+  marks: [
+    { lineY: { data: 'a', x: 't', y: 'v' } },
+    { lineY: { data: 'b', x: 't', y: 'v', strokeDasharray: '2 2', label: 'dashed' } },
+  ],
   color: { legend: true },
 };
 const data: Datasets = { a: [...rows('Kitchen', 20), ...rows('Office', 30)], b: rows('Goal', 25) };
 
 function mounted(hidden: ReadonlySet<string> = new Set(), toggled: unknown[] = []) {
-  const b = builder(config, data, RANGE, { view: { hidden, onLegendToggle: (v, visible) => toggled.push([v, visible]) } });
+  const b = builder(config, data, RANGE, {
+    view: { hidden, onLegendToggle: (v, visible) => toggled.push([v, visible]) },
+  });
   const scene = tc.createChartScene(b.build(), { width: 600, height: 220 });
   const control = scene.controls?.find((c) => (c as { kind?: string }).kind === 'card-legend') as LegendControl;
   assert.ok(control, 'a legend control');
@@ -46,10 +52,20 @@ function mounted(hidden: ReadonlySet<string> = new Set(), toggled: unknown[] = [
 describe('legend buttons', () => {
   it('draws a pressed button per series where the legend is, its swatch a line in the dash drawn', () => {
     const { root, buttons, control } = mounted();
-    assert.deepEqual(buttons().map((b) => [b.textContent, b.getAttribute('aria-pressed')]), [['Kitchen', 'true'], ['Office', 'true'], ['dashed', 'true']]);
+    assert.deepEqual(
+      buttons().map((b) => [b.textContent, b.getAttribute('aria-pressed')]),
+      [
+        ['Kitchen', 'true'],
+        ['Office', 'true'],
+        ['dashed', 'true'],
+      ],
+    );
     assert.equal(root.getAttribute('role'), 'group');
     assert.equal(root.getAttribute('aria-label'), 'Pokaż lub ukryj serie');
-    assert.equal(root.style.getPropertyValue('left') || (root.style as unknown as Record<string, string>)['left'], `${12 + control.bounds.x}px`);
+    assert.equal(
+      root.style.getPropertyValue('left') || (root.style as unknown as Record<string, string>)['left'],
+      `${12 + control.bounds.x}px`,
+    );
     const swatch = (b: Element): Element | undefined => b.children[0]?.children[0]?.children[0];
     assert.equal(swatch(buttons()[2] as Element)?.tagName, 'LINE');
     assert.match(swatch(buttons()[2] as Element)?.getAttribute('style') ?? '', /stroke-dasharray: 2 2/);
@@ -59,14 +75,23 @@ describe('legend buttons', () => {
   it('toggles its series; a hidden series stays in its place, unpressed, and all hidden is announced', () => {
     const toggled: unknown[] = [];
     const { buttons, root } = mounted(new Set(['Office']), toggled);
-    assert.deepEqual(buttons().map((b) => b.getAttribute('aria-pressed')), ['true', 'false', 'true']);
+    assert.deepEqual(
+      buttons().map((b) => b.getAttribute('aria-pressed')),
+      ['true', 'false', 'true'],
+    );
     buttons()[1]?.onclick?.();
     buttons()[0]?.onclick?.();
-    assert.deepEqual(toggled, [['Office', true], ['Kitchen', false]]);
+    assert.deepEqual(toggled, [
+      ['Office', true],
+      ['Kitchen', false],
+    ]);
     const status = root.children.find((c) => c.getAttribute('role') === 'status');
     assert.equal(status?.textContent, '');
     const all = mounted(new Set(['Kitchen', 'Office', 'dashed']));
-    assert.equal(all.root.children.find((c) => c.getAttribute('role') === 'status')?.textContent, 'Żadna seria nie jest pokazana');
+    assert.equal(
+      all.root.children.find((c) => c.getAttribute('role') === 'status')?.textContent,
+      'Żadna seria nie jest pokazana',
+    );
     assert.equal(all.root.children.at(-1)?.getAttribute('role'), 'status', 'after the buttons');
   });
 
@@ -90,7 +115,10 @@ describe('legend buttons', () => {
     const before = m.buttons();
     const next = builder(config, data, RANGE, { view: { hidden: new Set(['Kitchen']) } });
     const scene = tc.createChartScene(next.build(), { width: 600, height: 220 });
-    m.instance.update(scene.controls?.find((c) => (c as { kind?: string }).kind === 'card-legend'), scene);
+    m.instance.update(
+      scene.controls?.find((c) => (c as { kind?: string }).kind === 'card-legend'),
+      scene,
+    );
     assert.deepEqual(m.buttons(), before);
     assert.equal(m.buttons()[0]?.getAttribute('aria-pressed'), 'false');
     assert.equal(m.instance.contains(m.buttons()[0]), true);

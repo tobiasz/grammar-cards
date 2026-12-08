@@ -19,9 +19,39 @@ import { checkTimeOptions, type Duration, type SpanConfig } from '../../core/dom
 
 /** Marks available from YAML: TanStack Charts functions taking (rows, options). */
 export const MARK_NAMES = [
-  'areaX', 'areaY', 'arrow', 'bandX', 'bandY', 'barX', 'barY', 'boxX', 'boxY', 'cell', 'differenceX', 'differenceY',
-  'dodgeX', 'dodgeY', 'dot', 'hexagon', 'lineX', 'lineY', 'linearRegressionX', 'linearRegressionY', 'link', 'rect',
-  'ridgelineX', 'ridgelineY', 'ruleX', 'ruleY', 'text', 'tickX', 'tickY', 'vector', 'violinX', 'violinY', 'waffleX',
+  'areaX',
+  'areaY',
+  'arrow',
+  'bandX',
+  'bandY',
+  'barX',
+  'barY',
+  'boxX',
+  'boxY',
+  'cell',
+  'differenceX',
+  'differenceY',
+  'dodgeX',
+  'dodgeY',
+  'dot',
+  'hexagon',
+  'lineX',
+  'lineY',
+  'linearRegressionX',
+  'linearRegressionY',
+  'link',
+  'rect',
+  'ridgelineX',
+  'ridgelineY',
+  'ruleX',
+  'ruleY',
+  'text',
+  'tickX',
+  'tickY',
+  'vector',
+  'violinX',
+  'violinY',
+  'waffleX',
   'waffleY',
 ] as const;
 export type MarkName = (typeof MARK_NAMES)[number];
@@ -31,8 +61,18 @@ export const DATALESS_MARK_NAMES = ['crosshair', 'frame'] as const;
 export type DatalessMarkName = (typeof DATALESS_MARK_NAMES)[number];
 
 export const CURVE_NAMES = [
-  'linear', 'smooth', 'monotone', 'monotone-x', 'monotone-y', 'step', 'step-after', 'step-before', 'step-middle',
-  'basis', 'natural', 'catmull-rom',
+  'linear',
+  'smooth',
+  'monotone',
+  'monotone-x',
+  'monotone-y',
+  'step',
+  'step-after',
+  'step-before',
+  'step-middle',
+  'basis',
+  'natural',
+  'catmull-rom',
 ] as const;
 export type CurveName = (typeof CURVE_NAMES)[number];
 
@@ -88,7 +128,9 @@ export interface MarkOptionsConfig {
 export type MarkEntry = Readonly<Record<string, MarkOptionsConfig | null | undefined>>;
 
 /** The name and options of a layer, or undefined for an empty entry. */
-export function markEntry(entry: MarkEntry | null | undefined): [string, MarkOptionsConfig | null | undefined] | undefined {
+export function markEntry(
+  entry: MarkEntry | null | undefined,
+): [string, MarkOptionsConfig | null | undefined] | undefined {
   return Object.entries(entry || {})[0];
 }
 
@@ -273,7 +315,12 @@ const INTERACTION_OPTIONS: readonly string[] = ['tap', 'pin', 'zoom', 'brush', '
 export function interactionOptions(config: Pick<CardConfig, 'interactions'>): Interactions {
   const i: InteractionsConfig = isRecord(config.interactions) ? config.interactions : {};
   const brush = i.brush === true;
-  const sync = typeof i.sync === 'string' ? i.sync.trim() : typeof i.sync === 'number' && Number.isFinite(i.sync) ? String(i.sync) : '';
+  const sync =
+    typeof i.sync === 'string'
+      ? i.sync.trim()
+      : typeof i.sync === 'number' && Number.isFinite(i.sync)
+        ? String(i.sync)
+        : '';
   return {
     tap: i.tap === 'none' ? 'none' : 'more-info',
     pin: i.pin !== false,
@@ -290,7 +337,8 @@ export function legendToggle(config: Pick<CardConfig, 'color' | 'legend'>): bool
   return config.legend?.toggle !== false;
 }
 
-const unknownOptions = (o: Readonly<Record<string, unknown>>, known: readonly string[]): string[] => Object.keys(o).filter((k) => !known.includes(k));
+const unknownOptions = (o: Readonly<Record<string, unknown>>, known: readonly string[]): string[] =>
+  Object.keys(o).filter((k) => !known.includes(k));
 
 // `interactions:` as written, and the charts zoom cannot work on (small multiples, a JS definition).
 function checkInteractions(config: CardConfig): void {
@@ -314,7 +362,8 @@ function checkInteractions(config: CardConfig): void {
   if (interactionOptions(config).zoom) {
     const option = brush === true ? 'brush' : 'zoom';
     if (config.facet) throw new Error(`interactions.${option}: not with facet: (small multiples do not zoom)`);
-    if (config.definition) throw new Error(`interactions.${option}: not with definition: (the card does not build its scales)`);
+    if (config.definition)
+      throw new Error(`interactions.${option}: not with definition: (the card does not build its scales)`);
   }
 }
 
@@ -323,8 +372,12 @@ function checkLegend(legend: unknown): void {
   if (legend === undefined || legend === null) return;
   if (!isRecord(legend)) throw new Error('legend: expected a mapping (toggle)');
   const unknown = unknownOptions(legend, ['toggle']);
-  if (unknown.length) throw new Error(`legend: unknown option ${unknown.map(quote).join(', ')} (toggle; the legend itself is color.legend)`);
-  if (legend['toggle'] !== undefined && typeof legend['toggle'] !== 'boolean') throw new Error('legend.toggle: true or false');
+  if (unknown.length)
+    throw new Error(
+      `legend: unknown option ${unknown.map(quote).join(', ')} (toggle; the legend itself is color.legend)`,
+    );
+  if (legend['toggle'] !== undefined && typeof legend['toggle'] !== 'boolean')
+    throw new Error('legend.toggle: true or false');
 }
 
 // --- The card ----------------------------------------------------------------------------------------------------
@@ -386,8 +439,9 @@ function missingData(config: Readonly<Record<string, unknown>>): Error {
   if (!foreign) return new Error('Missing `data:` (datasets)');
   const [option, origin] = foreign;
   const where = option === 'entity' ? 'a top-level `entity:`' : `\`${option}:\``;
-  return new Error(`${where} is ${origin}: this card takes datasets (\`data:\`) and layers (\`marks:\`), `
-    + `see ${MIGRATION_URL}`);
+  return new Error(
+    `${where} is ${origin}: this card takes datasets (\`data:\`) and layers (\`marks:\`), ` + `see ${MIGRATION_URL}`,
+  );
 }
 
 /**

@@ -29,7 +29,8 @@ export class RangePicker {
 
   /** The group's selection (null: none): its button pressed, if this card offers it. */
   show(selection: RangeOption | null): void {
-    for (const { option, button } of this.#buttons) button.setAttribute('aria-pressed', String(sameRange(option, selection)));
+    for (const { option, button } of this.#buttons)
+      button.setAttribute('aria-pressed', String(sameRange(option, selection)));
   }
 
   /** The row's accessible name ("Time range"), in the user's language. */

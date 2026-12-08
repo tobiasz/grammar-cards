@@ -10,7 +10,12 @@
 // (adapters/tanstack/transforms.ts) supplies the reducer functions and runs the steps.
 
 import {
-  INTERVAL_NAMES, type IntervalName, isTransformName, OUTPUT_REDUCER_NAMES, type OutputReducerName, TRANSFORM_NAMES,
+  INTERVAL_NAMES,
+  type IntervalName,
+  isTransformName,
+  OUTPUT_REDUCER_NAMES,
+  type OutputReducerName,
+  TRANSFORM_NAMES,
   type TransformName,
 } from './datasets.ts';
 import { compilePipelineExpression, isExpression } from './expression.ts';
@@ -69,7 +74,7 @@ const ACCESSOR_OPTIONS: readonly string[] = ['value', 'orderBy', 'x', 'y', 'z'];
 
 /** The step of a `pipeline:` entry; an error says what is wrong with it. */
 export function pipelineStep(entry: unknown, ctx: StepContext): PipelineStep {
-  const [name, raw] = isRecord(entry) ? Object.entries(entry)[0] ?? [] : [];
+  const [name, raw] = isRecord(entry) ? (Object.entries(entry)[0] ?? []) : [];
   if (name === undefined || (isRecord(entry) && Object.keys(entry).length !== 1)) {
     throw new Error('a step is one transform: {transformName: options}');
   }
@@ -110,7 +115,8 @@ export function stepError(key: string, index: number, e: unknown): Error {
 // A field name, or "= …" compiled into an accessor; a function (a config built by code) as it is.
 function accessor(name: TransformName, what: string, v: unknown): StepAccessor {
   if (typeof v === 'function') return v as StepAccessor;
-  if (typeof v !== 'string') throw new Error(`${name}: ${what} is a field or an expression "= …", not ${JSON.stringify(v)}`);
+  if (typeof v !== 'string')
+    throw new Error(`${name}: ${what} is a field or an expression "= …", not ${JSON.stringify(v)}`);
   if (!isExpression(v)) return v;
   const f = compilePipelineExpression(v);
   return (d, c) => f(d, c);
@@ -126,13 +132,17 @@ function groupSpec(name: TransformName, v: unknown): StepAccessor | Record<strin
 
 function outputs(name: TransformName, v: unknown): Record<string, StepOutput> {
   if (!isRecord(v)) throw new Error(`${name}: \`outputs:\` is a mapping {name: {value, reduce}}`);
-  return Object.fromEntries(Object.entries(v).map(([output, spec]): [string, StepOutput] => {
-    if (!isRecord(spec)) throw new Error(`${name}: output "${output}" is {value, reduce}`);
-    const reduce = reducer(name, output, spec['reduce']);
-    if (reduce !== 'count' && spec['value'] === undefined) throw new Error(`${name}: output "${output}" needs \`value:\` to reduce`);
-    const value = spec['value'] === undefined ? {} : { value: accessor(name, `output "${output}" \`value:\``, spec['value']) };
-    return [output, { ...spec, ...value, reduce }];
-  }));
+  return Object.fromEntries(
+    Object.entries(v).map(([output, spec]): [string, StepOutput] => {
+      if (!isRecord(spec)) throw new Error(`${name}: output "${output}" is {value, reduce}`);
+      const reduce = reducer(name, output, spec['reduce']);
+      if (reduce !== 'count' && spec['value'] === undefined)
+        throw new Error(`${name}: output "${output}" needs \`value:\` to reduce`);
+      const value =
+        spec['value'] === undefined ? {} : { value: accessor(name, `output "${output}" \`value:\``, spec['value']) };
+      return [output, { ...spec, ...value, reduce }];
+    }),
+  );
 }
 
 function reducer(name: TransformName, output: string, v: unknown): Reducer {
@@ -154,10 +164,14 @@ function rowCount(v: unknown, { rowStep }: StepContext): unknown {
   const size = calendarDuration(v, null);
   if (size === null) throw new Error(`rollingWindow: size "${v}" is neither a row count nor a duration (24h)`);
   if (rowStep === null) {
-    throw new Error(`rollingWindow: size "${v}" needs rows at a fixed step: give the dataset a \`resample:\`, or a row count`);
+    throw new Error(
+      `rollingWindow: size "${v}" needs rows at a fixed step: give the dataset a \`resample:\`, or a row count`,
+    );
   }
   if (Boolean(size.months) !== Boolean(rowStep.months)) {
-    throw new Error(`rollingWindow: size "${v}" and rows ${rowStep.months ? 'months' : 'days or less'} apart do not divide: give a row count`);
+    throw new Error(
+      `rollingWindow: size "${v}" and rows ${rowStep.months ? 'months' : 'days or less'} apart do not divide: give a row count`,
+    );
   }
   return Math.max(1, Math.round(size.months ? size.months / rowStep.months : size.ms / rowStep.ms));
 }
@@ -169,8 +183,12 @@ function intervalOption(v: unknown): CalendarInterval {
 }
 
 const GRID_STEP: Readonly<Record<IntervalName, CalendarDuration>> = {
-  minute: { months: 0, ms: MINUTE }, hour: { months: 0, ms: HOUR }, day: { months: 0, ms: DAY }, week: { months: 0, ms: WEEK },
-  month: { months: 1, ms: 0 }, year: { months: 12, ms: 0 },
+  minute: { months: 0, ms: MINUTE },
+  hour: { months: 0, ms: HOUR },
+  day: { months: 0, ms: DAY },
+  week: { months: 0, ms: WEEK },
+  month: { months: 1, ms: 0 },
+  year: { months: 12, ms: 0 },
 };
 
 /**
@@ -195,7 +213,8 @@ export function calendarInterval(name: IntervalName): CalendarInterval {
       const out: Date[] = [];
       if (!(n >= 1)) return out;
       const first = grid.floor(start.getTime());
-      for (let k = first < start.getTime() ? grid.next(first) : first; k < stop.getTime(); k = offset(k, n)) out.push(new Date(k));
+      for (let k = first < start.getTime() ? grid.next(first) : first; k < stop.getTime(); k = offset(k, n))
+        out.push(new Date(k));
       return out;
     },
   };

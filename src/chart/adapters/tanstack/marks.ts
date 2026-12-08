@@ -10,40 +10,91 @@ import { d3AreaXCurve } from '@tanstack/charts/d3/area-x';
 import { d3Curve } from '@tanstack/charts/d3/shape';
 import { decorative } from '@tanstack/charts/mark/decorative';
 import {
-  curveBasis, curveCatmullRom, type CurveFactory, curveMonotoneX, curveMonotoneY, curveNatural, curveStep, curveStepAfter,
+  curveBasis,
+  curveCatmullRom,
+  type CurveFactory,
+  curveMonotoneX,
+  curveMonotoneY,
+  curveNatural,
+  curveStep,
+  curveStepAfter,
   curveStepBefore,
 } from 'd3-shape';
 import {
-  type CurveName, curveName, type FocusPreset, type GradientConfig, highlightMode, isDatalessMarkName, isMarkName,
-  type LayoutConfig, markEntry, type MarkOptionsConfig, noCurveOption, unknownMark,
+  type CurveName,
+  curveName,
+  type FocusPreset,
+  type GradientConfig,
+  highlightMode,
+  isDatalessMarkName,
+  isMarkName,
+  type LayoutConfig,
+  markEntry,
+  type MarkOptionsConfig,
+  noCurveOption,
+  unknownMark,
 } from '../../domain/config.ts';
 import { dictionary, ownValue } from '../../../core/domain/objects.ts';
 import type { Datasets } from '../../../core/domain/rows.ts';
 import { type AreaFunction, baselineArea } from './area-baseline.ts';
 import { type AnyMark, type CardContext, channel, type CustomMark } from './context.ts';
 import {
-  chartSeries, type HighlightMark, type HighlightPlan, highlightOptions, highlightPlan, paintedPoints, STATE_MARKS,
+  chartSeries,
+  type HighlightMark,
+  type HighlightPlan,
+  highlightOptions,
+  highlightPlan,
+  paintedPoints,
+  STATE_MARKS,
 } from './highlight.ts';
 import { datasetMeta, type DatasetMeta, emptyMeta, markDatasetKey, markRows, rowAccessor } from './mark-data.ts';
 import { distinctSeries, SERIES_MARKS, type SeriesNamer, seriesNamers } from './series.ts';
 
 const CURVES: Readonly<Record<CurveName, CurveFactory | undefined>> = {
-  linear: undefined, smooth: curveMonotoneX, monotone: curveMonotoneX, 'monotone-x': curveMonotoneX,
-  'monotone-y': curveMonotoneY, step: curveStepAfter, 'step-after': curveStepAfter, 'step-before': curveStepBefore,
-  'step-middle': curveStep, basis: curveBasis, natural: curveNatural, 'catmull-rom': curveCatmullRom,
+  linear: undefined,
+  smooth: curveMonotoneX,
+  monotone: curveMonotoneX,
+  'monotone-x': curveMonotoneX,
+  'monotone-y': curveMonotoneY,
+  step: curveStepAfter,
+  'step-after': curveStepAfter,
+  'step-before': curveStepBefore,
+  'step-middle': curveStep,
+  basis: curveBasis,
+  natural: curveNatural,
+  'catmull-rom': curveCatmullRom,
 };
 
 // Marks whose TanStack options take a curve, and the adapter their curve type needs (see the mark .d.ts files).
 type MarkCurve = ChartCurve | AreaXCurve;
-const CURVE_MARKS: Readonly<Record<string, (curve: CurveFactory) => MarkCurve>> = dictionary<(curve: CurveFactory) => MarkCurve>({
-  lineY: d3Curve, lineX: d3Curve, areaY: d3Curve, link: d3Curve, ridgelineY: d3Curve, ridgelineX: d3Curve,
-  violinX: d3Curve, areaX: d3AreaXCurve, violinY: d3AreaXCurve,
+const CURVE_MARKS: Readonly<Record<string, (curve: CurveFactory) => MarkCurve>> = dictionary<
+  (curve: CurveFactory) => MarkCurve
+>({
+  lineY: d3Curve,
+  lineX: d3Curve,
+  areaY: d3Curve,
+  link: d3Curve,
+  ridgelineY: d3Curve,
+  ridgelineX: d3Curve,
+  violinX: d3Curve,
+  areaX: d3AreaXCurve,
+  violinY: d3AreaXCurve,
 });
 
 /** Marks that never join the color scale through `label`. */
 const NO_LABEL_COLOR: readonly string[] = ['ruleX', 'ruleY', 'tickX', 'tickY', 'text', 'frame'];
 /** Card options TanStack does not know: removed before the mark is created. */
-const CARD_OPTIONS: readonly string[] = ['data', 'values', 'curve', 'gradient', 'decorative', 'unit', 'precision', 'label', 'tooltip'];
+const CARD_OPTIONS: readonly string[] = [
+  'data',
+  'values',
+  'curve',
+  'gradient',
+  'decorative',
+  'unit',
+  'precision',
+  'label',
+  'tooltip',
+];
 
 /** What the tooltip knows about a mark the card built. */
 export interface MarkDescription {
@@ -107,10 +158,19 @@ interface Entry {
 }
 
 /** The marks of the config over `data`, with what the tooltip needs to describe them. */
-export function buildLayers(ctx: CardContext, data: Datasets, { focus, highlight, plotSeries }: LayerOptions = {}): Layers {
+export function buildLayers(
+  ctx: CardContext,
+  data: Datasets,
+  { focus, highlight, plotSeries }: LayerOptions = {},
+): Layers {
   const entries = ctx.config.marks || [];
   const layers: Layers = {
-    marks: [], gradients: [], full: { x: false, y: false }, descriptions: dictionary(), order: [], highlight: null,
+    marks: [],
+    gradients: [],
+    full: { x: false, y: false },
+    descriptions: dictionary(),
+    order: [],
+    highlight: null,
     colorValues: [],
   };
   const autoName = seriesNamers(ctx, entries, data);
@@ -125,8 +185,11 @@ export function buildLayers(ctx: CardContext, data: Datasets, { focus, highlight
     const marks = prepared.flatMap((p) => p.series ?? []);
     const series = chartSeries(marks);
     layers.highlight = highlightPlan({
-      mode: highlightMode(ctx.config), series, plotSeries: plotSeries ? plotSeries(marks) : series.size,
-      points: paintedPoints(marks), focus,
+      mode: highlightMode(ctx.config),
+      series,
+      plotSeries: plotSeries ? plotSeries(marks) : series.size,
+      points: paintedPoints(marks),
+      focus,
     });
   }
   layers.marks = prepared.map((p) => createMark(ctx, p, layers.highlight));
@@ -149,13 +212,28 @@ interface Prepared {
   allRows: readonly unknown[];
 }
 
-function prepareMark(ctx: CardContext, data: Datasets, layers: Layers, autoName: (id: string) => SeriesNamer | null, entry: Entry): Prepared {
+function prepareMark(
+  ctx: CardContext,
+  data: Datasets,
+  layers: Layers,
+  autoName: (id: string) => SeriesNamer | null,
+  entry: Entry,
+): Prepared {
   const { name, raw, index } = entry;
   const o: MarkOptionsConfig = { ...raw };
   const id = o.id || `m${index}`;
   o.id = id;
   if (isDatalessMarkName(name)) {
-    return { name, o, options: markOptions(ctx, o), rows: null, custom: undefined, series: null, colorKey: null, allRows: [] };
+    return {
+      name,
+      o,
+      options: markOptions(ctx, o),
+      rows: null,
+      custom: undefined,
+      series: null,
+      colorKey: null,
+      allRows: [],
+    };
   }
   const registered = ownValue(ctx.customMarks, name);
   const custom = typeof registered === 'function' ? (registered as CustomMark) : undefined;
@@ -184,13 +262,15 @@ function prepareMark(ctx: CardContext, data: Datasets, layers: Layers, autoName:
   layers.descriptions[id] = desc;
   if (!layers.order.includes(id)) layers.order.push(id);
   // Bands across the plot (`full`) and custom marks never dim.
-  const series: HighlightMark | null = custom || full || !STATE_MARKS.includes(name)
-    ? null
-    : { name, rows, z: desc.z, color: rowAccessor(ctx, o.color), decorative: Boolean(o.decorative), dataset: key };
+  const series: HighlightMark | null =
+    custom || full || !STATE_MARKS.includes(name)
+      ? null
+      : { name, rows, z: desc.z, color: rowAccessor(ctx, o.color), decorative: Boolean(o.decorative), dataset: key };
   return { name, o, options: markOptions(ctx, o, curve), rows, custom, series, colorKey, allRows };
 }
 
-const isColorKey = (v: unknown): v is ChartKey => (typeof v === 'string' && v !== '') || (typeof v === 'number' && Number.isFinite(v));
+const isColorKey = (v: unknown): v is ChartKey =>
+  (typeof v === 'string' && v !== '') || (typeof v === 'number' && Number.isFinite(v));
 
 // Every value of the marks' color channels in first-seen order (marks in config order, then their rows), as TanStack
 // collects the categorical domain; with hidden series too, so a legend keeps them in their place.
@@ -213,7 +293,8 @@ function createMark(ctx: CardContext, p: Prepared, highlight: HighlightPlan | nu
   const builtIn = tanstack[name] as YamlMarkFunction;
   let mark: AnyMark;
   if (custom) mark = custom(rows, options, { tc, helpers: ctx.helpers, hass: ctx.hass });
-  else if ((name === 'areaY' || name === 'areaX') && fillsToAxis(ctx, name, o, rows)) mark = baselineArea(name, builtIn as AreaFunction, rows, options);
+  else if ((name === 'areaY' || name === 'areaX') && fillsToAxis(ctx, name, o, rows))
+    mark = baselineArea(name, builtIn as AreaFunction, rows, options);
   else mark = builtIn(rows, options);
   // decorative() keeps the dim state: a decorative area dims with the series it carries.
   return o.decorative ? decorative(mark) : mark;
@@ -221,7 +302,12 @@ function createMark(ctx: CardContext, p: Prepared, highlight: HighlightPlan | nu
 
 // An area without a start (`y1` / `x1`) and without a stack layout whose rows are one series (its `z`, or `color`
 // without a `z`, as TanStack groups them): nothing is stacked on it, so it fills to the bottom of its axis.
-function fillsToAxis(ctx: CardContext, name: 'areaY' | 'areaX', o: MarkOptionsConfig, rows: readonly unknown[]): boolean {
+function fillsToAxis(
+  ctx: CardContext,
+  name: 'areaY' | 'areaX',
+  o: MarkOptionsConfig,
+  rows: readonly unknown[],
+): boolean {
   const axis = name === 'areaY' ? 'y' : 'x';
   if (o[`${axis}1`] !== undefined || o.layout !== undefined) return false;
   const group = rowAccessor(ctx, o.z !== undefined ? o.z : o.color);
@@ -243,9 +329,20 @@ function describe(
   { rows, allRows, meta, seriesName }: Pick<MarkDescription, 'rows' | 'allRows' | 'meta' | 'seriesName'>,
 ): MarkDescription {
   return {
-    name, o: raw, meta, label: o.label, unit: o.unit, precision: o.precision, tip: o.tooltip, seriesName,
+    name,
+    o: raw,
+    meta,
+    label: o.label,
+    unit: o.unit,
+    precision: o.precision,
+    tip: o.tooltip,
+    seriesName,
     several: distinctSeries(allRows).length > 1,
-    rows, allRows, x: rowAccessor(ctx, o.x), y: rowAccessor(ctx, o.y), z: o.z === undefined ? null : rowAccessor(ctx, o.z),
+    rows,
+    allRows,
+    x: rowAccessor(ctx, o.x),
+    y: rowAccessor(ctx, o.y),
+    z: o.z === undefined ? null : rowAccessor(ctx, o.z),
   };
 }
 
@@ -291,9 +388,14 @@ function applyGradient(
 ): ChartGradient {
   const [from, to] = gradientOpacities(g);
   // As text: an empty palette has no color, and TanStack writes the stop color as an attribute.
-  const color = String((typeof o.fill === 'string' && !o.fill.startsWith('url(') && o.fill) || o.stroke || paletteColor);
+  const color = String(
+    (typeof o.fill === 'string' && !o.fill.startsWith('url(') && o.fill) || o.stroke || paletteColor,
+  );
   const gid = `g_${id}`;
-  const stops = [{ offset: 0, color, opacity: to }, { offset: 1, color, opacity: from }];
+  const stops = [
+    { offset: 0, color, opacity: to },
+    { offset: 1, color, opacity: from },
+  ];
   o.fill = `url(#${gid})`;
   o.fillOpacity = 1;
   return name === 'areaY' ? { id: gid, y1: 1, y2: 0, stops } : { id: gid, x1: 0, x2: 1, stops };
