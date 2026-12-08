@@ -163,6 +163,12 @@ describe('parseTime', () => {
     assert.equal(parseTime('2026-02-28T12:00'), local(2026, 1, 28, 12));
   });
 
+  it('reads a month as local midnight on its 1st', () => {
+    assert.equal(parseTime('2026-11'), local(2026, 10, 1));
+    assert.equal(parseTime(' 2026-01 '), local(2026, 0, 1));
+    assert.equal(parseTime('2026-12'), local(2026, 11, 1));
+  });
+
   it('reads numbers as epoch seconds below 1e11, else milliseconds, and Dates as their time', () => {
     assert.equal(parseTime(1733475600), 1733475600000);
     assert.equal(parseTime(1733475600.5), 1733475600500);
@@ -175,7 +181,7 @@ describe('parseTime', () => {
     for (const v of [
       '', 'now', 'today', '1733475600', '2026-13-01', '2026-02-30', '2026-12-06 24:00', '2026-12-06 10:60',
       '2026-12-06T10:00:61', '2026-12-06T10:00:00+25:00', '2026-12-06T10', '06.12.2026 10:00', '2026-12-06Z',
-      'Sun Dec 06 2026', NaN, Infinity, null, undefined, true, {}, [], new Date(NaN),
+      'Sun Dec 06 2026', '2026-13', '2026-00', '2026-1', '202611', NaN, Infinity, null, undefined, true, {}, [], new Date(NaN),
     ]) {
       assert.equal(parseTime(v), null, String(v));
     }

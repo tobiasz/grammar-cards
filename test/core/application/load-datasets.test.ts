@@ -622,6 +622,39 @@ describe('list datasets', () => {
   });
 });
 
+describe('every item (items: all, for a table)', () => {
+  const NOW = local(2026, 11, 6, 14, 30);
+  const range = chartWindow({ span: '24h' }, NOW);
+  const states = {
+    'sensor.bills': { state: '2', attributes: { bills: [
+      { issued: '2019-03-15', number: 'A/1', gross: 99.5 },
+      { number: 'A/2', gross: 10 },
+      { issued: '2026-12-01', number: 'A/3', gross: 120 },
+    ] } },
+    'sensor.settlement': { state: '1', attributes: { months: { '2026-11': { paid: 147.6, deposit: 20 }, '2026-10': { paid: 123 } } } },
+  } as Hass['states'];
+  const build = (data: Record<string, DatasetConfig>, items?: 'window' | 'all') => buildDatasets(data, { window: range, histories: new Map(), statistics: new Map() }, {
+    entities: homeAssistantEntities({ states }), labels: PL, transforms: tanstackTransforms, ...(items ? { items } : {}),
+  }) as Record<string, TestRow[]>;
+  const data: Record<string, DatasetConfig> = {
+    bills: { list: 'sensor.bills', attribute: 'bills', fields: { t: 'issued' } },
+    months: { list: 'sensor.settlement', attribute: 'months', filter: 'd.paid > 100' },
+  };
+
+  it('keeps list items outside the window and without a time, in list order', () => {
+    const all = build(data, 'all');
+    assert.deepEqual(all['bills']?.map((r) => [r['number'], r.t === null ? null : r.t.getTime()]), [['A/1', local(2019, 2, 15)], ['A/2', null], ['A/3', local(2026, 11, 1)]]);
+    assert.deepEqual(all['months']?.map((r) => [r.t.getTime(), r['paid'], r['deposit']]), [[local(2026, 10, 1), 147.6, 20], [local(2026, 9, 1), 123, undefined]],
+      'month keys, the fields of each month, filter and order kept');
+  });
+
+  it('keeps only the window by default (charts)', () => {
+    const windowed = build(data);
+    assert.deepEqual([windowed['bills']?.length, windowed['months']?.length], [0, 0]);
+    assert.deepEqual(build(data, 'window'), windowed);
+  });
+});
+
 describe('state datasets', () => {
   const NOW = local(2026, 11, 6, 14, 30);
   const states: TestHass['states'] = {

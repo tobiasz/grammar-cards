@@ -4,9 +4,10 @@
 //
 // A row holds the mapped fields first, then the fields derived from `t` (hour, day, weekday, month, year, date),
 // `entity` and `series`, then every other key of the item unchanged; none of them overwrites an earlier one. `t`,
-// and `start` / `end` when they are mapped, are times (parseTime); a row without a valid time is dropped. Rows are
-// kept when `t` lies in the window [start, end) (an item at the window end belongs to the next window), or, with
-// `start` and `end` mapped, when the interval [start, end) overlaps it.
+// and `start` / `end` when they are mapped, are times (parseTime). In a window (charts), a row without a valid time
+// is dropped, and rows are kept when `t` lies in the window [start, end) (an item at the window end belongs to the
+// next window), or, with `start` and `end` mapped, when the interval [start, end) overlaps it, sorted by `t`.
+// Without a window (tables), every item is a row, in list order; a time that is not valid is null.
 
 import { compileFieldExpression, type ExpressionScope, isExpression, NO_SCOPE } from './expression.ts';
 import { hasOwn, isRecord, ownValue, setOwn } from './objects.ts';
@@ -39,21 +40,27 @@ export function compileFields(fields: FieldsConfig | undefined, defaults: Fields
 
 /**
  * The items of an attribute value: the objects of a list, or one {t: key, v: value} per entry of an object map
- * ({"2026-12-06T10:00:00+01:00": 512}); nothing for anything else.
+ * ({"2026-12-06T10:00:00+01:00": 512}), with the keys of a value that is an object as well, after `t` and `v`
+ * ({"2026-11": {net: 120}} → {t: "2026-11", v: {net: 120}, net: 120}); nothing for anything else.
  */
 export function attributeItems(value: unknown): Item[] {
   if (Array.isArray(value)) return value.filter(isRecord);
-  if (isRecord(value)) return Object.entries(value).map(([t, v]) => ({ t, v }));
-  return [];
+  if (!isRecord(value)) return [];
+  return Object.entries(value).map(([t, v]) => {
+    const item: Record<string, unknown> = { t, v };
+    if (isRecord(v)) for (const [key, field] of Object.entries(v)) if (!hasOwn(item, key)) setOwn(item, key, field);
+    return item;
+  });
 }
 
 export interface ItemRowsOptions {
   fields: CompiledFields;
   /**
    * The dataset's window on the axis, and the axis time of a recorded time (a dataset `offset`). The end is
-   * exclusive, unless `includeEnd` (current states: their row is at now, where their data ends).
+   * exclusive, unless `includeEnd` (current states: their row is at now, where their data ends). null: no window,
+   * every item is a row (see the top of this file).
    */
-  bounds: { start: number; end: number; includeEnd?: boolean; toAxis: (t: number) => number };
+  bounds: { start: number; end: number; includeEnd?: boolean; toAxis: (t: number) => number } | null;
   entity: string;
   series: string;
   /** The dataset `transform` of `v` (null: a gap). */
@@ -65,7 +72,7 @@ export interface ItemRowsOptions {
 
 const INTERVAL_FIELDS = ['start', 'end'] as const;
 
-/** Rows of `items` (see the top of this file), sorted by `t`. */
+/** Rows of `items` (see the top of this file): in a window sorted by `t`, without one in list order. */
 export function itemRows(items: readonly Item[], o: ItemRowsOptions): Row[] {
   const mapped = new Set(o.fields.map(([field]) => field));
   const interval = INTERVAL_FIELDS.every((f) => mapped.has(f));
@@ -74,7 +81,7 @@ export function itemRows(items: readonly Item[], o: ItemRowsOptions): Row[] {
   const time = (field: string, value: unknown): number | null => {
     const t = parseTime(value, previous.get(field));
     if (t !== null) previous.set(field, t);
-    return t === null ? null : o.bounds.toAxis(t);
+    return t === null || !o.bounds ? t : o.bounds.toAxis(t);
   };
   const value = (v: unknown): number | null => {
     const n = numberOrNull(v);
@@ -85,28 +92,29 @@ export function itemRows(items: readonly Item[], o: ItemRowsOptions): Row[] {
     const row: Record<string, unknown> = {};
     for (const [field, read] of o.fields) setOwn(row, field, read(item));
     const t = time('t', mapped.has('t') ? row['t'] : ownValue(item, 't'));
-    if (t === null) continue;
-    const date = o.dateOf(t);
+    if (t === null && o.bounds) continue;
+    const date = t === null ? null : o.dateOf(t);
     row['t'] = date;
     let valid = true;
     for (const field of INTERVAL_FIELDS) {
       if (!mapped.has(field)) continue;
       const ms = time(field, row[field]);
       if (ms === null) valid = false;
-      else row[field] = o.dateOf(ms);
+      row[field] = ms === null ? null : o.dateOf(ms);
     }
-    if (!valid || !inWindow(row, t, interval, o.bounds)) continue;
+    if (o.bounds && (!valid || t === null || !inWindow(row, t, interval, o.bounds))) continue;
     if (mapped.has('v')) row['v'] = value(row['v']);
-    const rest: [string, unknown][] = [...Object.entries(timeFields(date, o.labels)), ['entity', o.entity], ['series', o.series]];
+    const derived = date ? Object.entries(timeFields(date, o.labels)) : [];
+    const rest: [string, unknown][] = [...derived, ['entity', o.entity], ['series', o.series]];
     for (const [key, v] of Object.entries(item)) rest.push([key, key === 'v' ? value(v) : v]);
     for (const [key, v] of rest) if (!hasOwn(row, key)) setOwn(row, key, v);
-    out.push([t, row]);
+    out.push([t ?? NaN, row]);
   }
-  return out.sort((a, b) => a[0] - b[0]).map(([, row]) => row);
+  return o.bounds ? out.sort((a, b) => a[0] - b[0]).map(([, row]) => row) : out.map(([, row]) => row);
 }
 
 // In the window: the interval [start, end) overlaps it, or (without both ends mapped) `t` lies in [start, end).
-function inWindow(row: Readonly<Record<string, unknown>>, t: number, interval: boolean, w: ItemRowsOptions['bounds']): boolean {
+function inWindow(row: Readonly<Record<string, unknown>>, t: number, interval: boolean, w: NonNullable<ItemRowsOptions['bounds']>): boolean {
   const start = row['start'];
   const end = row['end'];
   if (interval && start instanceof Date && end instanceof Date) return start.getTime() < w.end && end.getTime() > w.start;

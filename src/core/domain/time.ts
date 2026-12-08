@@ -164,6 +164,7 @@ export function addCalendar(t: number, d: CalendarDuration, sign: 1 | -1 = 1): n
 
 // "2026-12-06", "2026-12-06T10:15", "2026-12-06 10:15:00.5", each time optionally with "Z" or an offset.
 const DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d+))?)?\s*(Z|[+-]\d{2}(?::?\d{2})?)?)?$/i;
+const YEAR_MONTH = /^(\d{4})-(\d{2})$/;
 
 /** Local fields of a time: year, month (0–11), day, hour, minute, second, millisecond. */
 type Fields = readonly [y: number, mo: number, d: number, h: number, mi: number, s: number, ms: number];
@@ -188,6 +189,11 @@ function localInstant(fields: Fields, after: number | undefined): number {
 }
 
 function parseTimeText(text: string, after: number | undefined): number | null {
+  const ym = YEAR_MONTH.exec(text.trim());
+  if (ym) {
+    const month = Number(ym[2]);
+    return month >= 1 && month <= 12 ? localInstant([Number(ym[1]), month - 1, 1, 0, 0, 0, 0], after) : null;
+  }
   const m = DATE_TIME.exec(text.trim());
   if (!m) return null;
   const [, y, mo, d, h, mi, s, frac, zone] = m.map((part) => part ?? '');
@@ -211,7 +217,7 @@ function parseTimeText(text: string, after: number | undefined): number | null {
 /**
  * A time from data → ms, or null when it is none:
  *   - ISO 8601 with "Z" or an offset ("2026-12-06T10:00:00+01:00"): that instant;
- *   - a date ("2026-12-06"): local midnight;
+ *   - a date ("2026-12-06"): local midnight; a month ("2026-11"): local midnight on the 1st;
  *   - a date and time without offset ("2026-12-06 10:15", "2026-12-06T10:15:00"): that local time (see
  *     localInstant for DST; `after` is the previous time of the same list);
  *   - a number: epoch seconds below 1e11, else milliseconds; a Date: its time.

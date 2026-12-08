@@ -51,6 +51,12 @@ export interface BuildDeps {
   forecasts?: ForecastLookup;
   /** `hass` of dataset expressions (`transform`, `filter`, `fields`), as the card has it; opaque here. */
   hass?: unknown;
+  /**
+   * The rows of `list:`, `forecast:` and `state:` datasets: those in the dataset window, with a valid time, sorted
+   * by it (`window`, the default: a chart's x axis), or every item, in list order, `t` null without a valid time
+   * (`all`: a table).
+   */
+  items?: 'window' | 'all';
 }
 
 // What the steps of one build read: the deps, and the scope of dataset expressions (`hass`, the window as `range`).
@@ -425,7 +431,7 @@ function itemSourceRows(
   return entitiesOf(source).list.flatMap((entity) => itemRows(itemsOf(entity), {
     fields,
     // Lists and forecasts end before the window end; a current state is at now, where its data ends.
-    bounds: { start: w.start, end: w.end, includeEnd: sourceOf(dataset) === 'state', toAxis: w.toAxis },
+    bounds: deps.items === 'all' ? null : { start: w.start, end: w.end, includeEnd: sourceOf(dataset) === 'state', toAxis: w.toAxis },
     entity,
     series: series(entity),
     transform: transform && ((v) => transform(v, { entity })),
