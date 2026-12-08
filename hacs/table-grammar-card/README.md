@@ -10,6 +10,9 @@ dates, bold and colors. Its **datasets** (`data:`) are those of
 
 Status: early (0.x). Built on TanStack Table 9. Not affiliated with TanStack.
 
+A table follows the time range buttons of a dashboard together with its charts (see
+[Shared time range](#shared-time-range), with a recording).
+
 Using an AI assistant to write your cards? Give it [AI.md](AI.md)
 ([raw](https://raw.githubusercontent.com/tobiasz/table-grammar-card/main/AI.md)): every option, the usual mistakes and
 tested examples in one file.
@@ -258,6 +261,8 @@ group_by:
   sorted by `t`.
 
 ## Shared time range
+
+![Four cards of a home dashboard following the time range buttons: 7 days, 30 days and a year; the moment pointed at in one chart shows in all three](https://raw.githubusercontent.com/tobiasz/table-grammar-card/main/docs/images/shared-time-range.gif)
 
 The table follows the time range buttons of a dashboard, as charts of
 [Chart Grammar Card](https://github.com/tobiasz/chart-grammar-card#shared-time-range) do: every card with the same
