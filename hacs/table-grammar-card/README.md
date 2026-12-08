@@ -49,7 +49,7 @@ Every file in [`examples/`](examples) is a complete card (tested in CI against a
 | --- | --- |
 | [energy-bills](examples/energy-bills.yaml) | a list in an attribute grouped by year, with counts and sums in the group rows and the footer, an error color for unpaid bills, columns that hide on a narrow card |
 | [energy-per-month](examples/energy-per-month.yaml) | monthly long-term statistics of four entities in one dataset (a column each), `format: month`, the totals in the footer |
-| [energy-by-year](examples/energy-by-year.yaml) | `limit`, a column computed from the row (the price), a `mean` in the footer, `digit_grouping: never` for years |
+| [energy-by-year](examples/energy-by-year.yaml) | `limit`, a column computed from the row (the price), a `mean` in the footer, thousands grouped in every language (years never) |
 | [weather-forecast](examples/weather-forecast.yaml) | a daily `forecast:`, condition names in words from a `format` expression, `min` and `max` in the footer |
 | [waste-collection](examples/waste-collection.yaml) | upcoming items without groups: `limit`, `empty`, a column computed from `range.now`, `strong` and `color` from an expression |
 
@@ -96,9 +96,11 @@ digit_grouping: auto              # see Number formatting
 ```
 
 `name`, `icon`, `icon_color`, `header`, `span`, `refresh` and `live` mean what they mean in
-[Chart Grammar Card](https://github.com/tobiasz/chart-grammar-card#card-options). Unknown options of a column, of
-`sort` and of `group_by` are an error that names them (a typo would otherwise do nothing). In a sections view the
-card spans the full width of its section by default.
+[Chart Grammar Card](https://github.com/tobiasz/chart-grammar-card#card-options). An option without a value (`label:`
+on its own, which YAML reads as null) is an option not set. Unknown options of a column, of `sort` and of `group_by`
+are an error that names them (a typo would otherwise do nothing), as are two columns with one id, a `format` that is
+no time pattern and a `footer` without any column that has an `aggregate`. In a sections view the card spans the full
+width of its section by default.
 
 ## Data
 
@@ -109,7 +111,7 @@ card spans the full width of its section by default.
 
 | Source | In a table |
 | --- | --- |
-| [`list:`](https://github.com/tobiasz/chart-grammar-card#lists-in-attributes-list) | every item of the list, in list order, past and future alike (`span` does not apply): bills, tariffs, upcoming events. A map gives a row per entry, its key as the time `t` and its value as the number `v`; a key that is no time or a value that is no number is lost unless `fields` names it: `fields: {waste: t, day: v}` |
+| [`list:`](https://github.com/tobiasz/chart-grammar-card#lists-in-attributes-list) | every item of the list, in list order, past and future alike (`span` does not apply): bills, tariffs, upcoming events. A map (`{"Paper": "2026-12-09", …}`) gives a row per entry: `key` (the key as it is), `t` (the key as a time, when it is one) and `v` (its value: a number, or a text as it is) |
 | `statistics:` | one row per period (`period: day`, `week`, `month`, …) inside `span`: energy per day or month; several entities as a map (`{used: sensor.a, solar: sensor.b}`) give a column each |
 | `history:` | the states inside `span`: a row per change, or per period with `resample`; `limit` keeps a long history short |
 | [`state:`](https://github.com/tobiasz/chart-grammar-card#current-states-state) | one row per entity: its state now (`v`, `state`), `last_changed`, `last_updated` and every attribute |
@@ -158,11 +160,11 @@ columns:
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `value` | (required) | a field of the row (`gross`), or `"= expression"` over the row `d`, `hass` and `range` (the window, `{start, end, now}` in ms) |
-| `id` | the field; `column_<n>` for an expression | the name `sort` and `group_by` use; two columns cannot share one |
-| `label` | the field; none for an expression | the column header |
+| `id` | the field; `column_<n>` for an expression | the name `sort` and `group_by` use (a number is fine: `id: 2026`); two columns cannot share one, and it cannot start with `~` |
+| `label` | the id | the column header; `label: ''` for none |
 | `unit` | none | written after numbers ("12.50 €"); see [Number formatting](#number-formatting) |
 | `precision` | at most 2 decimals | exactly this many decimals (0 to 20) |
-| `format` | by the value | `date`, `datetime`, `time`, `month`, a time pattern (`d.MM.yyyy`) or `"= expression"`; see [Dates](#dates) |
+| `format` | by the value | `date`, `datetime`, `time`, `month`, a time pattern (`d.MM.yyyy`) or `"= expression"`; see [Dates](#dates) (numbers take `unit` and `precision`) |
 | `align` | `end` for numbers and dates, `start` for text and in the first column | `start`, `end` or `center` |
 | `strong` | `false` | bold: `true`, or `"= expression"` over `v`, `d`, `hass` for some cells (`"= v > 100"`) |
 | `color` | none | a theme color (`success`, `warning`, `error`, `info`, `primary`, `muted`), a CSS color (`'#e57373'`) or `"= expression"` over `v`, `d`, `hass` giving one (or `null`) |
@@ -174,26 +176,31 @@ columns:
 What a column holds decides how it is written, aligned and sorted:
 
 - **Numbers**: a column with `unit`, `precision` or `aggregate: sum` / `mean` reads every value as a number, numeric
-  text too (`"12.5"`); anything else is an empty cell. Other columns are numbers when every value is one.
+  text too (`"12.5"`); anything else is an empty cell. Other columns are numbers when every value is a number or a
+  number in text (`"21.5"`, `"-3"`, Home Assistant states; not `"007"`, a code that keeps its zeros, nor `"1,5"`).
+  A column with `aggregate: min` or `max` holds numbers unless its values are dates.
 - **Dates**: a column with a date format or a time pattern reads text and numbers as times, as `list:` fields do
-  (ISO 8601, a date `2026-12-05`, a month `2026-11`, epoch seconds or milliseconds), so they sort by time; a text that
-  is no time stays as it is. Without a format, Dates in the row (`t`, `last_changed`) are dates too.
+  (ISO 8601, a date `2026-12-05`, a month `2026-11`, epoch seconds or milliseconds), so they sort by time; a value
+  that is no time is an empty cell. Without a format, a column is dates when most of its values are Dates (`t`,
+  `last_changed`) or texts of a day (`2026-12-05`, ISO 8601); a month text (`2026-11`) stays text there.
 - **Text**: everything else, as it is; `true` and `false` as words, objects as JSON. A `format` expression puts a
   value in words: `format: "= v ? 'paid' : 'due'"`.
-- **Empty**: a missing field, `null`, `""` or `NaN`: an empty cell, sorted last.
+- **Empty**: a missing field, `null`, `""`, `NaN` or an invalid date: an empty cell, sorted last.
 
 Expressions see:
 
 - `value`: the row `d`, `hass` (`hass.states['input_number.limit'].state`) and `range` (`{start, end, now}`);
-- `format`: the value `v`, the row `d` (null in group rows and the footer), `fmt` (numbers and dates in the user's
-  format, as in [Chart Grammar Card](https://github.com/tobiasz/chart-grammar-card#formats-and-fmt)) and `hass`; it
-  runs for empty cells too (`v` undefined);
+- `format`: the value `v`, the row `d` (null in group headings, group rows and the footer), `fmt` (numbers and
+  dates in the user's format, as in [Chart Grammar Card](https://github.com/tobiasz/chart-grammar-card#formats-and-fmt))
+  and `hass`; it runs for values only, so an empty cell stays empty;
 - `strong` and `color`: `v`, `d` and `hass`; an expression decides for rows only, while `strong: true` and a fixed
   color apply to the group rows and the footer too.
 
 When an entity an expression reads by name (`hass.states['input_number.limit']`) changes, the table is drawn again.
-An error while an expression runs is shown in the card (as a badge over the last table, if there is one), naming
-the column.
+An error while an expression runs names its column. A `format`, `strong` or `color` expression that fails leaves "⚠"
+in its cell and the error in the card's badge, and the rest of the table is drawn. A `value` expression that fails
+stops the table, since every row sorts and groups by its values: the card shows the error (as a badge over the last
+table, if there is one).
 
 ## Sorting
 
@@ -230,10 +237,11 @@ group_by:
   any field of a list item) or an expression over the row (`"= d.gross > 100 ? 'large' : 'small'"`). A field that is
   no column groups without being shown.
 - Each group starts with a heading row: a button with the group's value, written as its column writes it (a row
-  field as it is: 2026), the number of its rows with `count`, and the group's aggregates in their columns.
-- `open`: the groups open when the table is first drawn: `all` (default), `first` (the first one in the current
-  order) or `none`. A click on a heading opens or closes its group; those choices stay through refreshes and live
-  updates, until the config changes.
+  field as it is: 2026; "—" for the rows without a value), the number of its rows with `count`, and the group's
+  aggregates in their columns.
+- `open`: the groups open when the table is first drawn: `all` (default), `first` (the first one in the order of
+  `sort`; a header click reorders the groups, it does not open another) or `none`. A click on a heading opens or
+  closes its group; those choices stay through refreshes and live updates, until the config changes.
 - `count: true` writes "12 rows" ("12 wierszy" in Polish). A list gives the noun's forms, as many as the language has
   (one, few, many): `[bill, bills]` in English, `[faktura, faktury, faktur]` in Polish; a single text is written after
   every number.
@@ -252,16 +260,18 @@ columns:
 footer: true              # "Total"; or a label of your own: footer: Last 12 months
 ```
 
-- `aggregate`: `sum` of the numbers (empty cells add nothing; a column without numbers sums to 0), `mean` of the
-  cells with a number, `count` of the rows (a whole number, without the unit), `min` and `max` of numbers, or of
-  dates in a date column.
+- `aggregate`: `sum` of the numbers (empty cells add nothing; with no numbers at all it is empty, as a `mean` is),
+  `mean` of the cells with a number, `count` of the rows, with a value or not (a whole number, without the unit),
+  `min` and `max` of numbers, or of dates in a column of dates.
 - Every group row holds its group's aggregates; the footer holds them over every row shown (after `limit`), those of
   closed groups too.
 - `footer: true` is labelled "Total" in the user's language ("Razem" in Polish); a text is the label; `false` (or no
-  `footer`) leaves it out. A table without rows has no footer.
+  `footer`) leaves it out. A footer needs a column with an `aggregate` (else it is a config error), and a table
+  without rows has none.
 - An aggregate is written as its column writes values: unit, decimals, grouping, a date format.
 - The label of the footer (and of a group heading) spans the first columns up to the first one with an aggregate.
-  The first column always holds the label, so an aggregate there is not shown: put aggregated columns after it.
+  When the first column has one, the label and the aggregate share its cell: the aggregate after the label, at the
+  cell's end when the column's values are (so it lines up with them).
 
 ## Limit
 
@@ -292,7 +302,8 @@ every row, or the recorder has nothing in the span. Until the first data arrives
 columns:
   - {value: gross, label: Amount, unit: €, precision: 2}    # "1,234.50 €", "12.00 €"
   - {value: energy, label: Energy, unit: kWh}               # "308 kWh", "12.5 kWh", "0.25 kWh"
-  - {value: year, label: Year, digit_grouping: never}       # "2026", not "2,026"
+  - {value: customer, label: Customer, digit_grouping: never}   # "1203456": a number of things
+  - {value: year, label: Year}                              # "2026": years and hours are never grouped
 digit_grouping: always                                      # every column without its own
 ```
 
@@ -306,8 +317,9 @@ digit_grouping: always                                      # every column witho
   format does, so not at all with the profile's "none", and in Polish only from five digits ("1234,50", "12 345,50");
   `always` groups from four digits whatever the language and number format ("1 234,50" in Polish too); `never` never
   groups (years, numbers of things).
-- A year is a number too: in English `auto` writes a year column as "2,026", so give it `digit_grouping: never`.
-  Group headings of a row field (`group_by: year`) are written as they are.
+- A column of the field `year` or `hour` is never grouped ("2026"), unless it has a unit, a precision or its own
+  `digit_grouping`; group headings of a row field (`group_by: year`) are written as they are. The number of rows in
+  a group heading (`count`) is grouped as the card's `digit_grouping` says.
 - Numbers use tabular figures, so their digits line up from row to row.
 
 ## Dates
@@ -328,7 +340,7 @@ columns:
 | `datetime` | the date and the time of day: 12/6/2026 2:00 PM |
 | `time` | the time of day as Home Assistant writes it (12 or 24 hours, from the profile): 2:00 PM, 14:00 |
 | `month` | the month's name, with its year only for another year than this one: December, December 2025, grudzień |
-| a time pattern | these tokens, any other text as it is (as in [Chart Grammar Card](https://github.com/tobiasz/chart-grammar-card#formats-and-fmt)) |
+| a time pattern | these tokens, any other text as it is (as in [Chart Grammar Card](https://github.com/tobiasz/chart-grammar-card#formats-and-fmt)); a pattern without any token is a config error |
 | `"= expression"` | over `v`, `d`, `fmt`, `hass` (see [Columns](#columns)) |
 
 | Token | Example | Token | Example |
@@ -339,12 +351,13 @@ columns:
 | `MMM` | Dec, gru | `HH` | 14 |
 | `MM` | 12 | `mm` | 05 |
 
-- Without `format`, a Date at local midnight is written as a date (12/6/2026), any other as a date and a time.
+- Without `format`, a date at the start of its day (local midnight, or the first moment of a day whose midnight
+  daylight saving time skips) is written as a date (12/6/2026), any other as a date and a time.
 - Month and weekday names follow the user's language; next to a day (`d MMMM`) a month takes the form a date writes,
   which differs in some languages.
-- In a `format` expression `v` is the cell's value: a number in a column with `unit` or `precision`, otherwise as the
-  row holds it (a Date for `t`, the text of a list item's date), and the aggregate in group rows and the footer.
-  `fmt.date`, `fmt.time`, `fmt.day` and `fmt.month` take Dates and time texts alike.
+- In a `format` expression `v` is the cell's value as its column reads it: a number in a column of numbers, a Date
+  in a column of dates, otherwise as the row holds it, and the aggregate in group rows and the footer. `fmt.date`,
+  `fmt.time`, `fmt.day` and `fmt.month` take Dates and time texts alike.
 
 ## Narrow cards
 
@@ -375,8 +388,10 @@ columns:
   `"descending"`.
 - A group heading is a `<th scope="rowgroup">` with a button that has `aria-expanded`; its name is the group's value
   and count ("2026 12 bills"). A closed group's rows are not in the table.
-- Keyboard: Tab reaches every sort and group button and Enter or Space presses it; the table is drawn again and the
-  focus stays on that button. The focus ring is the theme's primary color.
+- A column without a `label` is headed by its id, so every sort button has a name (unless you write `label: ''`).
+- Keyboard: Tab reaches every sort and group button and Enter or Space presses it. Whenever the table is drawn again
+  (that press, a live update, a refresh, a new card width), the focus stays on the button that had it. The focus
+  ring is the theme's primary color.
 - The line under a row of a narrow card is a row of its own, its values after their column labels.
 - Colors are not read out: when a color means something (an unpaid bill), say it in words too, e.g. a column with
   `format: "= v ? 'paid' : 'due'"`.
