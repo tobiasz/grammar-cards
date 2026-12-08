@@ -132,8 +132,9 @@ domain and run through the `TransformRunner` port, which the adapter implements.
 ## Tests
 
 `test/` mirrors `src/`: `core/` with `domain/` (datasets and their checks, time, lists, pipeline steps),
-`application/` (through the Home Assistant adapter over a fake websocket) and `adapters/` (formatting, the forecast
-subscription races, every pipeline transform on TanStack); `chart/` with `domain/` (the card
+`application/` (through the Home Assistant adapter over a fake websocket), `adapters/` (formatting, the forecast
+subscription races, every pipeline transform on TanStack) and `ui/` (the DataFeed without a card: a recording view,
+held websocket answers, a fixed clock and timers fired by hand); `chart/` with `domain/` (the card
 config, zoom windows, the table view's grid), `adapters/` (the chart builder on TanStack) and `ui/` (the element in a
 minimal DOM, `test/fixtures/dom.ts`, with a recording chart host: fetches, forecast subscriptions, list rebuilds,
 live history, the table view; with `recorder.scenes` the host lays its definition out and resolves pointers, for
