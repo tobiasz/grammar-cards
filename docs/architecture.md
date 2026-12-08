@@ -73,18 +73,20 @@ layer and the ones below it in `core` (the chart's adapters use core's adapters,
   legend (their rows are left out in `marks.ts`, the color domain keeps them), the sync cursor (`spec.ts`, with a
   default x crosshair); `ChartBuilder.entityOf` names a point's entity for more-info;
   `context.ts` holds what every part reads and the two named loose boundaries (`AnyMark`, `asTanStackOptions`).
-- **ui**: chart's `card.ts` is the element's lifecycle (config, hass updates, one fetch at a time, refresh timer, forecast
-  subscriptions while attached and connected, rebuilds from the kept recorder answers when a forecast arrives or a
-  history, state or list entity, or an entity an expression reads by name (`expressionEntities`), changes, throttled, with live history states appended, chart host, its name and
-  description, the table button and view, the zoom window and hidden series that outlive refreshes);
+- **ui**: core's `data-feed.ts` (`DataFeed`) is the data side of every card's lifecycle: one fetch at a time, the
+  refresh timer, forecast subscriptions while attached and connected, rebuilds from the kept recorder answers when a
+  forecast arrives or a history, state or list entity, or an entity an expression reads by name
+  (`expressionEntities`), changes, throttled, with live history states appended. Chart's `card.ts` is the element
+  around it (config, hass updates, attach and detach, chart host, its name and description, the table button and
+  view, the zoom window and hidden series that outlive refreshes);
   `interactions.ts` wires the chart area's browser events (capture phase, before TanStack's host) to `activation.ts`
   (what a click, a tap or Enter does: more-info, else TanStack's pin) and `gestures.ts` (zoom, pan, brush, pinch,
   double click, keys; DOM-free); `sync.ts` is the page's registry of sync groups (one TanStack cursor controller per
   group while its cards' charts are mounted); `styles.ts`, `theme.ts` and `table-view.ts` are its parts, with
   core's `header.ts` (the header items), `card-styles.ts` (the CSS and header markup every card shares) and
   `error-text.ts` (whatever a promise rejects with, as text). The
-  card composes the layers: it loads datasets with the Home Assistant ports and the TanStack transform runner and
-  hands the rows to `ChartBuilder`.
+  feed composes the layers for the data (the Home Assistant ports, the TanStack transform runner); the card hands
+  its rows to `ChartBuilder`.
 
 ## Dependency rules
 
