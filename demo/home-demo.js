@@ -1,5 +1,6 @@
-// A home dashboard for a screen recording: four cards in one `range` group, the energy chart with the buttons,
-// fed by the fake home of demo/home-hass.js (a year of a made-up house: heat pump, solar panels, an electric car).
+// A home dashboard for a screen recording: four cards in one `range` group, the energy chart with the buttons, and
+// the three charts in one `sync` group (the moment pointed at in one shows in all three). Fed by the fake home of
+// demo/home-hass.js: a year of a made-up house with a heat pump, solar panels and an electric car.
 // The page loads the built cards, so run `npm run build` after changing src/.
 //
 //   npm install && npm run build && python3 -m http.server 8765   →   http://localhost:8765/demo/home.html
@@ -30,6 +31,7 @@ const GRID = {
   span: '24h',
   height: 210,
   range: { group: GROUP, options: OPTIONS },
+  interactions: { sync: GROUP },
   data: {
     grid: {
       statistics: { bought: 'sensor.grid_import_energy', sold: 'sensor.grid_export_energy' },
@@ -95,6 +97,7 @@ const POWER = {
   span: '24h',
   height: 190,
   range: { group: GROUP },
+  interactions: { sync: GROUP },
   header: [
     { entity: 'sensor.solar_power', name: 'solar', unit: 'kW', precision: 2, transform: 'v / 1000' },
     { entity: 'sensor.house_power', name: 'house', unit: 'kW', precision: 2, transform: 'v / 1000' },
@@ -126,6 +129,7 @@ const CLIMATE = {
   span: '24h',
   height: 190,
   range: { group: GROUP },
+  interactions: { sync: GROUP },
   header: [
     { entity: 'sensor.living_room_temperature', name: 'indoor', precision: 1 },
     { entity: 'sensor.outdoor_temperature', name: 'outdoor', precision: 1 },
