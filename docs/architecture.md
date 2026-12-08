@@ -12,7 +12,7 @@ src/
                       pipeline steps, expressions, header items
     application/      the use case "datasets for a window", forecast subscriptions, and the ports they need
     adapters/         Home Assistant (ports over hass), formatting (Intl), pipeline transforms on TanStack
-    ui/               the header and error texts
+    ui/               the header, the card's shared CSS (card, header, states, error view, badge), error texts
   chart/              the chart card; imports itself and core
     index.ts          entry: the custom element, window.customCards, window.chartGrammarCard
     names.ts          every public name (element, CSS prefix, registry, version)
@@ -81,7 +81,8 @@ layer and the ones below it in `core` (the chart's adapters use core's adapters,
   (what a click, a tap or Enter does: more-info, else TanStack's pin) and `gestures.ts` (zoom, pan, brush, pinch,
   double click, keys; DOM-free); `sync.ts` is the page's registry of sync groups (one TanStack cursor controller per
   group while its cards' charts are mounted); `styles.ts`, `theme.ts` and `table-view.ts` are its parts, with
-  core's `header.ts` (the header items) and `error-text.ts` (whatever a promise rejects with, as text). The
+  core's `header.ts` (the header items), `card-styles.ts` (the CSS and header markup every card shares) and
+  `error-text.ts` (whatever a promise rejects with, as text). The
   card composes the layers: it loads datasets with the Home Assistant ports and the TanStack transform runner and
   hands the rows to `ChartBuilder`.
 
