@@ -13,4 +13,4 @@ export const DOCUMENTATION_URL = 'https://github.com/tobiasz/table-grammar-card'
 export const GLOBAL_NAME = 'tableGrammarCard';
 // Theme variables: --<prefix>-card-background, --<prefix>-icon-color, … (see README, "Theming").
 export const CSS_PREFIX = '--table-grammar';
-export const VERSION = '0.2.1';
+export const VERSION = '0.3.0';
