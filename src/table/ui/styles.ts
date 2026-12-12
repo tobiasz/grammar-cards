@@ -25,6 +25,11 @@ export const STYLE = `${cardCss(P)}
   .table .nowrap { white-space: nowrap; overflow-wrap: normal; }
   .table .center { text-align: center; }
   .table .strong { font-weight: 600; }
+  /* A line under every row (a row with a detail line: under that line), but not under the last one: the card's
+     edge or the footer's line ends the table. A theme turns the lines off with a width of 0. */
+  .table tbody tr > * { border-bottom: var(${P}-row-divider-width, 1px) solid
+    var(${P}-row-divider-color, var(${P}-divider-color, var(--divider-color, rgba(0, 0, 0, 0.12)))); }
+  .table tbody tr.with-detail > *, .table tbody:last-of-type tr:last-child > * { border-bottom: 0; }
   /* Headings break between words only: a column is at least as wide as its longest word. */
   .table thead th { overflow-wrap: normal; padding-top: 4px; font-size: 12px; font-weight: 500; line-height: 16px;
     color: var(${P}-header-color, var(--secondary-text-color));

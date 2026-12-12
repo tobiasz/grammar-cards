@@ -463,6 +463,8 @@ colors of `color:` are `--success-color`, `--warning-color`, `--error-color`, `-
 | `table-grammar-icon-background`, `table-grammar-icon-color` | translucent gray, `primary-text-color` (`icon_color` sets the icon's color for one card) |
 | `table-grammar-header-color` | `secondary-text-color`: the column headers |
 | `table-grammar-divider-color` | `divider-color`: the lines under the headers, between groups and above the footer |
+| `table-grammar-row-divider-width` | `1px`: the line under every row but the last; `0` turns these lines off |
+| `table-grammar-row-divider-color` | `table-grammar-divider-color`: that line's color |
 | `table-grammar-detail-color` | `secondary-text-color`: group counts and the line under a row |
 | `table-grammar-range-color`, `-range-border-color` | `primary-text-color`, `divider-color`: the time range buttons |
 | `table-grammar-range-active-background`, `-range-active-color` | `primary-color`, `text-primary-color`: the pressed one |
@@ -474,6 +476,8 @@ frontend:
     my_theme:
       table-grammar-header-color: '#94a3b8'
       table-grammar-divider-color: 'rgba(148, 163, 184, 0.2)'
+      table-grammar-row-divider-color: 'rgba(148, 163, 184, 0.1)' # fainter lines between the rows
+      # table-grammar-row-divider-width: 0                         # or none at all
 ```
 
 ## Languages
