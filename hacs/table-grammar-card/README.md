@@ -22,10 +22,10 @@ tested examples in one file.
 
 ## Installation
 
-**HACS**: search for *Table Grammar Card* in HACS, download it and reload the browser. Or open it in HACS straight
-away:
+**Marketplace (HACS)**: search for *Table Grammar Card* in the Marketplace (HACS on Home Assistant before 2026.11),
+download it and reload the browser. Or open it there straight away:
 
-[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tobiasz&repository=table-grammar-card&category=plugin)
+[![Open Marketplace repository on My Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tobiasz&repository=table-grammar-card&category=plugin)
 
 **Manual**: copy `dist/table-grammar-card.js` to `/config/www/`, then add it under *Settings → Dashboards → ⋮ →
 Resources* as a JavaScript module: `/local/table-grammar-card.js`.

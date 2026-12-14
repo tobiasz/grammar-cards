@@ -28,7 +28,6 @@
         --divider-color: rgba(225, 225, 225, 0.12);
         --primary-color: #009ac7;
         --text-primary-color: #fff;
-        --install-background: #0277bd; /* white text on it: 5:1 */
         --code-background: #161616;
         --bar-background: rgba(17, 17, 17, 0.86);
         color-scheme: dark;
@@ -42,7 +41,6 @@
         --divider-color: rgba(0, 0, 0, 0.12);
         --primary-color: #03a9f4;
         --code-background: #f3f3f3;
-        --install-background: #0277bd;
         --bar-background: rgba(250, 250, 250, 0.86);
         color-scheme: light;
       }
@@ -171,11 +169,27 @@
         text-decoration: none;
         font-weight: 500;
       }
-      /* The my.home-assistant.io links: they ask for your Home Assistant's address once, then open the card in HACS. */
-      .links a.install {
-        border-color: var(--install-background);
-        background: var(--install-background);
-        color: #fff;
+      /* Home Assistant's own "Open Marketplace repository on My" badge for each card, its name above it: the link asks
+         for your Home Assistant's address once, then opens the card in the Marketplace (HACS). */
+      .install {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 24px;
+        margin: 4px 0 16px;
+      }
+      .install a {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--secondary-text-color);
+      }
+      .install img {
+        display: block;
+        height: 40px;
+        max-width: 100%;
       }
       section {
         scroll-margin-top: 110px;
@@ -342,17 +356,29 @@
           drawn in your browser from made-up data. Open a card's YAML, copy it, paste it into a manual card and swap in
           your own entities.
         </p>
-        <div class="links">
+        <div class="install">
           <a
-            class="install"
             href="https://my.home-assistant.io/redirect/hacs_repository/?owner=tobiasz&repository=chart-grammar-card&category=plugin"
-            >Add Chart Grammar Card to Home Assistant</a
           >
+            Chart Grammar Card
+            <img
+              src="https://my.home-assistant.io/badges/hacs_repository.svg"
+              alt="Open Chart Grammar Card in the Marketplace on My Home Assistant"
+              width="354"
+              height="40"
+            />
+          </a>
           <a
-            class="install"
             href="https://my.home-assistant.io/redirect/hacs_repository/?owner=tobiasz&repository=table-grammar-card&category=plugin"
-            >Add Table Grammar Card to Home Assistant</a
           >
+            Table Grammar Card
+            <img
+              src="https://my.home-assistant.io/badges/hacs_repository.svg"
+              alt="Open Table Grammar Card in the Marketplace on My Home Assistant"
+              width="354"
+              height="40"
+            />
+          </a>
         </div>
         <div class="links">
           <a href="https://github.com/tobiasz/chart-grammar-card">chart-grammar-card</a>
