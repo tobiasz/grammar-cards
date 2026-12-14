@@ -28,6 +28,7 @@
         --divider-color: rgba(225, 225, 225, 0.12);
         --primary-color: #009ac7;
         --text-primary-color: #fff;
+        --install-background: #0277bd; /* white text on it: 5:1 */
         --code-background: #161616;
         --bar-background: rgba(17, 17, 17, 0.86);
         color-scheme: dark;
@@ -41,6 +42,7 @@
         --divider-color: rgba(0, 0, 0, 0.12);
         --primary-color: #03a9f4;
         --code-background: #f3f3f3;
+        --install-background: #0277bd;
         --bar-background: rgba(250, 250, 250, 0.86);
         color-scheme: light;
       }
@@ -168,6 +170,12 @@
         border-radius: 18px;
         text-decoration: none;
         font-weight: 500;
+      }
+      /* The my.home-assistant.io links: they ask for your Home Assistant's address once, then open the card in HACS. */
+      .links a.install {
+        border-color: var(--install-background);
+        background: var(--install-background);
+        color: #fff;
       }
       section {
         scroll-margin-top: 110px;
@@ -334,6 +342,18 @@
           drawn in your browser from made-up data. Open a card's YAML, copy it, paste it into a manual card and swap in
           your own entities.
         </p>
+        <div class="links">
+          <a
+            class="install"
+            href="https://my.home-assistant.io/redirect/hacs_repository/?owner=tobiasz&repository=chart-grammar-card&category=plugin"
+            >Add Chart Grammar Card to Home Assistant</a
+          >
+          <a
+            class="install"
+            href="https://my.home-assistant.io/redirect/hacs_repository/?owner=tobiasz&repository=table-grammar-card&category=plugin"
+            >Add Table Grammar Card to Home Assistant</a
+          >
+        </div>
         <div class="links">
           <a href="https://github.com/tobiasz/chart-grammar-card">chart-grammar-card</a>
           <a href="https://github.com/tobiasz/table-grammar-card">table-grammar-card</a>
