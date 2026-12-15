@@ -199,4 +199,27 @@ describe('press on a point', () => {
     assert.deepEqual(activationOf('sensor.a', known, interactions({ tap: 'none' })), { kind: 'pin' });
     assert.deepEqual(activationOf('sensor.a', known, interactions({ tap: 'none', pin: false })), { kind: 'none' });
   });
+
+  it("an action of tap runs with the point's entity, or without one; more-info needs an entity, none pins", () => {
+    const navigate = { action: 'navigate', navigation_path: '/energy' };
+    const moreInfo = { action: 'more-info' };
+    assert.deepEqual(activationOf('sensor.a', known, interactions({ tap: navigate })), {
+      kind: 'action',
+      action: navigate,
+      entity: 'sensor.a',
+    });
+    assert.deepEqual(activationOf(null, known, interactions({ tap: navigate })), {
+      kind: 'action',
+      action: navigate,
+      entity: null,
+    });
+    assert.deepEqual(activationOf('sensor.gone', known, interactions({ tap: moreInfo })), { kind: 'pin' });
+    const own = { action: 'more-info', entity: 'sensor.b' };
+    assert.deepEqual(activationOf(null, known, interactions({ tap: own })), {
+      kind: 'action',
+      action: own,
+      entity: null,
+    });
+    assert.deepEqual(activationOf('sensor.a', known, interactions({ tap: { action: 'none' } })), { kind: 'pin' });
+  });
 });

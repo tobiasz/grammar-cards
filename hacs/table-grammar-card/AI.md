@@ -49,8 +49,11 @@ type: custom:table-grammar-card
 name: Energy bills                  # header title; no name and no icon: no header
 icon: mdi:receipt-text-outline
 icon_color: '#fbbf24'
-header:                             # live values next to the title: entity, attribute, name, unit, precision, transform
+header:                             # values next to the title: entity, attribute, name, unit, precision, transform
   - {entity: sensor.energy_bills, name: last bill, unit: €, precision: 2}
+#  or a dataset value: {data: bills, value: gross, aggregate: sum (last | first | sum | mean | min | max)}, with
+#  vs: another dataset (the change, counted up to now), delta: percent | difference | both, better: lower | higher;
+#  tap_action, hold_action, double_tap_action: Home Assistant actions (an entity item opens more-info on a tap)
 data:                               # datasets by name; each has one source; the table shows one dataset
   bills:
     list: sensor.energy_bills       # a list or a map in an attribute: a row per item, every item (span does not apply)

@@ -5,7 +5,8 @@
 import * as tc from '@tanstack/charts';
 import type { ChartFocusState } from '@tanstack/charts';
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, mock } from 'node:test';
+import { HOLD_MS } from '../../../../src/core/adapters/press.ts';
 import { Element } from '../../../fixtures/dom.ts';
 import { LEGEND_CONTROL, type LegendControl } from '../../../../src/chart/adapters/tanstack/legend.ts';
 import type { CardConfig } from '../../../../src/chart/domain/config.ts';
@@ -24,9 +25,13 @@ const config: CardConfig = {
 };
 const data: Datasets = { a: [...rows('Kitchen', 20), ...rows('Office', 30)], b: rows('Goal', 25) };
 
-function mounted(hidden: ReadonlySet<string> = new Set(), toggled: unknown[] = []) {
+function mounted(hidden: ReadonlySet<string> = new Set(), toggled: unknown[] = [], isolated: unknown[] = []) {
   const b = builder(config, data, RANGE, {
-    view: { hidden, onLegendToggle: (v, visible) => toggled.push([v, visible]) },
+    view: {
+      hidden,
+      onLegendToggle: (v, visible) => toggled.push([v, visible]),
+      onLegendIsolate: (v, domain) => isolated.push([v, [...domain]]),
+    },
   });
   const scene = tc.createChartScene(b.build(), { width: 600, height: 220 });
   const control = scene.controls?.find((c) => (c as { kind?: string }).kind === 'card-legend') as LegendControl;
@@ -72,6 +77,34 @@ describe('legend buttons', () => {
     assert.equal(swatch(buttons()[0] as Element)?.tagName, 'LINE', 'every line a line when one is dashed');
   });
 
+  it('a hold or Shift + click shows the series alone (the card gets it and every series); the hold is no click', () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const toggled: unknown[] = [];
+      const isolated: unknown[] = [];
+      const { buttons } = mounted(new Set(), toggled, isolated);
+      const office = buttons()[1] ?? assert.fail('a button');
+      office.dispatch('pointerdown', { button: 0, clientX: 5, clientY: 5 });
+      mock.timers.tick(HOLD_MS);
+      office.dispatch('pointerup');
+      office.dispatch('click', { detail: 1 });
+      office.dispatch('click', { detail: 1, shiftKey: true });
+      const kitchen = buttons()[0] ?? assert.fail('a button');
+      kitchen.dispatch('pointerdown', { button: 0, clientX: 5, clientY: 5 });
+      kitchen.dispatch('pointermove', { clientX: 40, clientY: 5 });
+      mock.timers.tick(HOLD_MS);
+      kitchen.dispatch('click', { detail: 1 });
+      const domain = ['Kitchen', 'Office', 'dashed'];
+      assert.deepEqual(isolated, [
+        ['Office', domain],
+        ['Office', domain],
+      ]);
+      assert.deepEqual(toggled, [['Kitchen', false]], 'a pointer that moved away is a click, not a hold');
+    } finally {
+      mock.timers.reset();
+    }
+  });
+
   it('toggles its series; a hidden series stays in its place, unpressed, and all hidden is announced', () => {
     const toggled: unknown[] = [];
     const { buttons, root } = mounted(new Set(['Office']), toggled);
@@ -79,8 +112,8 @@ describe('legend buttons', () => {
       buttons().map((b) => b.getAttribute('aria-pressed')),
       ['true', 'false', 'true'],
     );
-    buttons()[1]?.onclick?.();
-    buttons()[0]?.onclick?.();
+    buttons()[1]?.dispatch('click', { detail: 1 });
+    buttons()[0]?.dispatch('click', { detail: 0 });
     assert.deepEqual(toggled, [
       ['Office', true],
       ['Kitchen', false],

@@ -91,8 +91,10 @@ type: custom:table-grammar-card
 name: Energy bills                # header title (no name and no icon = no header)
 icon: mdi:receipt-text-outline
 icon_color: '#fbbf24'
-header:                           # live states above the table, as in Chart Grammar Card
+header:                           # values above the table, as in Chart Grammar Card (see its Header)
   - {entity: sensor.energy_bills, name: last bill, precision: 2}
+  # - {data: bills, value: gross, aggregate: sum, name: total}   # a value of a dataset; vs: the change
+  # tap_action, hold_action, double_tap_action: Home Assistant actions (a tap opens the entity by default)
 data:                             # datasets, as in Chart Grammar Card (see Data)
   bills: {list: sensor.energy_bills, attribute: bills, fields: {t: issued}}
 dataset: bills                    # the dataset the table shows; default the first
@@ -112,8 +114,10 @@ digit_grouping: auto              # see Number formatting
 range: {group: house}             # see Shared time range
 ```
 
-`name`, `icon`, `icon_color`, `header`, `span`, `refresh` and `live` mean what they mean in
-[Chart Grammar Card](https://github.com/tobiasz/chart-grammar-card#card-options). An option without a value (`label:`
+`name`, `icon`, `icon_color`, `span`, `refresh` and `live` mean what they mean in
+[Chart Grammar Card](https://github.com/tobiasz/chart-grammar-card#card-options), and `header` (entity values, dataset
+values with their change against another dataset, actions) what it means in its
+[Header](https://github.com/tobiasz/chart-grammar-card#header-values-above-the-chart). An option without a value (`label:`
 on its own, which YAML reads as null) is an option not set. Unknown options of a column, of `sort` and of `group_by`
 are an error that names them (a typo would otherwise do nothing), as are two columns with one id, a `format` that is
 no time pattern, a `footer` without any column that has an `aggregate`, a dataset without a source and a duration the

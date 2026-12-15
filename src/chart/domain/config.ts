@@ -8,6 +8,7 @@
 //
 // The `data:` option is the shared datasets.ts (with its checks), header items are header.ts.
 
+import { type ActionConfig, actionProblem, isAction } from '../../core/domain/actions.ts';
 import { checkDatasets, datasetExpressions, type DatasetsConfig } from '../../core/domain/datasets.ts';
 import { entitiesReadIn, type Expression } from '../../core/domain/expression.ts';
 import type { HeaderItemConfig } from '../../core/domain/header.ts';
@@ -272,15 +273,18 @@ function checkAccessibility(a: unknown): void {
 
 // --- Interactions ------------------------------------------------------------------------------------------------
 
-/** What activating a point does (a click, a second tap on the shown moment, Enter): Home Assistant's more-info. */
+/**
+ * What activating a point does (a click, a second tap on the shown moment, Enter): Home Assistant's more-info of the
+ * point's entity, nothing, or a Home Assistant action (`{action: navigate, navigation_path: /energy}`).
+ */
 export const TAP_ACTIONS = ['more-info', 'none'] as const;
-export type TapAction = (typeof TAP_ACTIONS)[number];
+export type TapAction = (typeof TAP_ACTIONS)[number] | ActionConfig;
 /** `interactions.zoom`: none, or zoom and pan along the x axis. */
 export const ZOOM_MODES = ['none', 'x'] as const;
 export type ZoomMode = (typeof ZOOM_MODES)[number];
 
 export interface InteractionsConfig {
-  /** Activating a point of a row with an `entity` opens its more-info dialog (default), or nothing does. */
+  /** Activating a point of a row with an `entity` opens its more-info dialog (default), nothing does, or an action. */
   tap?: TapAction;
   /** Activating a point pins its tooltip where `tap` opens nothing (default true). */
   pin?: boolean;
@@ -322,7 +326,7 @@ export function interactionOptions(config: Pick<CardConfig, 'interactions'>): In
         ? String(i.sync)
         : '';
   return {
-    tap: i.tap === 'none' ? 'none' : 'more-info',
+    tap: i.tap === 'none' ? 'none' : isAction(i.tap) ? i.tap : 'more-info',
     pin: i.pin !== false,
     zoom: i.zoom === 'x' || brush,
     brush,
@@ -349,8 +353,13 @@ function checkInteractions(config: CardConfig): void {
   const unknown = unknownOptions(i, INTERACTION_OPTIONS);
   if (unknown.length) throw new Error(`interactions: unknown option ${unknown.map(quote).join(', ')} (${list})`);
   const { tap, pin, zoom, brush, sync } = i as InteractionsConfig;
-  if (tap !== undefined && !(TAP_ACTIONS as readonly unknown[]).includes(tap)) {
-    throw new Error(`interactions.tap: ${TAP_ACTIONS.join(' or ')}, not ${quote(tap)}`);
+  if (isRecord(tap)) {
+    const problem = actionProblem(tap, 'interactions.tap');
+    if (problem) throw new Error(problem);
+  } else if (tap !== undefined && !(TAP_ACTIONS as readonly unknown[]).includes(tap)) {
+    throw new Error(
+      `interactions.tap: ${TAP_ACTIONS.join(', ')} or an action ({action: navigate, navigation_path: /energy}), not ${quote(tap)}`,
+    );
   }
   if (zoom !== undefined && !(ZOOM_MODES as readonly unknown[]).includes(zoom)) {
     throw new Error(`interactions.zoom: ${ZOOM_MODES.join(' or ')}, not ${quote(zoom)}`);

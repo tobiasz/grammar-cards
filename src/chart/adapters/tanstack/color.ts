@@ -165,6 +165,7 @@ export function colorOptions(
         texts: { legend: texts.legend, noSeries: texts.noSeries },
         placement: yaml['placement'] === 'bottom' ? 'bottom' : 'top',
         onToggle: ctx.view.onLegendToggle ?? (() => {}),
+        onIsolate: ctx.view.onLegendIsolate ?? (() => {}),
       });
       if (!k.domain && hidden.size) out.domain = build.domain;
     }

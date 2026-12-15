@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { createFormatter } from '../../src/core/adapters/format.ts';
+import { headerItemProblem, headerValues } from '../../src/core/domain/header.ts';
 import type { ChartBuilder } from '../../src/chart/adapters/tanstack/chart-builder.ts';
 import type { CardConfig } from '../../src/chart/domain/config.ts';
 import { applyRange, parseRange } from '../../src/core/domain/range.ts';
@@ -125,7 +126,13 @@ describe('documented cards', () => {
         );
       }
       for (const h of config.header || []) {
-        assert.ok(hass.states[h.entity ?? ''], `header entity ${h.entity} is not in test/fixtures/fake-hass.js`);
+        assert.equal(headerItemProblem(h, config.data), null, `header item ${JSON.stringify(h)}`);
+        if (h.data === undefined) {
+          assert.ok(hass.states[h.entity ?? ''], `header entity ${h.entity} is not in test/fixtures/fake-hass.js`);
+          continue;
+        }
+        const { value, base } = headerValues(h, data, config.data, NOW);
+        assert.ok(value !== null && (h.vs === undefined || base !== null), `header item of "${h.data}" has no value`);
       }
       const model = builder.table(scene.points);
       assert.ok(model.rows.length > 0, 'an empty table view');

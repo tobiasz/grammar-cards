@@ -1,4 +1,5 @@
-// `legend.toggle`: the categorical legend (`color.legend`) as a row of buttons, one per series, that hide and show it.
+// `legend.toggle`: the categorical legend (`color.legend`) as a row of buttons, one per series, that hide and show it;
+// a hold (or Shift + click) shows that series alone, and again all of them.
 // A TanStack color legend whose host control draws the buttons (as TanStack's interactiveColorLegend does): compact
 // rows that fit a card, the card's theme (styles.ts), each line's dash in its swatch. Hiding is the card's own: the
 // rows of a hidden series are left out of the build (marks.ts), while the color domain keeps every series in its
@@ -17,6 +18,7 @@ import type {
   ChartPoint,
   ChartScene,
 } from '@tanstack/charts';
+import { Press } from '../../../core/adapters/press.ts';
 import type { LineStroke } from './color.ts';
 
 /** What a legend's `control` returns (TanStack exports the type from no entry). */
@@ -55,6 +57,8 @@ export interface ToggleLegendOptions {
   /** Above the chart (default, as TanStack's legends) or below it. */
   placement?: 'top' | 'bottom' | undefined;
   onToggle: (value: ChartKey, visible: boolean) => void;
+  /** A hold: `value` alone, of the series `domain` (or all of them again, when it is shown alone). */
+  onIsolate: (value: ChartKey, domain: readonly ChartKey[]) => void;
 }
 
 /** A legend button. */
@@ -77,6 +81,7 @@ export interface LegendControl extends ChartHostControl {
   readonly hover: boolean;
   readonly texts: ToggleLegendOptions['texts'];
   toggle(value: ChartKey): void;
+  isolate(value: ChartKey): void;
 }
 
 /** Columns and rows of `labels` over `width`: equal columns as wide as the longest name needs. */
@@ -134,6 +139,9 @@ export function toggleLegend(o: ToggleLegendOptions): ChartColorLegend {
         toggle(value) {
           o.onToggle(value, o.hidden.has(valueText(value)));
         },
+        isolate(value) {
+          o.onIsolate(value, c.colors.domain);
+        },
       };
     },
   };
@@ -150,6 +158,8 @@ interface ControlHost {
 
 interface Button {
   element: HTMLButtonElement;
+  /** The series the button stands for now. */
+  value: ChartKey;
   swatch: HTMLElement;
   label: HTMLElement;
   /** The swatch drawn, so an update redraws it only when it changed. */
@@ -248,7 +258,11 @@ function createLegendControl({ container, surface, setStateFocus }: ControlHost)
     const label = doc.createElement('span');
     label.className = 'series-name';
     element.append(swatch, label);
-    const made: Button = { element, swatch, label, drawn: '' };
+    const made: Button = { element, value: key, swatch, label, drawn: '' };
+    new Press(element, { hold: true, doubleTap: false }, (kind, e) => {
+      if (kind === 'hold' || e.shiftKey) control?.isolate(made.value);
+      else control?.toggle(made.value);
+    });
     buttons.set(key, made);
     return made;
   };
@@ -290,7 +304,7 @@ function createLegendControl({ container, surface, setStateFocus }: ControlHost)
           drawSwatch(doc, b.swatch, item);
           b.drawn = look;
         }
-        b.element.onclick = () => control?.toggle(item.value);
+        b.value = item.value;
         const emphasize = next.hover && item.visible;
         b.element.onpointerenter = emphasize
           ? () => {

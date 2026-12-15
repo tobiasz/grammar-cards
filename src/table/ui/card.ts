@@ -30,6 +30,7 @@ import { stubCandidates } from '../../core/domain/stub-entities.ts';
 import { chartWindow } from '../../core/domain/time.ts';
 import { DataFeed } from '../../core/ui/data-feed.ts';
 import { errorText } from '../../core/ui/error-text.ts';
+import { fireAction } from '../../core/ui/actions.ts';
 import { Header } from '../../core/ui/header.ts';
 import { joinRange, type RangeMembership } from '../../core/ui/range.ts';
 import { RangePicker } from '../../core/ui/range-picker.ts';
@@ -53,10 +54,12 @@ const ROW_HEIGHT = 33;
 
 export class TableGrammarCard extends HTMLElement {
   _spec: TableSpec | null = null;
+  /** The config the feed fetches: the spec's, with the range group's selection applied. */
+  _fetched: CardConfig | null = null;
   _hass: Hass | null = null;
   _header: Header | null = null;
   /** Fetches, refreshes and rebuilds the rows: they are drawn by _render, failures shown by _showError. */
-  readonly _feed = new DataFeed({ draw: () => this._render(), failed: (e) => this._showError(e) });
+  readonly _feed = new DataFeed({ draw: () => this._drawRows(), failed: (e) => this._showError(e) });
   /** The table on screen, or null (none yet, or the error view). */
   _model: TableModel | null = null;
   /** The sort the user chose, or null: the config's. */
@@ -102,6 +105,7 @@ export class TableGrammarCard extends HTMLElement {
     const spec = this._spec;
     if (!spec) return;
     const config = applyRange(spec.config, selection);
+    this._fetched = config;
     this._rangeShown = selection;
     this._rangePicker?.show(selection);
     this._feed.configure(config, {
@@ -222,7 +226,10 @@ export class TableGrammarCard extends HTMLElement {
     if (c.icon_color) this.style.setProperty(`${CSS_PREFIX}-icon-color`, c.icon_color);
     else this.style.removeProperty(`${CSS_PREFIX}-icon-color`);
     // Header nodes are made once per config; render only sets their text.
-    this._header = new Header(c.header, this._part('.states'));
+    this._header = new Header(c.header, this._part('.states'), {
+      datasets: c.data,
+      act: (config, kind) => fireAction(this, config, kind),
+    });
     this._rangePicker = new RangePicker(this._part('.range'), this._spec?.range?.options ?? [], (option) =>
       this._rangeGroup?.pick(option),
     );
@@ -230,6 +237,12 @@ export class TableGrammarCard extends HTMLElement {
   }
 
   // Draws the kept rows of the shown dataset (detached too: the table is plain DOM, ready when attached).
+  // New rows: the header's dataset items, then the table (with the config the feed fetched).
+  _drawRows(): void {
+    this._header?.show(this._feed.data, this._fetched?.data, this._feed.window?.now ?? Date.now());
+    this._render();
+  }
+
   _render(): void {
     const spec = this._spec;
     const data = this._feed.data;

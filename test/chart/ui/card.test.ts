@@ -10,7 +10,7 @@ import type { CardConfig } from '../../../src/chart/domain/config.ts';
 import { durationKey, NO_DURATION } from '../../../src/core/domain/time.ts';
 import { rangeGroups, type RangeStorage, setRangeStorage } from '../../../src/core/ui/range.ts';
 import type { ChartGrammarCard } from '../../../src/chart/ui/card.ts';
-import { type Element, focus, runFrames, type ShadowRoot, stats } from '../../fixtures/dom.ts';
+import { dispatched, type Element, focus, runFrames, type ShadowRoot, stats } from '../../fixtures/dom.ts';
 import { createFakeHass } from '../../fixtures/fake-hass.js';
 import { hosts } from '../../fixtures/tc-recorder.ts';
 
@@ -166,7 +166,7 @@ const $ = (c: ChartGrammarCard, selector: string): Element => {
   return node;
 };
 const header = (c: ChartGrammarCard): string[][] =>
-  $(c, '.states').children.map((item) => item.children.map((node) => node.textContent));
+  $(c, '.states').children.map((item) => item.children.filter((node) => !node.hidden).map((node) => node.textContent));
 
 const A: CardConfig = {
   data: { a: { history: 'sensor.living_room_temperature' } },
@@ -470,6 +470,89 @@ describe('card: header', () => {
     assert.equal(c.style.getPropertyValue(`${CSS_PREFIX}-icon-color`), '#fbbf24');
     c.setConfig({ ...A, icon: 'mdi:fire' });
     assert.equal(c.style.getPropertyValue(`${CSS_PREFIX}-icon-color`), '');
+  });
+});
+
+describe('card: header datasets and actions', () => {
+  const HOUR = 36e5;
+  // This week's energy so far, and last week's laid over it (literal rows, as a dataset with `offset` gives them).
+  const now = Date.now();
+  const at = (h: number) => new Date(now - h * HOUR);
+  const ENERGY: CardConfig = {
+    data: {
+      week: {
+        rows: [
+          { t: at(3), v: 4 },
+          { t: at(2), v: 3 },
+          { t: at(1), v: 2 },
+        ],
+      },
+      last_week: {
+        rows: [
+          { t: at(3), v: 5 },
+          { t: at(2), v: 5 },
+          { t: at(1), v: 5 },
+          { t: at(-2), v: 9 },
+        ],
+      },
+    },
+    marks: [{ lineY: { data: 'week', x: 't', y: 'v' } }],
+  };
+
+  it('a dataset item: its rows reduced, the change against vs up to now, colored by better', async () => {
+    const hass = makeHass({ states: STATES });
+    const c = card(
+      {
+        ...ENERGY,
+        header: [
+          { data: 'week', aggregate: 'sum', vs: 'last_week', better: 'lower', unit: 'kWh', name: 'this week' },
+          { data: 'week', aggregate: 'sum', vs: 'last_week', delta: 'both', better: 'higher', unit: 'kWh' },
+          { data: 'week', aggregate: 'max', precision: 0 },
+        ],
+      },
+      { hass },
+    );
+    await settled(c);
+    assert.deepEqual(header(c), [
+      ['9', 'kWh', '▼ −40%', 'this week'],
+      ['9', 'kWh', '▼ −6 kWh (−40%)', 'week'],
+      ['4', '', 'week'],
+    ]);
+    const deltas = $(c, '.states').children.map((item) => item.children[2]?.className);
+    assert.deepEqual(deltas, ['delta good', 'delta bad', 'delta']);
+  });
+
+  it('an entity item is a button that hands its tap to Home Assistant; its hold only when it has one', async () => {
+    const hold = { action: 'navigate', navigation_path: '/energy' };
+    const c = card(
+      {
+        ...ENERGY,
+        header: [
+          { entity: 'sensor.t', hold_action: hold },
+          { entity: 'sensor.t', tap_action: { action: 'none' } },
+          { data: 'week' },
+        ],
+      },
+      { hass: makeHass({ states: STATES }) },
+    );
+    await settled(c);
+    const [item, quiet, rows] = $(c, '.states').children;
+    assert.equal(item?.getAttribute('role'), 'button');
+    assert.equal(item?.getAttribute('tabindex'), '0');
+    assert.equal(quiet?.getAttribute('role'), null, 'a tap that does nothing and no other action: no button');
+    assert.equal(rows?.getAttribute('role'), null, 'literal rows have no entity to open');
+    dispatched.length = 0;
+    item?.dispatch('click', { detail: 1 });
+    item?.dispatch('keydown', { key: 'Enter', preventDefault() {} });
+    const actions = dispatched.filter((e) => e.type === 'hass-action');
+    assert.deepEqual(
+      actions.map((e) => e.detail),
+      [
+        { config: { entity: 'sensor.t', hold_action: hold }, action: 'tap' },
+        { config: { entity: 'sensor.t', hold_action: hold }, action: 'tap' },
+      ],
+    );
+    assert.ok(actions.every((e) => e.bubbles && e.composed));
   });
 });
 

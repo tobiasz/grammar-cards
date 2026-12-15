@@ -50,6 +50,8 @@ export interface ChartView {
   readonly hidden?: ReadonlySet<string>;
   /** A legend item was pressed: its series is to be shown (`visible`) or hidden. */
   readonly onLegendToggle?: (value: ChartKey, visible: boolean) => void;
+  /** A held legend button: its series alone, or all of them again. */
+  readonly onLegendIsolate?: (value: ChartKey, domain: readonly ChartKey[]) => void;
   /** The cursor of the card's sync group (`interactions.sync`). */
   readonly cursor?: ChartCursorBinding | null;
 }

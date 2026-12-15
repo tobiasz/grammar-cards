@@ -50,6 +50,7 @@ import { CARD_TAG, CSS_PREFIX } from '../names.ts';
 import { DataFeed } from '../../core/ui/data-feed.ts';
 import { errorText } from '../../core/ui/error-text.ts';
 import type { ZoomFrame } from './gestures.ts';
+import { fireAction } from '../../core/ui/actions.ts';
 import { Header } from '../../core/ui/header.ts';
 import { joinRange, type RangeMembership } from '../../core/ui/range.ts';
 import { RangePicker } from '../../core/ui/range-picker.ts';
@@ -81,7 +82,7 @@ export class ChartGrammarCard extends HTMLElement {
   _hass: Hass | null = null;
   _header: Header | null = null;
   /** Fetches, refreshes and rebuilds the rows: they are drawn by _render, failures shown by _showError. */
-  readonly _feed = new DataFeed({ draw: () => this._render(), failed: (e) => this._showError(e) });
+  readonly _feed = new DataFeed({ draw: () => this._drawRows(), failed: (e) => this._showError(e) });
   _host: ChartHost | null = null;
   /** The build of the chart on screen: the table view reads its series. */
   _builder: ChartBuilder | null = null;
@@ -260,7 +261,10 @@ export class ChartGrammarCard extends HTMLElement {
     if (c.icon_color) this.style.setProperty(`${CSS_PREFIX}-icon-color`, c.icon_color);
     else this.style.removeProperty(`${CSS_PREFIX}-icon-color`);
     // Header nodes are made once per config; render only sets their text.
-    this._header = new Header(c.header, this._part('.states'));
+    this._header = new Header(c.header, this._part('.states'), {
+      datasets: c.data,
+      act: (config, kind) => fireAction(this, config, kind),
+    });
     this._rangePicker = new RangePicker(this._part('.range'), this._rangeSpec?.options ?? [], (option) =>
       this._rangeGroup?.pick(option),
     );
@@ -324,6 +328,12 @@ export class ChartGrammarCard extends HTMLElement {
 
   // Draws the kept rows; a detached card only keeps them (mounting would register document listeners).
   // `zoomed`: a zoom redraw, which keeps the description of the last full draw.
+  // New rows: the header's dataset items, then the chart (with the config the feed fetched).
+  _drawRows(): void {
+    this._header?.show(this._feed.data, this._config?.data, this._feed.window?.now ?? Date.now());
+    this._render();
+  }
+
   _render(zoomed = false): void {
     const c = this._config;
     if (!this._attached || !this._data || !this._range || !c || !this.shadowRoot) return;
@@ -336,6 +346,7 @@ export class ChartGrammarCard extends HTMLElement {
         ...(interactions.zoom && this._zoomAdopted ? { zoom: this._zoom } : {}),
         hidden: this._hidden,
         onLegendToggle: (value, visible) => this._toggleSeries(value, visible),
+        onLegendIsolate: (value, domain) => this._isolateSeries(value, domain),
         cursor: this._sync ? syncBinding(this._cursorHost, this._sync.controller, interactions.pin) : null,
       };
       const builder = new ChartBuilder({
@@ -472,6 +483,15 @@ export class ChartGrammarCard extends HTMLElement {
     this._render();
   }
 
+  // `value` alone; when it already is, every series again.
+  _isolateSeries(value: ChartKey, domain: readonly ChartKey[]): void {
+    const keys = domain.map(String);
+    const shown = String(value);
+    const alone = keys.every((k) => (k === shown) !== this._hidden.has(k));
+    this._hidden = new Set(alone ? [] : keys.filter((k) => k !== shown));
+    this._render();
+  }
+
   // Home Assistant's more-info dialog, as its own cards open it.
   _moreInfo(entityId: string): void {
     this.dispatchEvent(new CustomEvent('hass-more-info', { bubbles: true, composed: true, detail: { entityId } }));
@@ -488,6 +508,7 @@ export class ChartGrammarCard extends HTMLElement {
       entityOf: (point) => this._builder?.entityOf(point) ?? null,
       known: (entity) => ownValue(this._hass?.states, entity) !== undefined,
       moreInfo: (entity) => this._moreInfo(entity),
+      action: (action, entity) => fireAction(this, { ...(entity ? { entity } : {}), tap_action: action }, 'tap'),
     };
   }
 

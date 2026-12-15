@@ -31,8 +31,16 @@ export function cardCss(p: string): string {
   .state b { font-size: 28px; font-weight: 500; letter-spacing: -0.01em; color: var(--primary-text-color); }
   .state i { font-style: normal; font-size: 16px; margin-left: 3px; color: var(--primary-text-color); opacity: .85; }
   .state i.tight { margin-left: 0; }
-  .state span { display: block; font-size: 12px; color: var(--secondary-text-color); }
-  .state.failed span { color: var(--error-color, #db4437); }
+  .state > span { display: block; font-size: 12px; color: var(--secondary-text-color); }
+  .state.failed > span { color: var(--error-color, #db4437); }
+  /* The change against vs (header.ts): neutral, or by better the theme's success and error colors. */
+  .state small { font-size: 13px; font-weight: 500; margin-left: 8px; white-space: nowrap; color: var(--secondary-text-color); }
+  .state small[hidden] { display: none; }
+  .state small.good { color: var(--success-color, #43a047); }
+  .state small.bad { color: var(--error-color, #db4437); }
+  /* An item with actions (an entity's more-info by default) is a button. */
+  .state[data-action] { cursor: pointer; border-radius: 8px; -webkit-tap-highlight-color: transparent; }
+  .state[data-action]:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 4px; }
   .error { padding: 16px; color: var(--error-color, #db4437); white-space: pre-wrap; font-size: 13px; }
   .badge { min-width: 0; padding: 1px 8px; border-radius: 10px;
     font-size: 11px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

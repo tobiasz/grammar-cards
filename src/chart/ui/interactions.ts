@@ -12,9 +12,10 @@
 // Listeners live as long as the chart host: the card makes one per mount and destroys it with the host.
 
 import type { ChartCursorController, ChartHost, ChartPoint } from '@tanstack/charts';
+import type { ActionConfig } from '../../core/domain/actions.ts';
 import type { Interactions } from '../domain/config.ts';
 import { isFullWindow, type ZoomWindow } from '../domain/zoom.ts';
-import { activationOf, pressIntent } from './activation.ts';
+import { activationOf, type Opening, opens, pressIntent } from './activation.ts';
 import { type GesturePointer, type PointerKind, type ZoomFrame, ZoomGestures } from './gestures.ts';
 
 /** What the interactions need of the card. */
@@ -32,6 +33,8 @@ export interface InteractionsCard {
   /** True for an entity Home Assistant knows. */
   known(entity: string): boolean;
   moreInfo(entity: string): void;
+  /** Hands an action to Home Assistant, with the point's entity (null: none). */
+  action(action: ActionConfig, entity: string | null): void;
 }
 
 /** While zoomed, a click waits this long (ms) for a second click: a double click resets the zoom. */
@@ -223,11 +226,11 @@ export class ChartInteractions {
       return;
     }
     const act = activationOf(this.#card.entityOf(r.point), (entity) => this.#card.known(entity), this.#card.options);
-    if (act.kind !== 'more-info') return;
+    if (!opens(act)) return;
     e.stopPropagation();
     const open = (): void => {
       this.#release();
-      this.#card.moreInfo(act.entity);
+      this.#open(act);
     };
     if (this.#pressKind === 'mouse' && this.#zoomed()) {
       this.#pending = setTimeout(() => {
@@ -264,11 +267,16 @@ export class ChartInteractions {
     if ((e.key !== 'Enter' && e.key !== ' ') || !point) return;
     const act = activationOf(this.#card.entityOf(point), (entity) => this.#card.known(entity), this.#card.options);
     // Pinning is TanStack's (Enter toggles its sticky tooltip).
-    if (act.kind !== 'more-info') return;
+    if (!opens(act)) return;
     e.preventDefault();
     e.stopPropagation();
     this.#release();
-    this.#card.moreInfo(act.entity);
+    this.#open(act);
+  }
+
+  #open(act: Opening): void {
+    if (act.kind === 'more-info') this.#card.moreInfo(act.entity);
+    else this.#card.action(act.action, act.entity);
   }
 
   // A press outside the card hides a tooltip a tap showed (TanStack keeps controlled focus).

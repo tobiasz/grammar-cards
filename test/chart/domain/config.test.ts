@@ -249,7 +249,17 @@ describe('interactions', () => {
       () => config({ zoom: 'x', pan: true }),
       /^Error: interactions: unknown option "pan" \(tap, pin, zoom, brush, sync\)$/,
     );
-    assert.throws(() => config({ tap: 'toggle' }), /^Error: interactions.tap: more-info or none, not "toggle"$/);
+    assert.throws(
+      () => config({ tap: 'toggle' }),
+      /^Error: interactions.tap: more-info, none or an action \(\{action: navigate, navigation_path: \/energy\}\), not "toggle"$/,
+    );
+    assert.throws(() => config({ tap: {} }), /^Error: interactions.tap: an action such as \{action: navigate/);
+    assert.throws(
+      () => config({ tap: { action: 'fly' } }),
+      /^Error: interactions.tap: the action is one of more-info, /,
+    );
+    const navigate = { action: 'navigate', navigation_path: '/energy' };
+    assert.deepEqual(interactionOptions(config({ tap: navigate })).tap, navigate);
     assert.throws(() => config({ zoom: true }), /^Error: interactions.zoom: none or x, not true$/);
     assert.throws(() => config({ pin: 'yes' }), /^Error: interactions.pin: true or false$/);
     assert.throws(() => config({ brush: 1 }), /^Error: interactions.brush: true or false$/);
