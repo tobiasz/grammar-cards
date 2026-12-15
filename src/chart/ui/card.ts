@@ -46,7 +46,7 @@ import { stubCandidates } from '../../core/domain/stub-entities.ts';
 import { type ChartWindow, chartWindow } from '../../core/domain/time.ts';
 import { chartStub } from '../domain/stub.ts';
 import { followWindow, sameWindow, zoomedWindow, type ZoomWindow } from '../domain/zoom.ts';
-import { CARD_TAG, CSS_PREFIX } from '../names.ts';
+import { CARD_TAG, CSS_PREFIX, EDITOR_TAG } from '../names.ts';
 import { DataFeed } from '../../core/ui/data-feed.ts';
 import { errorText } from '../../core/ui/error-text.ts';
 import type { ZoomFrame } from './gestures.ts';
@@ -112,6 +112,12 @@ export class ChartGrammarCard extends HTMLElement {
   static getStubConfig(hass?: Hass, entities?: unknown, entitiesFallback?: unknown): CardConfig {
     const states = hass?.states ?? {};
     return chartStub(states, stubCandidates(states, entities, entitiesFallback));
+  }
+
+  // Home Assistant's card dialog shows this form; it throws for a config it cannot show, and the dialog keeps the code
+  // editor (ui/editor.ts).
+  static getConfigElement(): HTMLElement {
+    return document.createElement(EDITOR_TAG);
   }
 
   setConfig(raw: unknown): void {

@@ -5,6 +5,8 @@
 declare const CARD_TAG_OVERRIDE: string | undefined;
 
 export const CARD_TAG: string = typeof CARD_TAG_OVERRIDE !== 'undefined' ? CARD_TAG_OVERRIDE : 'chart-grammar-card';
+/** The visual editor's element (ui/editor.ts), which Home Assistant's card dialog shows. */
+export const EDITOR_TAG = `${CARD_TAG}-editor`;
 export const CARD_TITLE = 'Chart Grammar Card';
 export const CARD_DESCRIPTION =
   'Layered charts from Home Assistant history, statistics, lists and forecasts, built on TanStack Charts';

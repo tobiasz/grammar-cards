@@ -1,11 +1,20 @@
-// Entry of the bundle: the window.chartGrammarCard registry (TanStack, the helpers, custom marks), the custom element
-// and its entry in Home Assistant's card picker. Loading the file twice (two dashboards, a dev build) keeps the
-// first element and the marks already registered.
+// Entry of the bundle: the window.chartGrammarCard registry (TanStack, the helpers, custom marks), the custom element,
+// its visual editor and its entry in Home Assistant's card picker. Loading the file twice (two dashboards, a dev
+// build) keeps the first elements and the marks already registered.
 
 import * as tc from '@tanstack/charts';
 import { HELPERS } from './adapters/tanstack/helpers.ts';
-import { CARD_DESCRIPTION, CARD_TAG, CARD_TITLE, DOCUMENTATION_URL, GLOBAL_NAME, VERSION } from './names.ts';
+import {
+  CARD_DESCRIPTION,
+  CARD_TAG,
+  CARD_TITLE,
+  DOCUMENTATION_URL,
+  EDITOR_TAG,
+  GLOBAL_NAME,
+  VERSION,
+} from './names.ts';
 import { ChartGrammarCard } from './ui/card.ts';
+import { ChartGrammarCardEditor } from './ui/editor.ts';
 
 /** window.chartGrammarCard: what other modules use to register marks or build their own charts. */
 interface Registry {
@@ -35,6 +44,7 @@ registry.version = VERSION;
 ChartGrammarCard.customMarks = () => registry.marks ?? {};
 
 if (!customElements.get(CARD_TAG)) customElements.define(CARD_TAG, ChartGrammarCard);
+if (!customElements.get(EDITOR_TAG)) customElements.define(EDITOR_TAG, ChartGrammarCardEditor);
 page.customCards = page.customCards || [];
 if (!page.customCards.some((k) => k.type === CARD_TAG)) {
   page.customCards.push({
