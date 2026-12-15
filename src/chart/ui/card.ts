@@ -42,7 +42,9 @@ import {
 import { ownValue } from '../../core/domain/objects.ts';
 import { applyRange, parseRange, type RangeOption, type RangeSpec, sameRange } from '../../core/domain/range.ts';
 import type { Datasets } from '../../core/domain/rows.ts';
+import { stubCandidates } from '../../core/domain/stub-entities.ts';
 import { type ChartWindow, chartWindow } from '../../core/domain/time.ts';
+import { chartStub } from '../domain/stub.ts';
 import { followWindow, sameWindow, zoomedWindow, type ZoomWindow } from '../domain/zoom.ts';
 import { CARD_TAG, CSS_PREFIX } from '../names.ts';
 import { DataFeed } from '../../core/ui/data-feed.ts';
@@ -105,12 +107,10 @@ export class ChartGrammarCard extends HTMLElement {
   /** The sync cursor's host extension: one per card, as TanStack requires (cursor.ts). */
   readonly _cursorHost = stepCursorHost(() => this._zoom);
 
-  static getStubConfig(): CardConfig {
-    return {
-      name: 'Temperature',
-      data: { temp: { history: 'sensor.temperature', resample: '15min' } },
-      marks: [{ lineY: { data: 'temp', x: 't', y: 'v', curve: 'smooth' } }],
-    };
+  // The card picker passes hass and the dashboard's entities (those not on it yet first): the stub draws one of them.
+  static getStubConfig(hass?: Hass, entities?: unknown, entitiesFallback?: unknown): CardConfig {
+    const states = hass?.states ?? {};
+    return chartStub(states, stubCandidates(states, entities, entitiesFallback));
   }
 
   setConfig(raw: unknown): void {

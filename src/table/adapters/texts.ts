@@ -3,6 +3,8 @@
 // lacks it. A language without a record reads English (`textsFor`). Counts take the plural form Intl.PluralRules
 // picks for the language ("1 wiersz", "3 wiersze", "5 wierszy").
 
+import type { StubLabels } from '../domain/stub.ts';
+
 export interface Texts {
   /** The footer's label for `footer: true`. */
   total: string;
@@ -12,6 +14,8 @@ export interface Texts {
   rows: readonly string[];
   /** The accessible name of the time range buttons (`range.options`). */
   timeRange: string;
+  /** Column labels of the card picker's stub (domain/stub.ts). */
+  stub: StubLabels;
 }
 
 const en: Texts = {
@@ -19,6 +23,7 @@ const en: Texts = {
   empty: 'No data',
   rows: ['row', 'rows'],
   timeRange: 'Time range',
+  stub: { day: 'Day', energy: 'Energy', low: 'Low', high: 'High', rain: 'Rain' },
 };
 
 const pl: Texts = {
@@ -26,6 +31,7 @@ const pl: Texts = {
   empty: 'Brak danych',
   rows: ['wiersz', 'wiersze', 'wierszy'],
   timeRange: 'Zakres czasu',
+  stub: { day: 'Dzień', energy: 'Energia', low: 'Min.', high: 'Maks.', rain: 'Opady' },
 };
 
 const TEXTS: Readonly<Record<string, Texts>> = { en, pl };

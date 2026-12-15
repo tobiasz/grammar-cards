@@ -26,6 +26,7 @@
 import { createFormatter } from '../../core/adapters/format.ts';
 import type { Hass } from '../../core/adapters/home-assistant.ts';
 import { applyRange, type RangeOption, sameRange } from '../../core/domain/range.ts';
+import { stubCandidates } from '../../core/domain/stub-entities.ts';
 import { chartWindow } from '../../core/domain/time.ts';
 import { DataFeed } from '../../core/ui/data-feed.ts';
 import { errorText } from '../../core/ui/error-text.ts';
@@ -35,6 +36,7 @@ import { RangePicker } from '../../core/ui/range-picker.ts';
 import { nextSort, type ModelColumn, type ModelGroup, type TableModel, tableModel } from '../adapters/table-model.ts';
 import { textsFor } from '../adapters/texts.ts';
 import { hiddenColumns } from '../domain/cells.ts';
+import { tableStub } from '../domain/stub.ts';
 import {
   type CardConfig,
   expressionEntities,
@@ -75,18 +77,11 @@ export class TableGrammarCard extends HTMLElement {
   /** The group's selection the feed fetches for; null: the card's own span. */
   _rangeShown: RangeOption | null = null;
 
-  static getStubConfig(): CardConfig {
-    return {
-      name: 'Energy bills',
-      data: { bills: { list: 'sensor.energy_bills', attribute: 'bills', fields: { t: 'issued' } } },
-      columns: [
-        { value: 't', label: 'Issued', format: 'date' },
-        { value: 'energy', label: 'Energy', unit: 'kWh', precision: 0, aggregate: 'sum' },
-        { value: 'gross', label: 'Amount', unit: '€', precision: 2, aggregate: 'sum', strong: true },
-      ],
-      sort: { by: 't', order: 'desc' },
-      limit: 12,
-    };
+  // The card picker passes hass and the dashboard's entities (those not on it yet first): the stub reads one of them.
+  static getStubConfig(hass?: Hass, entities?: unknown, entitiesFallback?: unknown): CardConfig {
+    const states = hass?.states ?? {};
+    const labels = textsFor(hass?.locale?.language).stub;
+    return tableStub(states, stubCandidates(states, entities, entitiesFallback), labels);
   }
 
   setConfig(raw: unknown): void {

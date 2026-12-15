@@ -30,6 +30,9 @@ download it and reload the browser. Or open it there straight away:
 **Manual**: copy `dist/table-grammar-card.js` to `/config/www/`, then add it under *Settings → Dashboards → ⋮ →
 Resources* as a JavaScript module: `/local/table-grammar-card.js`.
 
+Then add it to a dashboard from the card picker (*Add card*, search for *Table Grammar*): the preview lists the last
+7 days of one of your energy meters (or the daily weather forecast), as a starting point to edit in YAML.
+
 The card is configured in YAML (there is no visual editor yet).
 
 ## Quick start

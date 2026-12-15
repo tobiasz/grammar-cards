@@ -92,6 +92,22 @@ describe('table card', () => {
     assert.doesNotThrow(() => new Card().setConfig(Card.getStubConfig()));
   });
 
+  it("the card picker's stub draws the home's own energy meter: its last 7 days and their total, in Polish", async () => {
+    const hass = createFakeHass({ now: NOW, language: 'pl' }) as unknown as Hass;
+    const card = await drawn(Card.getStubConfig(hass, ['light.hall'], []), hass);
+    assert.equal(card._spec?.config.name, 'House energy');
+    const head = all(box(card), 'th').filter((th) => th.getAttribute('scope') === 'col');
+    assert.deepEqual(
+      head.map((th) => th.textContent.trim()),
+      ['Dzień', 'Energia'],
+    );
+    const days = rows(card);
+    assert.equal(days.length, 7);
+    assert.match(days[0]?.[0] ?? '', /6\.12\.2026/);
+    assert.match(days[0]?.[1] ?? '', /^\d+,\d\s?kWh$/);
+    assert.equal(rows(card, 'tfoot').length, 1);
+  });
+
   it('draws a list attribute as a table: groups by year, newest first, the footer, all in Polish', async () => {
     const card = await drawn(BILLS);
     const table = all(box(card), 'table')[0] ?? assert.fail('no table');
