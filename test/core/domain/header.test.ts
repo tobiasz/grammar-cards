@@ -85,4 +85,31 @@ describe('header items', () => {
     assert.deepEqual(headerChange(-3, -4), { difference: 1, percent: 25 });
     assert.deepEqual(headerChange(2, 0), { difference: 2, percent: null });
   });
+
+  it('compares up to the end of its own rows: statistics have no row for the hour in progress', () => {
+    const datasets: DatasetsConfig = {
+      today: { statistics: 'sensor.house_energy', period: 'hour', stat: 'change' },
+      yesterday: { statistics: 'sensor.house_energy', period: 'hour', stat: 'change', offset: '-1d' },
+    };
+    const hour = (h: number): Date => new Date(2026, 11, 15, h);
+    const now = new Date(2026, 11, 15, 21, 20).getTime();
+    const today = Array.from({ length: 21 }, (_, h) => ({ t: hour(h), v: 2 })); // 0:00 to 20:00, none for 21:00 yet
+    const yesterday = Array.from({ length: 24 }, (_, h) => ({ t: hour(h), v: 3 })); // laid over today
+    const { value, base } = headerValues(
+      { data: 'today', aggregate: 'sum', vs: 'yesterday' },
+      { today, yesterday },
+      datasets,
+      now,
+    );
+    assert.equal(value, 42);
+    assert.equal(base, 63, 'up to 21:00, where the rows of today end, nothing of the 21:00 hour');
+    const live = [...today, { t: hour(21), v: 0.5 }]; // a resampled bucket in progress does cover now
+    assert.ok(
+      Math.abs(
+        (headerValues({ data: 'today', aggregate: 'sum', vs: 'yesterday' }, { today: live, yesterday }, datasets, now)
+          .base ?? 0) -
+          (63 + 3 / 3),
+      ) < 1e-9,
+    );
+  });
 });

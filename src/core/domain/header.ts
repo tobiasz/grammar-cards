@@ -170,10 +170,33 @@ export function headerValues(
 ): { value: number | null; base: number | null } {
   const field = item.value ?? 'v';
   const aggregate = item.aggregate ?? 'last';
-  const value = item.data === undefined ? null : reduceRows(ownValue(data, item.data) ?? [], field, aggregate);
+  const rows = item.data === undefined ? [] : (ownValue(data, item.data) ?? []);
+  const value = item.data === undefined ? null : reduceRows(rows, field, aggregate);
   if (item.vs === undefined) return { value, base: null };
-  const until = { now, step: rowStep(datasets, item.vs) };
+  const step = item.data === undefined ? null : rowStep(datasets, item.data);
+  const until = { now: Math.min(now, coveredUntil(rows, field, step) ?? now), step: rowStep(datasets, item.vs) };
   return { value, base: reduceRows(ownValue(data, item.vs) ?? [], field, aggregate, until) };
+}
+
+/**
+ * The end of the last row with a number in `field`, `step` after it (null without a step or rows). Hourly statistics
+ * have no row for the hour in progress: at 21:20 today's rows end at 21:00, and yesterday is compared up to 21:00,
+ * not 21:20 with a third of its 21:00 hour.
+ */
+function coveredUntil(
+  rows: readonly Row[],
+  field: string,
+  step: Parameters<typeof addCalendar>[1] | null,
+): number | null {
+  if (!step) return null;
+  let last: number | null = null;
+  for (const row of rows) {
+    const v = row[field];
+    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+    const t = timeOf(row);
+    if (Number.isFinite(t) && (last === null || t > last)) last = t;
+  }
+  return last === null ? null : addCalendar(last, step);
 }
 
 /** The change of `value` against `base`: the difference, and in percent of the base (null for a base of 0). */
