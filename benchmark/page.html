@@ -25,6 +25,50 @@
       }
     </style>
     <script>
+      // What a card leaves behind after it is removed (longrun.mjs): open subscriptions, running intervals, and weak
+      // references to every card mounted, to see which ones garbage collection can take.
+      window.benchSubs = new Set();
+      window.benchIntervals = new Set();
+      window.benchRefs = [];
+      const setIntervalNative = window.setInterval.bind(window);
+      const clearIntervalNative = window.clearInterval.bind(window);
+      window.setInterval = (...args) => {
+        const id = setIntervalNative(...args);
+        benchIntervals.add(id);
+        return id;
+      };
+      window.clearInterval = (id) => {
+        benchIntervals.delete(id);
+        clearIntervalNative(id);
+      };
+      // Pending timeouts of a second or more (a card's own refresh timers, not the page's short waits).
+      window.benchTimeouts = new Set();
+      const setTimeoutNative = window.setTimeout.bind(window);
+      const clearTimeoutNative = window.clearTimeout.bind(window);
+      window.setTimeout = (callback, delay, ...rest) => {
+        const id = setTimeoutNative(
+          (...a) => {
+            benchTimeouts.delete(id);
+            if (typeof callback === 'function') callback(...a);
+          },
+          delay,
+          ...rest,
+        );
+        if (Number(delay) >= 1000) benchTimeouts.add(id);
+        return id;
+      };
+      window.clearTimeout = (id) => {
+        benchTimeouts.delete(id);
+        clearTimeoutNative(id);
+      };
+      const subscribe = (type) => {
+        const sub = { type };
+        benchSubs.add(sub);
+        return async () => {
+          benchSubs.delete(sub);
+        };
+      };
+
       customElements.define(
         'ha-card',
         class extends HTMLElement {
@@ -41,11 +85,21 @@
       // values for every card. They sit in the attribute `data` as [{t: ISO time, v}] (list datasets, ApexCharts'
       // data_generator) and come back as history: from history/history_during_period in its compressed format
       // (Chart Grammar Card) and from the REST history/period with minimal_response (mini-graph-card).
+      // nextHass(hass) is the next state of the house: every sensor gets a new value now, as a new hass object (as
+      // Home Assistant makes one for every change), and the recorder answers with it from then on.
       window.makeHass = (series, points) => {
         const now = Date.now();
         const start = now - 23 * 3600e3;
         const step = (23 * 3600e3) / points;
         const states = {};
+        const store = { states };
+        // The points of an entity between two times (ms; open ends when not given).
+        const between = (id, from, to) =>
+          (store.states[id]?.attributes.data ?? []).filter((p) => {
+            const t = Date.parse(p.t);
+            return (from === undefined || t >= from) && (to === undefined || t <= to);
+          });
+        const ms = (iso) => (iso ? Date.parse(iso) : undefined);
         for (let s = 0; s < series; s++) {
           const data = Array.from({ length: points }, (_, i) => ({
             t: new Date(start + i * step).toISOString(),
@@ -62,7 +116,7 @@
             context: { id: 'bench' },
           };
         }
-        return {
+        const hass = {
           states,
           entities: {},
           devices: {},
@@ -82,19 +136,22 @@
             if (m.type !== 'history/history_during_period') return [];
             const out = {};
             for (const id of m.entity_ids ?? [])
-              out[id] = (states[id]?.attributes.data ?? []).map((p) => ({
+              out[id] = between(id, ms(m.start_time), ms(m.end_time)).map((p) => ({
                 s: String(p.v),
                 lu: Date.parse(p.t) / 1000,
               }));
             return out;
           },
-          // GET history/period/<start>?filter_entity_id=a,b&…: one list per entity, the first state whole, the
-          // others {state, last_changed} (minimal_response).
+          // GET history/period/<start>?filter_entity_id=a,b&end_time=…: one list per entity, the first state
+          // whole, the others {state, last_changed} (minimal_response).
           async callApi(method, path) {
             if (method !== 'GET' || !path.startsWith('history/period')) return [];
-            const ids = new URLSearchParams(path.split('?')[1] ?? '').get('filter_entity_id')?.split(',') ?? [];
+            const [route, query = ''] = path.split('?');
+            const params = new URLSearchParams(query);
+            const from = ms(decodeURIComponent(route.split('/')[2] ?? '') || undefined);
+            const ids = params.get('filter_entity_id')?.split(',') ?? [];
             return ids.map((id) =>
-              (states[id]?.attributes.data ?? []).map((p, i) =>
+              between(id, from, ms(params.get('end_time') ?? undefined)).map((p, i) =>
                 i === 0
                   ? { entity_id: id, state: String(p.v), attributes: {}, last_changed: p.t, last_updated: p.t }
                   : { state: String(p.v), last_changed: p.t },
@@ -102,12 +159,35 @@
             );
           },
           callService: async () => {},
-          connection: { subscribeMessage: async () => () => {}, subscribeEvents: async () => () => {} },
+          connection: {
+            subscribeMessage: async (callback, m) => subscribe(m?.type),
+            subscribeEvents: async (callback, type) => subscribe(type),
+          },
           formatEntityState: (st) => st.state,
           formatEntityAttributeValue: (st, a) => String(st.attributes[a]),
           localize: (k) => k,
         };
+        hass.next = (previous) => {
+          const at = new Date().toISOString();
+          const next = {};
+          for (const [id, st] of Object.entries(store.states)) {
+            const last = st.attributes.data[st.attributes.data.length - 1];
+            const v = Math.round((last.v + Math.sin(Date.now() / 1e4) * 0.3) * 100) / 100;
+            const data = [...st.attributes.data, { t: at, v }];
+            next[id] = {
+              ...st,
+              state: String(v),
+              attributes: { ...st.attributes, data },
+              last_changed: at,
+              last_updated: at,
+            };
+          }
+          store.states = next;
+          return { ...previous, states: next };
+        };
+        return hass;
       };
+      window.nextHass = (previous) => previous.next(previous);
 
       const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
@@ -139,8 +219,10 @@
           el.setConfig(config);
           el.hass = hass;
           host.appendChild(el);
+          benchRefs.push(new WeakRef(el));
           return el;
         });
+        window.benchCards = cards;
         while (!cards.every((c) => drawnLines(c) >= lines)) {
           if (performance.now() - t0 > timeoutMs) return { ms: null, lines: cards.map(drawnLines) };
           await frame();
@@ -148,6 +230,46 @@
         await frame();
         await frame();
         return { ms: performance.now() - t0, lines: cards.map(drawnLines) };
+      };
+
+      /**
+       * `updates` new states, one every `everyMs`, to the mounted cards (benchCards). A MutationObserver on the cards and
+       * their shadow roots notes when an SVG path changes or is added, without the page doing anything in between.
+       * For each update: how long until the first change after it (null: none before the next update; the card waits
+       * or coalesces updates).
+       */
+      window.runUpdates = async (updates, everyMs) => {
+        const changes = [];
+        const isPath = (node) => node.nodeName === 'path' || node.querySelector?.('path');
+        const observer = new MutationObserver((records) => {
+          if (
+            records.some((r) =>
+              r.type === 'attributes' ? r.target.nodeName === 'path' : [...r.addedNodes].some(isPath),
+            )
+          )
+            changes.push(performance.now());
+        });
+        const roots = benchCards.flatMap((card) => {
+          const base = card.shadowRoot ?? card;
+          return [base, ...deepAll(base, '*').flatMap((el) => (el.shadowRoot ? [el.shadowRoot] : []))];
+        });
+        for (const root of roots)
+          observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['d'] });
+        let hass = window.benchHass;
+        const starts = [];
+        for (let i = 0; i < updates; i++) {
+          hass = nextHass(hass);
+          window.benchHass = hass;
+          starts.push(performance.now());
+          for (const card of benchCards) card.hass = hass;
+          await new Promise((r) => setTimeout(r, everyMs));
+        }
+        observer.disconnect();
+        return starts.map((t0, i) => {
+          const end = starts[i + 1] ?? Infinity;
+          const first = changes.find((t) => t >= t0 && t < end);
+          return first === undefined ? null : first - t0;
+        });
       };
     </script>
   </head>

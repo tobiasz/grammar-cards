@@ -36,6 +36,7 @@ node benchmark/run.mjs --source history \
 - `node benchmark/profile.mjs --source history --scenario 100k dev=dist/chart-grammar-card-dev.js@chart-grammar-card-dev`,
   after `node build.mjs --dev`, prints the functions with the most CPU time over three mounts.
 - `node benchmark/rows.ts` times row building alone, in Node.
+- `node benchmark/longrun.mjs`: removed cards and live updates, see [Long-running](#long-running-removed-cards-and-live-updates).
 
 Absolute times depend on the machine. Compare cards within one run, not numbers from different runs or computers.
 
@@ -102,6 +103,40 @@ The cards do different amounts: mini-graph-card draws a line without axes, ticks
 Grammar Card draw axes, grid and legend, and Chart Grammar Card makes every point a row that marks, facets, tooltips,
 tables and expressions can use.
 
+## Long-running: removed cards and live updates
+
+`node benchmark/longrun.mjs --source list|history name=bundle.js …`, one card of 1 series of 10,000 points:
+
+- **Removed cards**: the card is mounted 30 times in one page (each mount replaces the previous card), then removed.
+  After a full garbage collection: how many of the 30 cards are still in memory (weak references), what they left
+  open (websocket subscriptions, intervals, timeouts of a second or more) and the heap.
+- **Live updates**: the sensor gets a new value every 2 s for a minute, as a new `hass` object, as Home Assistant
+  sends it. A MutationObserver notes when a line changes; the main thread's busy time comes from the browser's
+  performance metrics.
+
+| Removed cards        | Still in memory | Left open   | Heap with a card → after removal |
+| -------------------- | --------------: | ----------- | -------------------------------- |
+| Chart Grammar, list  |         1 of 30 | nothing     | 9.5 → 5.3 MB                     |
+| Chart Grammar, hist. |         1 of 30 | nothing     | 10.0 → 5.8 MB                    |
+| ApexCharts Card      |         0 of 30 | one timeout | 7.7 → 6.8 MB                     |
+| mini-graph-card      |        30 of 30 | nothing     | 5.3 → 87.5 MB                    |
+
+Chart Grammar Card keeps one card, the same one after 5, 10 or 30 mounts: something holds the last one, it does not
+add up. mini-graph-card kept every card it drew here, about 2.9 MB each, with nothing left open on `window` or
+`document`, no timers and no subscriptions, and not through the `hass` object; why, this benchmark does not show. It
+matters where cards are made again (editing a dashboard), not where the same card is shown again.
+
+| Live updates, a minute | Lines redrawn | Time to redraw | Main thread per update | Heap before → after |
+| ---------------------- | ------------: | -------------: | ---------------------: | ------------------- |
+| Chart Grammar, list    |       2 of 30 |     up to 30 s |                   7 ms | 9.5 → 9.9 MB        |
+| ApexCharts Card, list  |      30 of 30 |         534 ms |                  40 ms | 7.7 → 9.2 MB        |
+| Chart Grammar, history |       6 of 30 |     up to 10 s |                  14 ms | 10.0 → 12.1 MB      |
+| mini-graph-card, hist. |      30 of 30 |        1025 ms |                  29 ms | 5.3 → 5.5 MB        |
+
+Chart Grammar Card redraws a live chart at most once per 10 s for history and once per 30 s for lists, with every
+change since then: it does less work per update, and its line is up to that much behind. ApexCharts Card and
+mini-graph-card redraw for every new value, half a second to a second later.
+
 ## What the time goes into
 
 ApexCharts Card keeps a point as a `[time, value]` pair; Chart Grammar Card makes a row `{t, v, hour, day, weekday,
@@ -136,5 +171,5 @@ ISO times.
 - ApexCharts Card is measured through `data_generator` only. Its history goes through `history/stream` (with its own
   timers when the window ends now), which this page does not fake faithfully, so there is no history comparison with
   it; mini-graph-card reads history from the REST API, which it does fake.
-- The time is the first draw. Updates (a new state every few seconds), long-running memory (a wall tablet) and loading
-  the bundle are not measured yet.
+- Loading the bundle (download, parsing) is not measured: the clock starts once it is loaded.
+- The long-running test is a minute and 30 mounts, not days on a wall tablet.
