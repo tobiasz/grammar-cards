@@ -9,10 +9,10 @@ export const CARD_TAG: string = typeof CARD_TAG_OVERRIDE !== 'undefined' ? CARD_
 export const EDITOR_TAG = `${CARD_TAG}-editor`;
 export const CARD_TITLE = 'Chart Grammar Card';
 export const CARD_DESCRIPTION =
-  'Layered charts from Home Assistant history, statistics, lists and forecasts, built on TanStack Charts';
+  'Layered charts from Home Assistant history, statistics, lists and forecasts, built on TanStack Charts. Simple ones in the visual editor';
 export const DOCUMENTATION_URL = 'https://github.com/tobiasz/chart-grammar-card';
 // window[GLOBAL_NAME]: {tc, helpers, marks, version} for custom marks and other modules.
 export const GLOBAL_NAME = 'chartGrammarCard';
 // Theme variables: --<prefix>-palette, --<prefix>-card-background, … (see README, "Theming").
 export const CSS_PREFIX = '--chart-grammar';
-export const VERSION = '0.12.0';
+export const VERSION = '0.12.1';
