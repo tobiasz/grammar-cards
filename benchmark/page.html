@@ -1,0 +1,144 @@
+<!doctype html>
+<!--
+  The benchmark page: a stand-in <ha-card>, a fake Home Assistant with synthetic sensors, and runOnce(), which mounts
+  cards and measures until their lines are drawn. run.mjs and profile.mjs load a card's bundle into it.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Chart benchmark</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: sans-serif;
+        background: #fff;
+        --primary-text-color: #212121;
+        --secondary-text-color: #727272;
+        --card-background-color: #fff;
+        --primary-color: #03a9f4;
+        --divider-color: #e0e0e0;
+      }
+      #host {
+        display: grid;
+        grid-template-columns: 600px;
+        gap: 8px;
+      }
+    </style>
+    <script>
+      customElements.define(
+        'ha-card',
+        class extends HTMLElement {
+          constructor() {
+            super();
+            this.attachShadow({ mode: 'open' }).innerHTML =
+              '<style>:host{display:block;background:var(--card-background-color);border-radius:12px;' +
+              'border:1px solid var(--divider-color)}</style><slot></slot>';
+          }
+        },
+      );
+
+      // Synthetic sensors sensor.bench_0 … : `points` values each over the 23 hours up to now, the same timestamps and
+      // values for every card. They sit in the attribute `data` as [{t: ISO time, v}] (list datasets, ApexCharts'
+      // data_generator) and come back from history/history_during_period in its compressed format (history datasets).
+      window.makeHass = (series, points) => {
+        const now = Date.now();
+        const start = now - 23 * 3600e3;
+        const step = (23 * 3600e3) / points;
+        const states = {};
+        for (let s = 0; s < series; s++) {
+          const data = Array.from({ length: points }, (_, i) => ({
+            t: new Date(start + i * step).toISOString(),
+            v: Math.round((20 + s * 3 + Math.sin(i / 300 + s) * 4 + Math.sin(i / 7) * 0.5) * 100) / 100,
+          }));
+          const id = `sensor.bench_${s}`;
+          const at = new Date(now).toISOString();
+          states[id] = {
+            entity_id: id,
+            state: String(data[points - 1].v),
+            attributes: { data, friendly_name: `Bench ${s}`, unit_of_measurement: '°C' },
+            last_changed: at,
+            last_updated: at,
+            context: { id: 'bench' },
+          };
+        }
+        return {
+          states,
+          entities: {},
+          devices: {},
+          areas: {},
+          services: {},
+          user: { id: 'bench', is_admin: true, name: 'Bench' },
+          language: 'en',
+          locale: { language: 'en', number_format: 'language', time_format: 'language', time_zone: 'local' },
+          config: {
+            time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            unit_system: { temperature: '°C' },
+            version: '2026.12.0',
+          },
+          themes: { darkMode: false, themes: {} },
+          selectedTheme: null,
+          async callWS(m) {
+            if (m.type !== 'history/history_during_period') return [];
+            const out = {};
+            for (const id of m.entity_ids ?? [])
+              out[id] = (states[id]?.attributes.data ?? []).map((p) => ({
+                s: String(p.v),
+                lu: Date.parse(p.t) / 1000,
+              }));
+            return out;
+          },
+          callApi: async () => [],
+          callService: async () => {},
+          connection: { subscribeMessage: async () => () => {}, subscribeEvents: async () => () => {} },
+          formatEntityState: (st) => st.state,
+          formatEntityAttributeValue: (st, a) => String(st.attributes[a]),
+          localize: (k) => k,
+        };
+      };
+
+      const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+
+      /** Every element matching `sel` under `root`, through shadow roots. */
+      window.deepAll = (root, sel, out = []) => {
+        for (const el of root.querySelectorAll('*')) {
+          if (el.matches(sel)) out.push(el);
+          if (el.shadowRoot) deepAll(el.shadowRoot, sel, out);
+        }
+        return out;
+      };
+
+      /** The lines a card has drawn: its SVG paths long enough to be a series (axes and ticks are shorter). */
+      window.drawnLines = (card) =>
+        deepAll(card.shadowRoot ?? card, 'path').filter((p) => (p.getAttribute('d') || '').length > 200).length;
+
+      /**
+       * Mounts one card per config (setConfig, hass, into the page, as Home Assistant does) and waits until each has
+       * drawn `lines` lines, then two more frames. The time runs from the first card's creation; the data exists
+       * before it starts.
+       */
+      window.runOnce = async (tag, configs, hass, lines, timeoutMs = 20000) => {
+        const host = document.getElementById('host');
+        host.replaceChildren();
+        await frame();
+        const t0 = performance.now();
+        const cards = configs.map((config) => {
+          const el = document.createElement(tag);
+          el.setConfig(config);
+          el.hass = hass;
+          host.appendChild(el);
+          return el;
+        });
+        while (!cards.every((c) => drawnLines(c) >= lines)) {
+          if (performance.now() - t0 > timeoutMs) return { ms: null, lines: cards.map(drawnLines) };
+          await frame();
+        }
+        await frame();
+        await frame();
+        return { ms: performance.now() - t0, lines: cards.map(drawnLines) };
+      };
+    </script>
+  </head>
+  <body>
+    <div id="host"></div>
+  </body>
+</html>
