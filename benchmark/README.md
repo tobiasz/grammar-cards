@@ -1,7 +1,9 @@
 # Benchmark
 
-How long a chart card takes from being mounted to its lines being drawn, in a browser, on synthetic data. It compares
-builds of Chart Grammar Card with each other and with ApexCharts Card on the same data.
+How long a chart card takes from being mounted to its lines being drawn, in a browser, on synthetic data. It is here
+to find where Chart Grammar Card spends its time: it compares its builds with each other, and with ApexCharts Card and
+mini-graph-card on the same data, as a reference. If a card is set up here in a way that makes it slower than it
+needs to be, a correction is welcome.
 
 ## Running it
 
@@ -12,22 +14,27 @@ npx playwright-core install chromium        # or CHROMIUM=/path/to/chromium for 
 node build.mjs                              # dist/chart-grammar-card.js
 
 mkdir -p benchmark/vendor
-gh release download v3.1.0 -R RomRider/apexcharts-card -p apexcharts-card.js -D benchmark/vendor
 gh release download v0.12.0 -R tobiasz/chart-grammar-card -p chart-grammar-card.js -O benchmark/vendor/chart-grammar-card-0.12.0.js
+gh release download v3.1.0 -R RomRider/apexcharts-card -p apexcharts-card.js -D benchmark/vendor
+gh release download v0.13.0 -R kalkih/mini-graph-card -p mini-graph-card-bundle.js -D benchmark/vendor
 
-node benchmark/run.mjs \
+node benchmark/run.mjs --source list \
   v0.12.0=benchmark/vendor/chart-grammar-card-0.12.0.js \
   now=dist/chart-grammar-card.js \
   apex=benchmark/vendor/apexcharts-card.js
+node benchmark/run.mjs --source history \
+  v0.12.0=benchmark/vendor/chart-grammar-card-0.12.0.js \
+  now=dist/chart-grammar-card.js \
+  mini=benchmark/vendor/mini-graph-card-bundle.js
 ```
 
-- `--source history` reads history (`history:` datasets, through a fake `history/history_during_period`) instead of a
-  list in an attribute; ApexCharts is left out there (see Limits).
+- A card is `name=bundle.js`: a name starting with `apex` is ApexCharts Card (list only), `mini` mini-graph-card
+  (history only), anything else a Chart Grammar Card build (`@tag` for a dev build's element name).
 - `--iterations 20` (default) and `--only 10k,100k` choose how much to run. A full run of three cards takes about five
   minutes.
 - The medians are printed; every sample, the heap and DOM size go to `benchmark/results/` (not in git).
-- `node benchmark/profile.mjs --scenario 100k dev=dist/chart-grammar-card-dev.js@chart-grammar-card-dev`, after
-  `node build.mjs --dev`, prints the functions with the most CPU time over three mounts.
+- `node benchmark/profile.mjs --source history --scenario 100k dev=dist/chart-grammar-card-dev.js@chart-grammar-card-dev`,
+  after `node build.mjs --dev`, prints the functions with the most CPU time over three mounts.
 - `node benchmark/rows.ts` times row building alone, in Node.
 
 Absolute times depend on the machine. Compare cards within one run, not numbers from different runs or computers.
@@ -35,11 +42,16 @@ Absolute times depend on the machine. Compare cards within one run, not numbers 
 ## Method
 
 - `page.html` has a stand-in `<ha-card>` and a fake `hass` with sensors `sensor.bench_0…`: `points` values each over
-  the 23 hours up to now, the same timestamps and values for every card, as `[{t: ISO time, v}]` in the attribute
-  `data`.
-- Chart Grammar Card reads them with a `list:` dataset (`fields: {t: t, v: v}`) or from history; ApexCharts with a
-  `data_generator` that returns `[time, value]` pairs. Both draw straight lines, 600 px wide and 240 px high, without
-  point markers or animation; Chart Grammar Card without its accessible description and table button.
+  the 23 hours up to now, the same timestamps and values for every card. They are in the attribute `data` as
+  `[{t: ISO time, v}]`, and the fake recorder answers history with them: `history/history_during_period` over the
+  websocket and the REST `history/period` (with `minimal_response`).
+- **List**: Chart Grammar Card reads the attribute with a `list:` dataset (`fields: {t: t, v: v}`), ApexCharts Card with
+  a `data_generator` that returns `[time, value]` pairs.
+- **History**: Chart Grammar Card with a `history:` dataset, mini-graph-card with its own history request.
+  mini-graph-card averages states into `points_per_hour` buckets; it gets as many buckets as there are points, so it
+  draws all of them (by default it draws one point per two hours).
+- Every card draws straight lines, 600 px wide and 240 px high, without point markers, fill or animation. Chart Grammar
+  Card without its accessible description and table button, mini-graph-card without its name, icon and state.
 - A sample is a fresh browser context: the bundle is loaded and the data made first, then the clock starts, the cards
   are created and configured as Home Assistant does it (`setConfig`, `hass`, into the page) and it stops when every
   card has drawn one long SVG path per series, plus two animation frames.
@@ -56,55 +68,73 @@ Absolute times depend on the machine. Compare cards within one run, not numbers 
 
 ## Results, 17 December 2026
 
-MacBook Pro M1 Pro, macOS, headless Chromium 134, Playwright 1.51. Median time to drawn lines, ms (95th percentile
-within 10% unless noted).
+MacBook Pro M1 Pro, macOS, headless Chromium 134, Playwright 1.51. Median time to drawn lines, ms; the 95th
+percentile is within 10% of it. "now" is the main branch after the two changes below (day labels and setOwn).
 
-List in an attribute (both cards read the same data):
+| List      | Chart Grammar 0.12.0 | Chart Grammar now | ApexCharts Card 3.1.0 |
+| --------- | -------------------: | ----------------: | --------------------: |
+| 1k        |                   42 |                42 |                    49 |
+| 10k       |                  115 |                92 |                    64 |
+| 50k       |                  352 |               250 |                    97 |
+| 100k      |                  656 |               411 |                   142 |
+| dashboard |                  195 |               142 |                   165 |
 
-| Scenario  | 0.12.0 | + day labels | + setOwn | ApexCharts 3.1.0 |
-| --------- | -----: | -----------: | -------: | ---------------: |
-| 1k        |     45 |           44 |   **42** |               50 |
-| 10k       |    109 |           92 |       92 |           **63** |
-| 50k       |    380 |          285 |      246 |          **100** |
-| 100k      |    671 |          498 |      437 |          **146** |
-| dashboard |    198 |          160 |  **145** |              165 |
+| History   | Chart Grammar 0.12.0 | Chart Grammar now | mini-graph-card 0.13.0 |
+| --------- | -------------------: | ----------------: | ---------------------: |
+| 1k        |                   42 |                40 |                     22 |
+| 10k       |                   87 |                70 |                     28 |
+| 50k       |                  270 |               168 |                     63 |
+| 100k      |                  470 |               308 |                    121 |
+| dashboard |                  143 |               108 |                     44 |
 
-History (Chart Grammar Card only):
+Heap in use right after the lines are drawn (garbage included), MB:
 
-| Scenario  | 0.12.0 | + day labels |
-| --------- | -----: | -----------: |
-| 1k        |     40 |           37 |
-| 10k       |     84 |           67 |
-| 50k       |    260 |          182 |
-| 100k      |    495 |          316 |
-| dashboard |    168 |          127 |
+| Scenario  | Chart Grammar now (list / history) | ApexCharts Card | mini-graph-card |
+| --------- | ---------------------------------: | --------------: | --------------: |
+| 1k        |                              6 / 7 |              22 |               4 |
+| dashboard |                            21 / 27 |              38 |              12 |
+| 100k      |                          100 / 107 |              58 |              52 |
 
-Bundles: Chart Grammar Card 420 KB (139 KB gzip), ApexCharts Card 1.78 MB (515 KB gzip). Heap in use right after the
-lines are drawn (garbage included): 6 MB against 24 MB at 1k, 28 MB against 38 MB for the dashboard, 100 MB against
-52 MB at 100k. DOM nodes of the dashboard: 619 against 1,370.
+Bundles: Chart Grammar Card 420 KB (139 KB gzip), ApexCharts Card 1.78 MB (515 KB gzip), mini-graph-card 124 KB.
+DOM nodes of the dashboard: 619 (Chart Grammar), 1,370 (ApexCharts), 289 (mini-graph-card, which draws no axes).
+
+The cards do different amounts: mini-graph-card draws a line without axes, ticks or grid; ApexCharts Card and Chart
+Grammar Card draw axes, grid and legend, and Chart Grammar Card makes every point a row that marks, facets, tooltips,
+tables and expressions can use.
 
 ## What the time goes into
 
-A CPU profile at 100k points from a list (`profile.mjs`), per mount, before the setOwn change: about 300 ms build the
-rows, 70 ms are TanStack Charts (30 of them checking and inferring the keys of groups, row by row) and 55 ms are the
-browser's layout and painting. ApexCharts keeps a point as a `[time, value]` pair; Chart Grammar Card makes a row
-`{t, v, hour, day, weekday, month, year, date, entity, series, …}` of every point, so the same card can show hours,
-days, facets, tables and expressions over them. That costs per point, so it barely shows at 1k and dominates at 100k.
+ApexCharts Card keeps a point as a `[time, value]` pair; Chart Grammar Card makes a row `{t, v, hour, day, weekday,
+month, year, date, entity, series, …}` of every point. That costs per point, so it barely shows at 1k and dominates
+at 100k. Two changes so far:
 
 - **Day labels** (`dayLabels`): `day`, `weekday` and `month` were formatted with Intl for every row, three calls per
   point; now once per local day of a build.
 - **setOwn**: every field of a row was set with `Object.defineProperty` (so a key `__proto__` from data stays data);
   now a key the row does not have yet is assigned, which makes the same property.
-- Still open: deriving the calendar fields only when the card uses them, building list rows without temporary arrays,
-  a faster path for ISO times, and explicit keys for TanStack Charts.
-- Tried and dropped: calendar fields as lazy getters. Building and reading rows got slower, and the properties were no
-  longer plain data.
+
+A CPU profile at 100k points of history after them, per mount of about 230 ms in a build without any calendar fields:
+about 115 ms in TanStack Charts (some 40 of them inferring and checking the key of every point, which a `key` given
+by the card skips), 40 ms in the browser's layout and painting, 25 ms of garbage collection, and the card's own data
+steps.
+
+Tried and not pursued:
+
+- **Calendar fields only when the card uses them**: a build with no calendar fields at all, the most this could give,
+  is 10–12% faster at 50k and 100k points (history 100k: 280 ms instead of 316) and about the same at 1k. Not worth
+  making the shape of a row depend on the config.
+- **Calendar fields as lazy getters**: building and reading rows got slower, and the properties were no longer plain
+  data.
+
+Still open: keys for TanStack Charts from the card, building list rows without temporary arrays, a faster path for
+ISO times.
 
 ## Limits
 
 - A fake Home Assistant in headless Chromium, not a dashboard in Home Assistant: no websocket, no theme, no other
   cards.
-- ApexCharts is measured through `data_generator` only. Its history goes through `history/stream` (with its own
-  timers when the window ends now), which this page does not fake faithfully, so there is no history comparison.
+- ApexCharts Card is measured through `data_generator` only. Its history goes through `history/stream` (with its own
+  timers when the window ends now), which this page does not fake faithfully, so there is no history comparison with
+  it; mini-graph-card reads history from the REST API, which it does fake.
 - The time is the first draw. Updates (a new state every few seconds), long-running memory (a wall tablet) and loading
   the bundle are not measured yet.

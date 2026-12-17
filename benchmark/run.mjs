@@ -4,8 +4,9 @@
 //   node benchmark/run.mjs [--source list|history] [--iterations 20] [--only 10k,100k] name=bundle.js[@tag] …
 //
 // Each name=bundle is a card to measure: a chart-grammar-card bundle (the tag is chart-grammar-card, or give @tag for a
-// dev build), or apexcharts-card.js when the name starts with "apex" (list source only: it reads the data through a
-// data_generator). Writes benchmark/results/<source>-<time>.json and prints the medians.
+// dev build), apexcharts-card.js when the name starts with "apex" (list source only: it reads the data through a
+// data_generator) or mini-graph-card-bundle.js when it starts with "mini" (history only). Writes
+// benchmark/results/<source>-<time>.json and prints the medians.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,7 +27,21 @@ const entities = (n) => Array.from({ length: n }, (_, i) => `sensor.bench_${i}`)
 /** The config of a card for a scenario: straight lines, no markers, no animation, no accessible description. */
 export function cardConfig(card, scenario, source) {
   const ids = entities(scenario.series);
-  if (card.apex)
+  // mini-graph-card averages states into points_per_hour buckets: as many buckets as points keeps every point.
+  if (card.kind === 'mini')
+    return {
+      type: 'custom:mini-graph-card',
+      entities: ids.map((entity) => ({ entity })),
+      hours_to_show: 24,
+      points_per_hour: Math.ceil(scenario.points / 23),
+      height: 240,
+      line_width: 2,
+      smoothing: false,
+      animate: false,
+      cache: false,
+      show: { name: false, icon: false, state: false, fill: false, points: false, extrema: false },
+    };
+  if (card.kind === 'apex')
     return {
       type: 'custom:apexcharts-card',
       graph_span: '24h',
@@ -49,12 +64,19 @@ export function cardConfig(card, scenario, source) {
   };
 }
 
-/** name=bundle.js[@tag] → {name, file, tag, apex}. */
+// The other cards: their element and the data sources they are measured on.
+const KINDS = {
+  apex: { tag: 'apexcharts-card', sources: ['list'] },
+  mini: { tag: 'mini-graph-card', sources: ['history'] },
+  grammar: { tag: 'chart-grammar-card', sources: ['list', 'history'] },
+};
+
+/** name=bundle.js[@tag] → {name, file, tag, kind, sources}; the kind by the name's start (apex…, mini…). */
 export function parseCard(spec) {
   const m = /^([^=]+)=(.+?)(?:@([a-z0-9-]+))?$/.exec(spec);
   if (!m) throw new Error(`not a card: ${spec} (name=bundle.js[@tag])`);
-  const apex = m[1].startsWith('apex');
-  return { name: m[1], file: resolve(m[2]), tag: m[3] ?? (apex ? 'apexcharts-card' : 'chart-grammar-card'), apex };
+  const kind = m[1].startsWith('apex') ? 'apex' : m[1].startsWith('mini') ? 'mini' : 'grammar';
+  return { name: m[1], file: resolve(m[2]), tag: m[3] ?? KINDS[kind].tag, kind, sources: KINDS[kind].sources };
 }
 
 export function launch() {
@@ -106,7 +128,7 @@ async function main() {
   const source = option('source', 'list');
   const iterations = Number(option('iterations', 20));
   const only = option('only', null)?.split(',');
-  const cards = args.map(parseCard).filter((c) => source === 'list' || !c.apex);
+  const cards = args.map(parseCard).filter((c) => c.sources.includes(source));
   if (!cards.length) throw new Error('no cards: name=bundle.js[@tag] …');
   const browser = await launch();
   const results = {

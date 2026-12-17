@@ -39,7 +39,8 @@
 
       // Synthetic sensors sensor.bench_0 … : `points` values each over the 23 hours up to now, the same timestamps and
       // values for every card. They sit in the attribute `data` as [{t: ISO time, v}] (list datasets, ApexCharts'
-      // data_generator) and come back from history/history_during_period in its compressed format (history datasets).
+      // data_generator) and come back as history: from history/history_during_period in its compressed format
+      // (Chart Grammar Card) and from the REST history/period with minimal_response (mini-graph-card).
       window.makeHass = (series, points) => {
         const now = Date.now();
         const start = now - 23 * 3600e3;
@@ -87,7 +88,19 @@
               }));
             return out;
           },
-          callApi: async () => [],
+          // GET history/period/<start>?filter_entity_id=a,b&…: one list per entity, the first state whole, the
+          // others {state, last_changed} (minimal_response).
+          async callApi(method, path) {
+            if (method !== 'GET' || !path.startsWith('history/period')) return [];
+            const ids = new URLSearchParams(path.split('?')[1] ?? '').get('filter_entity_id')?.split(',') ?? [];
+            return ids.map((id) =>
+              (states[id]?.attributes.data ?? []).map((p, i) =>
+                i === 0
+                  ? { entity_id: id, state: String(p.v), attributes: {}, last_changed: p.t, last_updated: p.t }
+                  : { state: String(p.v), last_changed: p.t },
+              ),
+            );
+          },
           callService: async () => {},
           connection: { subscribeMessage: async () => () => {}, subscribeEvents: async () => () => {} },
           formatEntityState: (st) => st.state,
