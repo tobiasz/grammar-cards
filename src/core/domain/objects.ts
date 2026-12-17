@@ -21,7 +21,13 @@ export function dictionary<T>(entries: Readonly<Record<string, T>> = {}): Record
   return Object.assign(Object.create(null) as Record<string, T>, entries);
 }
 
-/** Sets `object[key]` as an own data property: a key from data ("__proto__") never reaches the prototype. */
+/**
+ * Sets `object[key]` as an own data property: a key from data ("__proto__") never reaches the prototype. A key the
+ * object has nowhere, not even inherited, is assigned: that makes the same property, several times faster (rows set
+ * every field this way); any other key ("__proto__", "constructor", one it has already) is defined.
+ */
 export function setOwn(object: Record<string, unknown>, key: string, value: unknown): void {
-  Object.defineProperty(object, key, { value, writable: true, enumerable: true, configurable: true });
+  if (key in object)
+    Object.defineProperty(object, key, { value, writable: true, enumerable: true, configurable: true });
+  else object[key] = value;
 }
