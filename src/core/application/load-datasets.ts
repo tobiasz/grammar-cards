@@ -51,6 +51,7 @@ import {
   combineRows,
   type DateLabels,
   type Datasets,
+  dayLabels,
   numberOrNull,
   type Row,
   sharedDates,
@@ -190,15 +191,13 @@ export function buildDatasets(datasets: DatasetsConfig, recorded: Recorded, deps
   const planned = new Map(plan(datasets, recorded.window).map((p) => [p.key, p]));
   const dateOf = sharedDates();
   const built = new Map<string, readonly Row[]>();
-  const scoped: Deps = { ...deps, scope: { hass: deps.hass, range: recorded.window } };
+  const labels = dayLabels(deps.labels);
+  const scoped: Deps = { ...deps, labels, scope: { hass: deps.hass, range: recorded.window } };
   for (const key of datasetOrder(datasets)) {
     const p = planned.get(key);
     if (!p) continue;
     const rows = filtered(sourceRows(p, recorded, scoped, dateOf, built), p.dataset, scoped.scope);
-    built.set(
-      key,
-      runPipeline(rows, p.dataset.pipeline, { datasets, key, runner: deps.transforms, dateOf, labels: deps.labels }),
-    );
+    built.set(key, runPipeline(rows, p.dataset.pipeline, { datasets, key, runner: deps.transforms, dateOf, labels }));
   }
   const out: Datasets = {};
   for (const key of planned.keys()) out[key] = built.get(key) ?? [];

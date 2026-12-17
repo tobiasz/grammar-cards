@@ -10,7 +10,10 @@ export type Row = Readonly<Record<string, unknown>>;
 /** Rows per dataset name. */
 export type Datasets = Record<string, readonly Row[]>;
 
-/** Localized labels for derived fields ("6.12", "sob.", "gru 2026"): the card's formatter. */
+/**
+ * Localized labels for derived fields ("6.12", "sob.", "gru 2026"): the card's formatter. Each depends only on the
+ * local calendar day of the time it is given (dayLabels relies on it).
+ */
 export interface DateLabels {
   day(d: Date): string;
   weekday(d: Date): string;
@@ -52,6 +55,25 @@ export function numberOrNull(x: unknown): number | null {
   if (x === null || x === undefined || x === '') return null;
   const n = Number(x);
   return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * `labels` that format each local calendar day once. A build derives the labels for every row, and formatting them
+ * is most of what a row costs (100k rows of one day: 300k Intl calls, 3 with this). One per build: its cache holds
+ * the days of that build's rows and goes away with it.
+ */
+export function dayLabels(labels: DateLabels): DateLabels {
+  const days = new Map<number, { day: string; weekday: string; month: string }>();
+  const of = (d: Date): { day: string; weekday: string; month: string } => {
+    const key = d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate();
+    let entry = days.get(key);
+    if (!entry) {
+      entry = { day: labels.day(d), weekday: labels.weekday(d), month: labels.month(d) };
+      days.set(key, entry);
+    }
+    return entry;
+  };
+  return { day: (d) => of(d).day, weekday: (d) => of(d).weekday, month: (d) => of(d).month };
 }
 
 /** The fields derived from a time. */
