@@ -38,6 +38,7 @@ const BASE: QuickForm = {
   entities: [{ entity: 'sensor.living_room_temperature' }],
   kind: 'line',
   smooth: true,
+  donut: false,
   source: 'history',
   period: 'auto',
   stat: 'mean',
@@ -73,10 +74,10 @@ function* forms(): Generator<QuickForm> {
     [{ entity: 'sensor.living_room_temperature' }, { entity: 'sensor.bedroom_temperature', color: '#00ff00' }],
   ];
   for (const kind of QUICK_KINDS)
-    for (const source of QUICK_SOURCES)
-      for (const span of QUICK_SPANS)
+    for (const source of QUICK_SOURCES.filter((s) => kind === 'pie' || s !== 'state'))
+      for (const span of source === 'state' ? (['24h'] as const) : QUICK_SPANS)
         for (const entities of entitySets)
-          for (const range of kind === 'bar' ? [false] : [false, true])
+          for (const range of kind === 'bar' || kind === 'pie' ? [false] : [false, true])
             for (const header of [false, true])
               yield {
                 ...BASE,
@@ -86,7 +87,8 @@ function* forms(): Generator<QuickForm> {
                 entities,
                 range,
                 header,
-                smooth: kind === 'bar' || span !== '7d',
+                smooth: kind === 'bar' || (kind !== 'pie' && span !== '7d'),
+                donut: kind === 'pie' && span !== '30d',
                 stat: source === 'statistics' ? (span === '30d' ? 'max' : 'mean') : 'mean',
                 period: source === 'statistics' && span === '12mo' ? 'week' : 'auto',
                 resample: kind === 'bar' ? '15min' : span === '7d' ? '1h' : '',
@@ -108,15 +110,16 @@ describe('visual editor form', () => {
       if (form.range) expected.rangeLabels = CONTEXT.rangeLabels;
       // Choices the config does not hold come back as the form's defaults: the resample of statistics and bars,
       // the value and period of history.
-      if (form.source === 'statistics' || form.kind === 'bar') expected.resample = form.kind === 'bar' ? '15min' : '';
-      if (form.source === 'history') Object.assign(expected, { stat: 'mean', period: 'auto' });
-      // Bars take the period of their span.
-      if (form.kind === 'bar') expected.period = 'auto';
+      const binned = form.kind === 'bar' || form.kind === 'pie';
+      if (form.source === 'statistics' || binned) expected.resample = binned ? '15min' : '';
+      if (form.source !== 'statistics') Object.assign(expected, { stat: 'mean', period: 'auto' });
+      // Bars and pies take the period of their span.
+      if (binned) expected.period = 'auto';
       assert.deepEqual(back, expected, JSON.stringify(config));
       assert.ok(sameValue(formToConfig(back, CONTEXT), config));
       count++;
     }
-    assert.ok(count > 200, `${count} forms`);
+    assert.ok(count > 300, `${count} forms`);
   });
 
   it("opens the card picker's stub: one sensor's history, smooth, its value in the header", () => {
@@ -272,5 +275,76 @@ describe('visual editor form', () => {
       isMeter,
     );
     assert.equal(mixed.kind, 'line');
+  });
+
+  it('writes a pie: one dataset of every entity, a donut with the total, the reduce of its source', () => {
+    const two = [{ entity: 'sensor.living_room_temperature' }, { entity: 'sensor.grid_import_energy' }];
+    const meters = formToConfig(
+      {
+        ...BASE,
+        kind: 'pie',
+        donut: true,
+        source: 'statistics',
+        stat: 'change',
+        span: '7d',
+        header: false,
+        entities: two,
+      },
+      CONTEXT,
+    );
+    assert.deepEqual(meters, {
+      name: 'Rooms',
+      icon: 'mdi:thermometer',
+      span: { length: '7d', end: 'day' },
+      data: {
+        main: {
+          statistics: ['sensor.living_room_temperature', 'sensor.grid_import_energy'],
+          period: 'day',
+          stat: 'change',
+          names: { 'sensor.living_room_temperature': 'Living room', 'sensor.grid_import_energy': 'Grid import' },
+        },
+      },
+      marks: [{ pie: { data: 'main', inner: 0.6, center: 'total' } }],
+      color: { legend: true },
+    });
+    const now = formToConfig(
+      { ...BASE, kind: 'pie', source: 'state', span: '30d', header: false, entities: two },
+      CONTEXT,
+    );
+    assert.equal(now['span'], undefined, 'the state now has no span');
+    assert.deepEqual((now['data'] as Record<string, Record<string, unknown>>)['main']?.['state'], [
+      'sensor.living_room_temperature',
+      'sensor.grid_import_energy',
+    ]);
+    const history = formToConfig({ ...BASE, kind: 'pie', source: 'history', span: '24h', entities: two }, CONTEXT);
+    assert.deepEqual(history['marks'], [{ pie: { data: 'main', reduce: 'mean' } }]);
+    assert.deepEqual(history['span'], { length: '24h', end: 'day' }, 'today');
+  });
+
+  it('keeps a pie with meters a pie, and leaves pies with their own options to the code editor', () => {
+    const isMeter = (id: string): boolean => id.endsWith('_energy');
+    const pie = guessFromEntities(
+      { ...BASE, kind: 'pie', entities: [{ entity: 'sensor.grid_import_energy' }] },
+      isMeter,
+    );
+    assert.deepEqual([pie.kind, pie.source, pie.stat], ['pie', 'statistics', 'change']);
+    const card = (marks: unknown, extra: object = {}): unknown => ({
+      data: { main: { state: ['sensor.a', 'sensor.b'] } },
+      marks,
+      ...extra,
+    });
+    assert.deepEqual(reasons(card([{ pie: { data: 'main', labels: 'percent' } }])), [
+      { kind: 'markOption', key: 'labels', mark: 'pie' },
+    ]);
+    assert.deepEqual(reasons(card([{ pie: { data: 'main', inner: 0.4, center: 'total' } }])), [{ kind: 'settings' }]);
+    assert.ok(
+      reasons(card([{ lineY: { data: 'main', x: 't', y: 'v' } }])).some((r) => r.kind === 'source'),
+      "the state is a pie's source only",
+    );
+    assert.ok(
+      reasons(card([{ pie: { data: 'main' } }], { range: { group: 'g', options: ['7d'] } })).some(
+        (r) => r.kind === 'barsRange',
+      ),
+    );
   });
 });

@@ -50,6 +50,9 @@ export interface Texts {
   binRange: string;
   /** A value without a name of its own. */
   value: string;
+  /** Headers of a pie's table: the slice's name and its share of the whole. */
+  name: string;
+  share: string;
   /** After the caption when the rows are capped: "last 500 of 3,663 rows". */
   shown: (shown: string, total: string) => string;
   /** The only row of a table without data. */
@@ -97,6 +100,8 @@ const en: Texts = {
   year: 'Year',
   binRange: 'Range',
   value: 'Value',
+  name: 'Name',
+  share: 'Share',
   shown: (shown, total) => `last ${shown} of ${total} rows`,
   empty: 'No data',
   resetZoom: 'Reset zoom',
@@ -145,6 +150,8 @@ const pl: Texts = {
   year: 'Rok',
   binRange: 'Przedział',
   value: 'Wartość',
+  name: 'Nazwa',
+  share: 'Udział',
   // "z … wierszy": the genitive plural for every total above one.
   shown: (shown, total) => `ostatnie ${shown} z ${total} wierszy`,
   empty: 'Brak danych',

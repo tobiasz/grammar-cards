@@ -20,6 +20,7 @@ export const CHARTS = [
   'bedroom-temperature-distribution.yaml',
   'typical-day.yaml',
   'device-energy-share.yaml',
+  'device-energy-donut.yaml',
   'energy-year-over-year.yaml',
   'energy-month-forecast.yaml',
   'energy-time-range.yaml',

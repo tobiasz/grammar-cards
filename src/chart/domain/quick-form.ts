@@ -10,13 +10,18 @@
 //   span: today by the hour (24 hours from midnight: the hour of the day names one bar only within a day), 7 or
 //   30 days by the day, 12 months by the month; the statistics' period or the history's resample bucket follows.
 //   No time range buttons: a button's span would not fit the bars' hours, days or months.
+// - Pie: one dataset of every entity (labels in `names`), a slice per entity: their state now, the average of their
+//   history over the span, or the reduce of their statistics over the span (today, 7 or 30 days, 12 months): the
+//   sum of a meter's `change`, else the mean, minimum or maximum. A donut has the total in the middle. No time range
+//   buttons, as for bars.
 // - Options the form leaves alone (`height`, `interactions`, `scales`, Home Assistant's `grid_options`, …) are kept
 //   as written (`keptOptions`); any other option is a reason.
 
 import { isRecord } from '../../core/domain/objects.ts';
 
-export const QUICK_KINDS = ['line', 'area', 'bar'] as const;
-export const QUICK_SOURCES = ['history', 'statistics'] as const;
+export const QUICK_KINDS = ['line', 'area', 'bar', 'pie'] as const;
+/** `state` (the value now) only for a pie. */
+export const QUICK_SOURCES = ['history', 'statistics', 'state'] as const;
 export const QUICK_SPANS = ['24h', '7d', '30d', '12mo'] as const;
 export const QUICK_PERIODS = ['auto', 'hour', 'day', 'week', 'month'] as const;
 export const QUICK_STATS = ['mean', 'min', 'max', 'change'] as const;
@@ -44,6 +49,8 @@ export interface QuickForm {
   entities: QuickEntity[];
   kind: QuickKind;
   smooth: boolean;
+  /** A pie with a hole and the total in it. */
+  donut: boolean;
   source: QuickSource;
   period: QuickPeriod;
   stat: QuickStat;
@@ -101,10 +108,20 @@ const KEPT = new Set([
   'clip',
   'focus',
 ]);
-const DATASET_KEYS = new Set(['history', 'statistics', 'period', 'stat', 'resample', 'names']);
+const DATASET_KEYS = new Set(['history', 'statistics', 'state', 'period', 'stat', 'resample', 'names']);
 const LINE_KEYS = new Set(['data', 'x', 'y', 'stroke', 'label', 'curve']);
 const AREA_KEYS = new Set(['data', 'x', 'y', 'fill', 'curve', 'gradient', 'decorative']);
 const BAR_KEYS = new Set(['data', 'x', 'y', 'z', 'fill', 'radius', 'layout']);
+const PIE_KEYS = new Set(['data', 'inner', 'center', 'reduce']);
+/** A donut as the form writes it. */
+const DONUT = { inner: 0.6, center: 'total' } as const;
+/** A pie's reduce of statistics by value: a meter's change adds up (the default), the others as they are. */
+const PIE_REDUCE: Readonly<Record<QuickStat, string | undefined>> = {
+  change: undefined,
+  mean: 'mean',
+  min: 'min',
+  max: 'max',
+};
 
 const SPANS: Readonly<Record<QuickSpan, unknown>> = {
   '24h': '24h',
@@ -163,9 +180,11 @@ export function formToConfig(form: QuickForm, context: QuickContext): Record<str
   const config: Record<string, unknown> = {};
   if (form.name) config['name'] = form.name;
   if (form.icon) config['icon'] = form.icon;
-  const span = (form.kind === 'bar' ? BAR_SPANS : SPANS)[form.span];
-  if (!sameValue(span, '24h')) config['span'] = span;
-  if (form.range && form.kind !== 'bar') {
+  const pie = form.kind === 'pie';
+  // A pie of states now has no span; other pies cover the bars' windows (24 hours: today).
+  const span = (form.kind === 'bar' || pie ? BAR_SPANS : SPANS)[form.span];
+  if (!sameValue(span, '24h') && !(pie && form.source === 'state')) config['span'] = span;
+  if (form.range && form.kind !== 'bar' && !pie) {
     config['range'] = {
       group: form.group || DEFAULT_GROUP,
       options: RANGE_OPTIONS.map((o, i) => {
@@ -179,9 +198,27 @@ export function formToConfig(form: QuickForm, context: QuickContext): Record<str
   const period = form.period === 'auto' || form.kind === 'bar' ? AUTO_PERIOD[form.span] : form.period;
   const source = (list: string | readonly string[]): Record<string, unknown> => {
     if (form.source === 'statistics') return { statistics: list, period, stat: form.stat };
+    // State is a pie's source only: anything else reads history.
     if (form.kind === 'bar') return { history: list, resample: BAR_BUCKET[form.span] };
     return form.resample ? { history: list, resample: form.resample } : { history: list };
   };
+
+  if (pie) {
+    const names = Object.fromEntries(ids.map((id, i) => [id, labels[i] ?? id]));
+    const list = ids.length === 1 ? (ids[0] ?? '') : ids;
+    const dataset =
+      form.source === 'state'
+        ? { state: list }
+        : form.source === 'statistics'
+          ? { statistics: list, period: AUTO_PERIOD[form.span], stat: form.stat }
+          : { history: list };
+    config['data'] = { main: { ...dataset, names } };
+    const reduce =
+      form.source === 'statistics' ? PIE_REDUCE[form.stat] : form.source === 'history' ? 'mean' : undefined;
+    config['marks'] = [{ pie: { data: 'main', ...(form.donut ? DONUT : {}), ...(reduce ? { reduce } : {}) } }];
+    config['color'] = colorScale(labels, entities, context.palette);
+    return config;
+  }
 
   if (form.kind === 'bar') {
     const one = ids.length === 1;
@@ -251,9 +288,8 @@ export function configToForm(config: unknown): { form: QuickForm } | { reasons: 
   const datasets = Object.entries(data).map(([name, d]) => [name, isRecord(d) ? d : {}] as const);
   for (const [name, d] of datasets) {
     for (const key of Object.keys(d)) if (!DATASET_KEYS.has(key)) why({ kind: 'datasetOption', key, dataset: name });
-    const list = d['history'] ?? d['statistics'];
-    if (!isEntityList(list) || (d['history'] !== undefined && d['statistics'] !== undefined))
-      why({ kind: 'source', dataset: name });
+    const sources = ['history', 'statistics', 'state'].filter((k) => d[k] !== undefined);
+    if (sources.length !== 1 || !isEntityList(d[sources[0] ?? ''])) why({ kind: 'source', dataset: name });
   }
 
   const marks: Mark[] = (Array.isArray(c['marks']) ? c['marks'] : []).map((m) => {
@@ -261,7 +297,16 @@ export function configToForm(config: unknown): { form: QuickForm } | { reasons: 
     return { type, options: isRecord(options) ? options : {} };
   });
   for (const { type, options } of marks) {
-    const keys = type === 'lineY' ? LINE_KEYS : type === 'areaY' ? AREA_KEYS : type === 'barY' ? BAR_KEYS : null;
+    const keys =
+      type === 'lineY'
+        ? LINE_KEYS
+        : type === 'areaY'
+          ? AREA_KEYS
+          : type === 'barY'
+            ? BAR_KEYS
+            : type === 'pie'
+              ? PIE_KEYS
+              : null;
     if (!keys) why({ kind: 'layer', mark: type });
     else for (const key of Object.keys(options)) if (!keys.has(key)) why({ kind: 'markOption', key, mark: type });
   }
@@ -269,18 +314,26 @@ export function configToForm(config: unknown): { form: QuickForm } | { reasons: 
     if (!marks.some((m) => m.options['data'] === name)) why({ kind: 'unusedDataset', dataset: name });
 
   const bars = marks.filter((m) => m.type === 'barY');
+  const pies = marks.filter((m) => m.type === 'pie');
   const lines = marks.filter((m) => m.type === 'lineY');
   const areas = marks.filter((m) => m.type === 'areaY');
-  const kind: QuickKind = bars.length ? 'bar' : areas.length ? 'area' : 'line';
-  if (!marks.length || (bars.length && marks.length > 1)) why({ kind: 'layers' });
-  const spans = kind === 'bar' ? BAR_SPANS : SPANS;
-  const span = QUICK_SPANS.find((k) => sameValue(spans[k], c['span'] ?? '24h'));
+  const kind: QuickKind = pies.length ? 'pie' : bars.length ? 'bar' : areas.length ? 'area' : 'line';
+  if (!marks.length || ((bars.length || pies.length) && marks.length > 1)) why({ kind: 'layers' });
+  const first = datasets[0]?.[1] ?? {};
+  const states = first['state'] !== undefined;
+  if (states && kind !== 'pie') why({ kind: 'source', dataset: datasets[0]?.[0] ?? '' });
+  const spans = kind === 'bar' || kind === 'pie' ? BAR_SPANS : SPANS;
+  // A pie of states now: no span of its own (the form writes none).
+  const span =
+    states && kind === 'pie' && c['span'] === undefined
+      ? '24h'
+      : QUICK_SPANS.find((k) => sameValue(spans[k], c['span'] ?? '24h'));
   if (!span) why({ kind: 'span' });
 
   const range = c['range'];
   let rangeLabels: string[] | undefined;
   if (range !== undefined) {
-    if (kind === 'bar') why({ kind: 'barsRange' });
+    if (kind === 'bar' || kind === 'pie') why({ kind: 'barsRange' });
     const options = isRecord(range) && Array.isArray(range['options']) ? range['options'] : null;
     const shown =
       isRecord(range) &&
@@ -294,7 +347,6 @@ export function configToForm(config: unknown): { form: QuickForm } | { reasons: 
   }
 
   // The entities in order, with their colors and labels.
-  const first = datasets[0]?.[1] ?? {};
   const color = isRecord(c['color']) ? c['color'] : {};
   const domain = Array.isArray(color['domain']) ? color['domain'] : [];
   const colors = Array.isArray(color['range']) ? color['range'] : [];
@@ -306,13 +358,15 @@ export function configToForm(config: unknown): { form: QuickForm } | { reasons: 
     if (text(label)) e.label = String(label);
     entities.push(e);
   };
-  if (kind === 'bar') {
+  if (kind === 'bar' || kind === 'pie') {
     const bar = bars[0]?.options ?? {};
-    const list = [first['history'] ?? first['statistics']].flat().filter((e): e is string => typeof e === 'string');
+    const list = [first['history'] ?? first['statistics'] ?? first['state']]
+      .flat()
+      .filter((e): e is string => typeof e === 'string');
     const names = isRecord(first['names']) ? first['names'] : {};
     list.forEach((entity, i) => {
       const at = domain.indexOf(names[entity]);
-      add(entity, list.length === 1 ? bar['fill'] : colors[at >= 0 ? at : i], names[entity]);
+      add(entity, kind === 'bar' && list.length === 1 ? bar['fill'] : colors[at >= 0 ? at : i], names[entity]);
     });
   } else {
     for (const line of lines) {
@@ -336,6 +390,7 @@ export function configToForm(config: unknown): { form: QuickForm } | { reasons: 
   if (reasons.length) return { reasons };
 
   const statistics = first['statistics'] !== undefined;
+  const pie = pies[0]?.options ?? {};
   const period = (QUICK_PERIODS as readonly unknown[]).includes(first['period'])
     ? (first['period'] as QuickPeriod)
     : 'auto';
@@ -346,11 +401,12 @@ export function configToForm(config: unknown): { form: QuickForm } | { reasons: 
     entities,
     kind,
     smooth: kind === 'bar' || marks.some((m) => m.options['curve'] === 'smooth'),
-    source: statistics ? 'statistics' : 'history',
-    period: kind === 'bar' || period === AUTO_PERIOD[span ?? '24h'] ? 'auto' : period,
+    donut: pie['inner'] !== undefined,
+    source: statistics ? 'statistics' : states ? 'state' : 'history',
+    period: kind === 'bar' || kind === 'pie' || period === AUTO_PERIOD[span ?? '24h'] ? 'auto' : period,
     stat: (QUICK_STATS as readonly unknown[]).includes(first['stat']) ? (first['stat'] as QuickStat) : 'mean',
     resample:
-      kind !== 'bar' && (QUICK_RESAMPLES as readonly unknown[]).includes(resample ?? '')
+      kind !== 'bar' && kind !== 'pie' && (QUICK_RESAMPLES as readonly unknown[]).includes(resample ?? '')
         ? ((resample ?? '') as QuickResample)
         : '15min',
     span: span ?? '24h',
@@ -420,7 +476,7 @@ export function guessFromEntities(form: QuickForm, isMeter: (entity: string) => 
   const ids = form.entities.map((e) => e.entity).filter(Boolean);
   const meters = ids.filter(isMeter).length;
   if (meters && meters === ids.length && !(form.source === 'statistics' && form.stat === 'change'))
-    return { ...form, source: 'statistics', stat: 'change', kind: 'bar', range: false };
+    return { ...form, source: 'statistics', stat: 'change', kind: form.kind === 'pie' ? 'pie' : 'bar', range: false };
   if (!meters && form.stat === 'change')
     return { ...form, stat: 'mean', kind: form.kind === 'bar' ? 'line' : form.kind };
   return form;

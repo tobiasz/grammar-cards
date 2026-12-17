@@ -9,6 +9,7 @@ import {
   expressionEntities,
   highlightMode,
   interactionOptions,
+  isPieChart,
   legendToggle,
   parseCardConfig,
   tableOption,
@@ -301,5 +302,55 @@ describe('legend', () => {
       /^Error: legend: unknown option "label" \(toggle; the legend itself is color.legend\)$/,
     );
     assert.throws(() => config({ legend: true }, { toggle: 'yes' }), /^Error: legend.toggle: true or false$/);
+  });
+});
+
+describe('pie', () => {
+  const pie = (o: unknown = {}, extra: object = {}): CardConfig =>
+    parseCardConfig({ data: { e: { statistics: 'sensor.e' } }, marks: [{ pie: o }], ...extra });
+
+  it('takes a pie alone with its options', () => {
+    assert.ok(isPieChart(pie()));
+    assert.doesNotThrow(() =>
+      pie({
+        value: 'v',
+        reduce: 'mean',
+        inner: 0.6,
+        center: 'total',
+        labels: 'percent',
+        sort: 'none',
+        angles: [-90, 90],
+        gap: 0,
+        corner: 4,
+      }),
+    );
+    assert.doesNotThrow(() => pie({ center: '= total.toFixed(0)', labels: false }));
+    assert.doesNotThrow(() => pie({}, { interactions: { tap: 'none', pin: false } }));
+    assert.equal(isPieChart(pie({}, { definition: 'return {}' })), false, 'a definition draws instead');
+  });
+
+  it('rejects other layers, facets and what needs a time axis', () => {
+    const base = { data: { e: { statistics: 'sensor.e' } } };
+    assert.throws(
+      () => parseCardConfig({ ...base, marks: [{ pie: {} }, { lineY: { x: 't', y: 'v' } }] }),
+      /^Error: pie: draws alone/,
+    );
+    assert.throws(() => pie({}, { facet: { by: 'series' } }), /^Error: pie: not with facet:/);
+    assert.throws(() => pie({}, { interactions: { zoom: 'x' } }), /^Error: interactions.zoom: not with pie:/);
+    assert.throws(() => pie({}, { interactions: { brush: true } }), /^Error: interactions.brush: not with pie:/);
+    assert.throws(() => pie({}, { interactions: { sync: 'house' } }), /^Error: interactions.sync: not with pie:/);
+  });
+
+  it('rejects options of the wrong kind', () => {
+    assert.throws(() => pie({ reduce: 'avg' }), /^Error: pie.reduce: sum, mean/);
+    assert.throws(() => pie({ inner: 1 }), /^Error: pie.inner: a number from 0/);
+    assert.throws(() => pie({ inner: '60%' }), /^Error: pie.inner/);
+    assert.throws(() => pie({ center: 'sum' }), /^Error: pie.center: total, or an expression/);
+    assert.throws(() => pie({ labels: true }), /^Error: pie.labels: percent, value, name or false/);
+    assert.throws(() => pie({ sort: 'desc' }), /^Error: pie.sort: value or none/);
+    assert.throws(() => pie({ angles: [90, -90] }), /^Error: pie.angles/);
+    assert.throws(() => pie({ angles: [0, 400] }), /^Error: pie.angles/);
+    assert.throws(() => pie({ gap: -1 }), /^Error: pie.gap: a number from 0/);
+    assert.throws(() => pie({ corner: 'round' }), /^Error: pie.corner/);
   });
 });

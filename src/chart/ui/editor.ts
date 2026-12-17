@@ -10,8 +10,8 @@
 // - The entity rows are Home Assistant entity pickers (`ha-selector`), a color swatch and a remove button; an empty
 //   picker under them adds an entity. Picking meters only (energy, gas, water) turns the chart to bars of the amount
 //   used per period from statistics (guessFromEntities). The rest is one `ha-form` per section, whose fields follow
-//   the choices (statistics: period and value, bars the value only, their period following the span; history:
-//   the resample of a line).
+//   the choices (statistics: period and value, bars and pies the value only, their period following the span;
+//   history: the resample of a line). A pie offers the state now as a source too (and then no span), and a donut.
 // - Home Assistant loads its form elements lazily: before the first draw, the editor asks for a built-in card's
 //   editor (which loads `ha-form` and `ha-selector`), as custom cards do.
 
@@ -65,13 +65,13 @@ const TEMPLATE = `
 </style>
 <div class="heading heading-entities"><ha-icon icon="mdi:format-list-bulleted"></ha-icon><span class="title-entities"></span></div>
 <div class="rows"></div>
-<div class="heading"><ha-icon icon="mdi:chart-line"></ha-icon><span class="title-chart"></span></div>
+<div class="heading heading-chart"><ha-icon icon="mdi:chart-line"></ha-icon><span class="title-chart"></span></div>
 <ha-form class="form-chart"></ha-form>
-<div class="heading"><ha-icon icon="mdi:database-outline"></ha-icon><span class="title-data"></span></div>
+<div class="heading heading-data"><ha-icon icon="mdi:database-outline"></ha-icon><span class="title-data"></span></div>
 <ha-form class="form-data"></ha-form>
-<div class="heading"><ha-icon icon="mdi:clock-outline"></ha-icon><span class="title-time"></span></div>
+<div class="heading heading-time"><ha-icon icon="mdi:clock-outline"></ha-icon><span class="title-time"></span></div>
 <ha-form class="form-time"></ha-form>
-<div class="heading"><ha-icon icon="mdi:card-text-outline"></ha-icon><span class="title-card"></span></div>
+<div class="heading heading-card"><ha-icon icon="mdi:card-text-outline"></ha-icon><span class="title-card"></span></div>
 <ha-form class="form-card"></ha-form>
 <p class="more"></p>
 `;
@@ -227,6 +227,7 @@ export class ChartGrammarCardEditor extends HTMLElement {
       icon: form.icon,
       kind: form.kind,
       smooth: form.smooth,
+      donut: form.donut,
       source: form.source,
       period: form.period,
       stat: form.stat,
@@ -239,11 +240,12 @@ export class ChartGrammarCardEditor extends HTMLElement {
     const labels: Record<string, string> = {
       kind: t.kind,
       smooth: t.smooth,
+      donut: t.donut,
       source: t.source,
       period: t.period,
       stat: t.stat,
       resample: t.resample,
-      span: form.kind === 'bar' ? t.barSpan : t.span,
+      span: form.kind === 'bar' || form.kind === 'pie' ? t.barSpan : t.span,
       range: t.range,
       group: t.group,
       name: t.name,
@@ -252,12 +254,19 @@ export class ChartGrammarCardEditor extends HTMLElement {
     };
     const longHistory = form.source === 'history' && (form.span === '30d' || form.span === '12mo');
     const helpers: Record<string, string> = {
-      ...(longHistory ? { span: t.spanHint } : form.kind === 'bar' ? { span: t.barsRangeHint } : {}),
+      ...(longHistory
+        ? { span: t.spanHint }
+        : form.kind === 'bar' || form.kind === 'pie'
+          ? { span: t.barsRangeHint }
+          : {}),
       group: t.groupHint,
     };
     for (const { key } of SECTIONS) {
       const element = this._part<HaForm>(`.form-${key}`);
-      element.schema = schema(key, form, t);
+      const fields = schema(key, form, t);
+      element.schema = fields;
+      // A section without fields (a pie of states now has no span) is not shown.
+      element.hidden = this._part(`.heading-${key}`).hidden = fields.length === 0;
       element.data = data;
       element.computeLabel = (s) => labels[s.name] ?? '';
       element.computeHelper = (s) => helpers[s.name] ?? '';
@@ -298,6 +307,7 @@ export class ChartGrammarCardEditor extends HTMLElement {
       icon: typeof v['icon'] === 'string' ? v['icon'] : '',
       kind: pick(QUICK_KINDS, 'kind', form.kind),
       smooth: v['smooth'] === true,
+      donut: v['donut'] === true,
       source: pick(QUICK_SOURCES, 'source', form.source),
       period: pick(QUICK_PERIODS, 'period', form.period),
       stat: pick(QUICK_STATS, 'stat', form.stat),
@@ -309,6 +319,9 @@ export class ChartGrammarCardEditor extends HTMLElement {
     };
     // History has no "used in the period": a meter's history is drawn as its average.
     if (next.source === 'history' && next.stat === 'change') next.stat = 'mean';
+    // The state now is a pie's source only; a pie starts as a donut.
+    if (next.kind !== 'pie' && next.source === 'state') next.source = 'history';
+    if (next.kind === 'pie' && form.kind !== 'pie') next.donut = true;
     this._change(next, { rows: false });
   }
 
@@ -381,11 +394,12 @@ function schema(section: Section, form: QuickForm, t: EditorTexts): unknown[] {
     selector: { select: { mode, options: choices.map((value) => ({ value, label: words[value] })) } },
   });
   const bars = form.kind === 'bar';
+  const pie = form.kind === 'pie';
   switch (section) {
     case 'chart':
       return [
         select('kind', QUICK_KINDS, t.kinds, 'box'),
-        ...(bars ? [] : [{ name: 'smooth', selector: { boolean: {} } }]),
+        ...(bars ? [] : [{ name: pie ? 'donut' : 'smooth', selector: { boolean: {} } }]),
       ];
     case 'data':
       return [
@@ -395,7 +409,7 @@ function schema(section: Section, form: QuickForm, t: EditorTexts): unknown[] {
           selector: {
             select: {
               mode: 'box',
-              options: QUICK_SOURCES.map((value) => ({
+              options: QUICK_SOURCES.filter((value) => pie || value !== 'state').map((value) => ({
                 value,
                 label: t.sources[value],
                 description: t.sourceHints[value],
@@ -403,9 +417,9 @@ function schema(section: Section, form: QuickForm, t: EditorTexts): unknown[] {
             },
           },
         },
-        // Bars: the period follows the span (the time section names it).
+        // Bars and pies: the period follows the span (the time section names it).
         ...(form.source === 'statistics'
-          ? bars
+          ? bars || pie
             ? [select('stat', QUICK_STATS, t.stats)]
             : [
                 {
@@ -414,14 +428,15 @@ function schema(section: Section, form: QuickForm, t: EditorTexts): unknown[] {
                   schema: [select('period', QUICK_PERIODS, t.periods), select('stat', QUICK_STATS, t.stats)],
                 },
               ]
-          : bars
+          : bars || pie
             ? []
             : [select('resample', QUICK_RESAMPLES, t.resamples)]),
       ];
     case 'time':
+      if (pie && form.source === 'state') return [];
       return [
-        select('span', QUICK_SPANS, bars ? t.barSpans : t.spans),
-        ...(bars
+        select('span', QUICK_SPANS, bars ? t.barSpans : pie ? t.pieSpans : t.spans),
+        ...(bars || pie
           ? []
           : [
               { name: 'range', selector: { boolean: {} } },

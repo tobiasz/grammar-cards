@@ -15,6 +15,7 @@ import type { HeaderItemConfig } from '../../core/domain/header.ts';
 import { isRecord } from '../../core/domain/objects.ts';
 import { parseRange, type RangeConfig } from '../../core/domain/range.ts';
 import { checkTimeOptions, type Duration, type SpanConfig } from '../../core/domain/time.ts';
+import { PIE_LABELS, PIE_REDUCERS, PIE_SORTS, type PieLabels, type PieReducer, type PieSort } from './pie.ts';
 
 // --- Marks -------------------------------------------------------------------------------------------------------
 
@@ -127,6 +128,46 @@ export interface MarkOptionsConfig {
 
 /** A layer: a one-key object {markName: options}. */
 export type MarkEntry = Readonly<Record<string, MarkOptionsConfig | null | undefined>>;
+
+/** `pie:` options (domain/pie.ts, adapters/tanstack/pie.ts); `color` names the slices (default `series`). */
+export interface PieMarkConfig extends MarkOptionsConfig {
+  /** The value of a row (a field or "= …"); default `v`. */
+  value?: ChannelConfig;
+  /** How the rows of a slice become its value; default `sum`. */
+  reduce?: PieReducer;
+  /** A donut: the hole's radius as a share of the outer one (0 ≤ inner < 1); default 0, a pie. */
+  inner?: number;
+  /** Text in the middle of a donut: `total` (the sum with its unit) or an expression over `total` and `slices`. */
+  center?: string;
+  /** Text on slices of at least 8 %: their share, value or name; default none (the legend names them). */
+  labels?: PieLabels | false;
+  /** `value` (default): the largest slice first; `none`: as the rows or `color.domain` order them. */
+  sort?: PieSort;
+  /** Start and end angle in degrees, clockwise from 12 o'clock; default [0, 360], `[-90, 90]` a half ring. */
+  angles?: readonly [number, number];
+  /** Empty angle between slices, in degrees; default 1. */
+  gap?: number;
+  /** Rounded slice corners, in px; default 0. */
+  corner?: number;
+}
+
+/** The options `pie:` takes besides those of every mark (data, label, unit, precision, tooltip, fill, …). */
+export const PIE_OPTIONS: readonly string[] = [
+  'value',
+  'reduce',
+  'inner',
+  'center',
+  'labels',
+  'sort',
+  'angles',
+  'gap',
+  'corner',
+];
+
+/** True when the config draws a pie (`marks:` holds a `pie:`; a `definition` draws instead). */
+export function isPieChart(config: Pick<CardConfig, 'marks' | 'definition'>): boolean {
+  return !config.definition && Array.isArray(config.marks) && config.marks.some((e) => markEntry(e)?.[0] === 'pie');
+}
 
 /** The name and options of a layer, or undefined for an empty entry. */
 export function markEntry(
@@ -470,8 +511,58 @@ export function parseCardConfig(raw: unknown): CardConfig {
   highlightMode(config);
   checkInteractions(config);
   checkLegend(config.legend);
+  checkPie(config);
   parseRange(config.range);
   return config;
+}
+
+const oneOf = (v: unknown, values: readonly string[]): boolean => typeof v === 'string' && values.includes(v);
+
+// A `pie:` draws alone, without what needs x and y axes, with its own options as written.
+function checkPie(config: CardConfig): void {
+  if (!isPieChart(config)) return;
+  const entries = (config.marks || []).filter((e) => markEntry(e));
+  if (entries.length > 1) throw new Error('pie: draws alone (one pie: and no other layers in marks:)');
+  if (config.facet) throw new Error('pie: not with facet: (small multiples of pies are not supported)');
+  const i = interactionOptions(config);
+  for (const [option, on] of [
+    ['zoom', i.zoom && !i.brush],
+    ['brush', i.brush],
+    ['sync', i.sync !== null],
+  ] as const) {
+    if (on) throw new Error(`interactions.${option}: not with pie: (a pie has no time axis)`);
+  }
+  const o: Readonly<Record<string, unknown>> = markEntry(entries[0])?.[1] || {};
+  const { reduce, inner, center, labels, sort, angles, gap, corner } = o;
+  if (reduce !== undefined && !oneOf(reduce, PIE_REDUCERS))
+    throw new Error(`pie.reduce: ${PIE_REDUCERS.join(', ')}, not ${quote(reduce)}`);
+  if (inner !== undefined && !(typeof inner === 'number' && inner >= 0 && inner < 1))
+    throw new Error(`pie.inner: a number from 0 (a pie) to below 1 (a thin ring), e.g. 0.6, not ${quote(inner)}`);
+  if (center !== undefined && center !== 'total' && !(typeof center === 'string' && center.trim().startsWith('=')))
+    throw new Error(`pie.center: total, or an expression ("= …" over total and slices), not ${quote(center)}`);
+  if (labels !== undefined && labels !== false && !oneOf(labels, PIE_LABELS))
+    throw new Error(`pie.labels: ${PIE_LABELS.join(', ')} or false, not ${quote(labels)}`);
+  if (sort !== undefined && !oneOf(sort, PIE_SORTS))
+    throw new Error(`pie.sort: ${PIE_SORTS.join(' or ')}, not ${quote(sort)}`);
+  if (angles !== undefined) {
+    const ok =
+      Array.isArray(angles) &&
+      angles.length === 2 &&
+      angles.every((a) => typeof a === 'number' && Number.isFinite(a)) &&
+      angles[0] < angles[1] &&
+      angles[1] - angles[0] <= 360;
+    if (!ok)
+      throw new Error(
+        `pie.angles: [start, end] in degrees, start < end, at most 360 apart (e.g. [-90, 90]), not ${quote(angles)}`,
+      );
+  }
+  for (const [option, v] of [
+    ['gap', gap],
+    ['corner', corner],
+  ] as const) {
+    if (v !== undefined && !(typeof v === 'number' && Number.isFinite(v) && v >= 0))
+      throw new Error(`pie.${option}: a number from 0, not ${quote(v)}`);
+  }
 }
 
 /** The card's `highlight:` (undefined: the default; `false` is `none`); any other value is a config error. */

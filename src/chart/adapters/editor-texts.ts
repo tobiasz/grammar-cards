@@ -27,6 +27,8 @@ export interface EditorTexts {
   kind: string;
   kinds: Readonly<Record<QuickKind, string>>;
   smooth: string;
+  /** A pie with a hole and the total in it. */
+  donut: string;
   source: string;
   sources: Readonly<Record<QuickSource, string>>;
   /** Under the source: what it is, by source. */
@@ -42,6 +44,8 @@ export interface EditorTexts {
   /** Bars: the span's label and choices, with the bar each stands on (24 hours: today, by the hour). */
   barSpan: string;
   barSpans: Readonly<Record<QuickSpan, string>>;
+  /** A pie's span choices: the window its slices add up (24 hours: today). */
+  pieSpans: Readonly<Record<QuickSpan, string>>;
   /** Under the span: history of a span longer than the recorder usually keeps. */
   spanHint: string;
   range: string;
@@ -74,13 +78,15 @@ const en: EditorTexts = {
   time: 'Time',
   card: 'Card',
   kind: 'Chart type',
-  kinds: { line: 'Line', area: 'Area', bar: 'Bars' },
+  kinds: { line: 'Line', area: 'Area', bar: 'Bars', pie: 'Pie' },
   smooth: 'Smooth curve',
+  donut: 'Donut with the total in the middle',
   source: 'Data source',
-  sources: { history: 'History', statistics: 'Statistics' },
+  sources: { history: 'History', statistics: 'Statistics', state: 'Now' },
   sourceHints: {
     history: 'Every recorded value, kept for about 10 days.',
     statistics: 'Hourly summaries Home Assistant keeps for good: for months and years.',
+    state: 'The value of each entity right now.',
   },
   period: 'Per',
   periods: { auto: 'Automatic', hour: 'Hour', day: 'Day', week: 'Week', month: 'Month' },
@@ -97,6 +103,7 @@ const en: EditorTexts = {
     '30d': '30 days, by the day',
     '12mo': '12 months, by the month',
   },
+  pieSpans: { '24h': 'Today', '7d': 'Last 7 days', '30d': 'Last 30 days', '12mo': 'Last 12 months' },
   spanHint: 'History usually goes back about 10 days: for longer spans, pick long-term statistics.',
   range: 'Time range buttons on the card',
   barsRangeHint: 'Time range buttons come with lines and areas.',
@@ -119,7 +126,7 @@ const en: EditorTexts = {
       case 'layer':
         return `the layer ${code(r.mark || '?')}`;
       case 'source':
-        return `the dataset ${code(r.dataset)}: not the history or statistics of entities`;
+        return `the dataset ${code(r.dataset)}: not the history or statistics of entities (or their state, for a pie)`;
       case 'unusedDataset':
         return `the dataset ${code(r.dataset)}, which no layer draws`;
       case 'span':
@@ -129,9 +136,9 @@ const en: EditorTexts = {
       case 'rangeButtons':
         return 'its own time range buttons';
       case 'barsRange':
-        return 'time range buttons with bars';
+        return 'time range buttons with bars or a pie';
       case 'layers':
-        return 'layers other than one line or area per entity, or bars alone';
+        return 'layers other than one line or area per entity, or bars or a pie alone';
       case 'sharedDataset':
         return 'several entities in one dataset of a line';
       case 'settings':
@@ -151,13 +158,15 @@ const pl: EditorTexts = {
   time: 'Czas',
   card: 'Karta',
   kind: 'Rodzaj wykresu',
-  kinds: { line: 'Linia', area: 'Obszar', bar: 'Słupki' },
+  kinds: { line: 'Linia', area: 'Obszar', bar: 'Słupki', pie: 'Kołowy' },
   smooth: 'Wygładzona linia',
+  donut: 'Pierścień z sumą w środku',
   source: 'Źródło danych',
-  sources: { history: 'Historia', statistics: 'Statystyki' },
+  sources: { history: 'Historia', statistics: 'Statystyki', state: 'Teraz' },
   sourceHints: {
     history: 'Każda zapisana wartość, trzymana zwykle przez ok. 10 dni.',
     statistics: 'Godzinowe podsumowania, które Home Assistant trzyma na stałe: na miesiące i lata.',
+    state: 'Bieżąca wartość każdej encji.',
   },
   period: 'Na',
   periods: { auto: 'Automatycznie', hour: 'Godzinę', day: 'Dzień', week: 'Tydzień', month: 'Miesiąc' },
@@ -174,6 +183,7 @@ const pl: EditorTexts = {
     '30d': '30 dni, co dzień',
     '12mo': '12 miesięcy, co miesiąc',
   },
+  pieSpans: { '24h': 'Dziś', '7d': 'Ostatnie 7 dni', '30d': 'Ostatnie 30 dni', '12mo': 'Ostatnie 12 miesięcy' },
   spanHint: 'Historia sięga zwykle ok. 10 dni wstecz: dla dłuższych okresów wybierz statystyki długoterminowe.',
   range: 'Przyciski zakresu czasu na karcie',
   barsRangeHint: 'Przyciski zakresu działają z liniami i obszarami.',
@@ -196,7 +206,7 @@ const pl: EditorTexts = {
       case 'layer':
         return `warstwa ${code(r.mark || '?')}`;
       case 'source':
-        return `zbiór ${code(r.dataset)}: nie historia ani statystyki encji`;
+        return `zbiór ${code(r.dataset)}: nie historia ani statystyki encji (ani ich stan, przy wykresie kołowym)`;
       case 'unusedDataset':
         return `zbiór ${code(r.dataset)}, którego nie rysuje żadna warstwa`;
       case 'span':
@@ -206,9 +216,9 @@ const pl: EditorTexts = {
       case 'rangeButtons':
         return 'własne przyciski zakresu czasu';
       case 'barsRange':
-        return 'przyciski zakresu czasu przy słupkach';
+        return 'przyciski zakresu czasu przy słupkach lub wykresie kołowym';
       case 'layers':
-        return 'warstwy inne niż linia lub obszar na encję albo same słupki';
+        return 'warstwy inne niż linia lub obszar na encję albo same słupki lub sam wykres kołowy';
       case 'sharedDataset':
         return 'kilka encji w jednym zbiorze linii';
       case 'settings':

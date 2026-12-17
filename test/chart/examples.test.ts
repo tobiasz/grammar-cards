@@ -12,7 +12,7 @@ import { describe, it } from 'node:test';
 import { createFormatter } from '../../src/core/adapters/format.ts';
 import { headerItemProblem, headerValues } from '../../src/core/domain/header.ts';
 import type { ChartBuilder } from '../../src/chart/adapters/tanstack/chart-builder.ts';
-import type { CardConfig } from '../../src/chart/domain/config.ts';
+import { type CardConfig, isPieChart } from '../../src/chart/domain/config.ts';
 import { applyRange, parseRange } from '../../src/core/domain/range.ts';
 import { chartWindow } from '../../src/core/domain/time.ts';
 import { VERSION } from '../../src/chart/names.ts';
@@ -96,6 +96,21 @@ function tableHoldsTooltipValues(builder: ChartBuilder, points: readonly tc.Char
   assert.ok(checked > 0 || values.size === 0, 'no tooltip line checked');
 }
 
+// A pie's tooltip (the slice, then its value and share) is the slice's row of the table view.
+function tableHoldsSlices(builder: ChartBuilder, points: readonly tc.ChartPoint[]): void {
+  const rows = new Map(builder.table(points).rows.map((r) => [r.header, r.cells]));
+  const tip = builder.tooltip();
+  let checked = 0;
+  for (const p of points) {
+    const [slice = '', line] = tip.format(p).split('\n');
+    const cells = rows.get(slice);
+    assert.ok(cells, `slice "${slice}" is not in the table`);
+    assert.equal(line, `${cells[0]} (${cells[1]})`);
+    checked += 1;
+  }
+  assert.ok(checked > 0, 'no slice checked');
+}
+
 describe('documented cards', () => {
   it('finds the examples and the cards in the docs', () => {
     assert.ok(examples.length >= 7, `only ${examples.length} examples`);
@@ -151,7 +166,8 @@ describe('documented cards', () => {
       for (const s of builder.series().slice(0, 5))
         assert.ok(description.includes(`${s.label}:`), `${s.label} in "${description}"`);
       assert.ok(scene.points.length > 0, 'no points');
-      tableHoldsTooltipValues(builder, scene.points);
+      if (isPieChart(config)) tableHoldsSlices(builder, scene.points);
+      else tableHoldsTooltipValues(builder, scene.points);
       // Tooltip expressions run on hover only: format a few points so they run here too.
       if (config.tooltip !== false) {
         const text = builder.tooltip().formatGroup(scene.points.slice(0, 3));

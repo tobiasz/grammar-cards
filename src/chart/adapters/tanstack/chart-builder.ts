@@ -22,6 +22,7 @@ import { DEFAULT_THEME, HELPERS } from './helpers.ts';
 import type { HighlightPlan } from './highlight.ts';
 import { isMidnight, scaleTime, type TimeTickLabel } from './local-time-scale.ts';
 import { scaleLinearLocale } from './scales.ts';
+import { type PieModel, pieDescription, pieTable } from './pie.ts';
 import { buildSpec, type CardSpec } from './spec.ts';
 import { fieldName, fieldValue, markDatasetKey } from './mark-data.ts';
 import {
@@ -66,6 +67,8 @@ export class ChartBuilder {
   #focus: FocusPreset | undefined;
   #series: DataSeries[] | null = null;
   #highlight: HighlightPlan | null = null;
+  // The slices of the last build when it drew a pie.
+  #pie: PieModel | null = null;
 
   constructor({
     config,
@@ -108,6 +111,7 @@ export class ChartBuilder {
   build(): CardDefinition {
     const { config } = this.#ctx;
     this.#series = null;
+    this.#pie = null;
     if (config.definition) {
       this.#marks = { descriptions: dictionary(), order: [] };
       this.#highlight = null;
@@ -160,11 +164,12 @@ export class ChartBuilder {
 
   /** The spec of the configured marks over `data` (default: the card's rows), with the card's tooltip. */
   spec(data: Datasets = this.#ctx.data): CardSpec {
-    const { spec, marks, focus, highlight } = buildSpec(this.#ctx, data, false);
+    const { spec, marks, focus, highlight, pie } = buildSpec(this.#ctx, data, false);
     this.#marks = marks;
     this.#focus = focus;
     this.#series = null;
     this.#highlight = highlight;
+    this.#pie = pie ?? null;
     return spec;
   }
 
@@ -183,6 +188,7 @@ export class ChartBuilder {
     const texts = textsFor(this.#ctx.fmt.language);
     const words = `${windowText(this.#ctx, texts)}.`;
     if (this.#ctx.config.definition) return words;
+    if (this.#pie) return pieDescription(this.#ctx, this.#pie, texts);
     try {
       return describeChart(this.#ctx, this.series(), texts);
     } catch {
@@ -194,12 +200,14 @@ export class ChartBuilder {
   /** The table view of the last build; a `definition`'s from the points of its scene. */
   table(points: readonly TooltipPoint[] = []): TableModel {
     const texts = textsFor(this.#ctx.fmt.language);
+    if (this.#pie) return pieTable(this.#ctx, this.#pie, texts);
     const series = this.#ctx.config.definition ? pointSeries(this.#ctx, points, texts.value) : this.series();
     return tableModel(this.#ctx, series, texts);
   }
 
   /** The card's tooltip over the marks of the last build; `fill` defaults to the grouped focus of that build. */
   tooltip({ fill = this.#focus === 'group-x' }: { fill?: boolean } = {}): CardTooltip {
+    if (this.#pie) return this.#pie.tooltip;
     return cardTooltip(this.#ctx, this.#marks, { fill });
   }
 
