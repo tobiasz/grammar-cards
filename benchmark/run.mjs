@@ -1,7 +1,7 @@
 // Browser benchmark: how long chart cards take from mounting to drawn lines, on the same synthetic data. See
 // benchmark/README.md for setup and method.
 //
-//   node benchmark/run.mjs [--source list|history] [--iterations 20] [--only 10k,100k] name=bundle.js[@tag] …
+//   node benchmark/run.mjs [--source list|history] [--iterations 20] [--only 10k,100k] [--cpu-slowdown 6] name=bundle.js[@tag] …
 //
 // Each name=bundle is a card to measure: a chart-grammar-card bundle (the tag is chart-grammar-card, or give @tag for a
 // dev build), apexcharts-card.js when the name starts with "apex" (list source only: it reads the data through a
@@ -87,8 +87,11 @@ export function launch() {
   });
 }
 
-/** A fresh page with the card's bundle loaded and the scenario's fake hass ready. */
-export async function cardPage(browser, card, scenario) {
+/**
+ * A fresh page with the card's bundle loaded and the scenario's fake hass ready. cpuSlowdown above 1 then slows the
+ * page's CPU that many times (as DevTools does), to stand in for a slower device such as a wall tablet.
+ */
+export async function cardPage(browser, card, scenario, cpuSlowdown = 1) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
   const errors = [];
@@ -97,11 +100,13 @@ export async function cardPage(browser, card, scenario) {
   await page.addScriptTag({ path: card.file, type: 'module' });
   await page.waitForFunction((tag) => !!customElements.get(tag), card.tag);
   await page.evaluate(([s, p]) => (window.benchHass = makeHass(s, p)), [scenario.series, scenario.points]);
+  if (cpuSlowdown > 1)
+    await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: cpuSlowdown });
   return { context, page, errors };
 }
 
-async function sample(browser, card, scenario, source) {
-  const { context, page, errors } = await cardPage(browser, card, scenario);
+async function sample(browser, card, scenario, source, cpuSlowdown) {
+  const { context, page, errors } = await cardPage(browser, card, scenario, cpuSlowdown);
   const configs = Array.from({ length: scenario.cards }, () => cardConfig(card, scenario, source));
   const r = await page.evaluate(
     ([tag, c, n]) => runOnce(tag, c, window.benchHass, n),
@@ -128,6 +133,7 @@ async function main() {
   const source = option('source', 'list');
   const iterations = Number(option('iterations', 20));
   const only = option('only', null)?.split(',');
+  const cpuSlowdown = Number(option('cpu-slowdown', 1));
   const cards = args.map(parseCard).filter((c) => c.sources.includes(source));
   if (!cards.length) throw new Error('no cards: name=bundle.js[@tag] …');
   const browser = await launch();
@@ -139,6 +145,7 @@ async function main() {
       platform: `${process.platform} ${process.arch}`,
       source,
       iterations,
+      cpuSlowdown,
     },
     cards: Object.fromEntries(cards.map((c) => [c.name, c.file.split('/').pop()])),
     scenarios: {},
@@ -148,7 +155,7 @@ async function main() {
     // One sample of every card per round, the order reversed every other round; the first round warms up.
     for (let round = 0; round <= iterations; round++) {
       for (const card of round % 2 ? [...cards].reverse() : cards) {
-        const s = await sample(browser, card, scenario, source);
+        const s = await sample(browser, card, scenario, source, cpuSlowdown);
         if (round > 0) samples[card.name].push(s);
       }
     }
@@ -179,7 +186,8 @@ async function main() {
   }
   await browser.close();
   mkdirSync(`${HERE}/results`, { recursive: true });
-  const out = `${HERE}/results/${source}-${results.meta.date.replace(/[:.]/g, '-')}.json`;
+  const slow = cpuSlowdown > 1 ? `-cpu${cpuSlowdown}x` : '';
+  const out = `${HERE}/results/${source}${slow}-${results.meta.date.replace(/[:.]/g, '-')}.json`;
   writeFileSync(out, `${JSON.stringify(results, null, 1)}\n`);
   console.log(`→ ${out}`);
 }

@@ -30,8 +30,8 @@ node benchmark/run.mjs --source history \
 
 - A card is `name=bundle.js`: a name starting with `apex` is ApexCharts Card (list only), `mini` mini-graph-card
   (history only), anything else a Chart Grammar Card build (`@tag` for a dev build's element name).
-- `--iterations 20` (default) and `--only 10k,100k` choose how much to run. A full run of three cards takes about five
-  minutes.
+- `--iterations 20` (default) and `--only 10k,100k` choose how much to run, `--cpu-slowdown 6` slows the CPU (see
+  [Slower devices](#slower-devices)). A full run of three cards takes about five minutes.
 - The medians are printed; every sample, the heap and DOM size go to `benchmark/results/` (not in git).
 - `node benchmark/profile.mjs --source history --scenario 100k dev=dist/chart-grammar-card-dev.js@chart-grammar-card-dev`,
   after `node build.mjs --dev`, prints the functions with the most CPU time over three mounts.
@@ -102,6 +102,20 @@ DOM nodes of the dashboard: 619 (Chart Grammar), 1,370 (ApexCharts), 289 (mini-g
 The cards do different amounts: mini-graph-card draws a line without axes, ticks or grid; ApexCharts Card and Chart
 Grammar Card draw axes, grid and legend, and Chart Grammar Card makes every point a row that marks, facets, tooltips,
 tables and expressions can use.
+
+## Slower devices
+
+`--cpu-slowdown 6` slows the page's CPU that many times, as DevTools does. 6× and 10× slower than this laptop stand in,
+roughly, for a mid-range and a cheap wall tablet; only the CPU is slowed, not the GPU or memory, so a real tablet can
+differ. Typical sizes, 7 rounds, median ms, CPU 6× / 10× slower:
+
+| Scenario  | Chart Grammar, list | ApexCharts Card | Chart Grammar, history | mini-graph-card |
+| --------- | ------------------: | --------------: | ---------------------: | --------------: |
+| 1k        |           215 / 419 |       384 / 706 |              215 / 385 |       124 / 225 |
+| 10k       |           459 / 902 |       421 / 848 |              402 / 757 |       188 / 315 |
+| dashboard |          948 / 1740 |     1361 / 2741 |             738 / 1355 |       348 / 636 |
+
+A chart of a day of one sensor draws in a fifth to two fifths of a second, a dashboard of ten in one to two seconds.
 
 ## Long-running: removed cards and live updates
 
