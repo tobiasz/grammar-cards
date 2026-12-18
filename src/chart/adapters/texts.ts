@@ -53,6 +53,9 @@ export interface Texts {
   /** Headers of a pie's table: the slice's name and its share of the whole. */
   name: string;
   share: string;
+  /** Headers of a gauge's table: a ring's scale ("0–100 %") and where its value sits on it ("64%"). */
+  scale: string;
+  ofScale: string;
   /** After the caption when the rows are capped: "last 500 of 3,663 rows". */
   shown: (shown: string, total: string) => string;
   /** The only row of a table without data. */
@@ -102,6 +105,8 @@ const en: Texts = {
   value: 'Value',
   name: 'Name',
   share: 'Share',
+  scale: 'Scale',
+  ofScale: 'Of the scale',
   shown: (shown, total) => `last ${shown} of ${total} rows`,
   empty: 'No data',
   resetZoom: 'Reset zoom',
@@ -152,6 +157,8 @@ const pl: Texts = {
   value: 'Wartość',
   name: 'Nazwa',
   share: 'Udział',
+  scale: 'Skala',
+  ofScale: 'Część skali',
   // "z … wierszy": the genitive plural for every total above one.
   shown: (shown, total) => `ostatnie ${shown} z ${total} wierszy`,
   empty: 'Brak danych',

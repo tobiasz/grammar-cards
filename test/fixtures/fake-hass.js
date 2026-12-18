@@ -367,6 +367,9 @@ const daysToPickup = (t) => {
 // --- Entities -------------------------------------------------------------------------------------------------
 
 const POWER_STEP = 2 * MIN;
+// A battery at `level` % on the fixed clock's day, a percent lower every ten days before it.
+const battery = (level) => (t) =>
+  Math.min(100, Math.max(1, Math.round(level + (Date.parse('2026-12-06T00:00:00Z') - t) / (10 * D))));
 const measurement = (name, unit, deviceClass, step, value) => ({
   step,
   value,
@@ -434,6 +437,11 @@ function entities() {
     'sensor.bedroom_humidity': measurement('Bedroom humidity', '%', 'humidity', MIN, humidity),
     'sensor.solar_power': measurement('Solar power', 'W', 'power', POWER_STEP, solar),
     'sensor.house_power': measurement('House power', 'W', 'power', POWER_STEP, house),
+    // Batteries of four sensors, draining slowly (a gauge and its rings).
+    'sensor.front_door_battery': measurement('Front door battery', '%', 'battery', H, battery(92)),
+    'sensor.window_battery': measurement('Window battery', '%', 'battery', H, battery(64)),
+    'sensor.motion_battery': measurement('Motion sensor battery', '%', 'battery', H, battery(31)),
+    'sensor.leak_battery': measurement('Leak sensor battery', '%', 'battery', H, battery(12)),
     'humidifier.bedroom': {
       step: MIN,
       value: humidifierState,

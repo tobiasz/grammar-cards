@@ -14,13 +14,16 @@
 //   history over the span, or the reduce of their statistics over the span (today, 7 or 30 days, 12 months): the
 //   sum of a meter's `change`, else the mean, minimum or maximum. A donut has the total in the middle. No time range
 //   buttons, as for bars.
+// - Gauge: the pie's dataset and spans; one entity is a gauge, several are rings, each on its scale from `min` to
+//   `max` (empty: the gauge's own, 0 to 100 for values in %), its value the state now, the average of its history,
+//   or the statistics over the span (a meter's `change` added up). A needle shows one value.
 // - Options the form leaves alone (`height`, `interactions`, `scales`, Home Assistant's `grid_options`, …) are kept
 //   as written (`keptOptions`); any other option is a reason.
 
 import { isRecord } from '../../core/domain/objects.ts';
 
-export const QUICK_KINDS = ['line', 'area', 'bar', 'pie'] as const;
-/** `state` (the value now) only for a pie. */
+export const QUICK_KINDS = ['line', 'area', 'bar', 'pie', 'gauge'] as const;
+/** `state` (the value now) only for a pie or gauge. */
 export const QUICK_SOURCES = ['history', 'statistics', 'state'] as const;
 export const QUICK_SPANS = ['24h', '7d', '30d', '12mo'] as const;
 export const QUICK_PERIODS = ['auto', 'hour', 'day', 'week', 'month'] as const;
@@ -51,6 +54,11 @@ export interface QuickForm {
   smooth: boolean;
   /** A pie with a hole and the total in it. */
   donut: boolean;
+  /** A gauge's scale; null: the gauge's own (0, and 100 for values in %). */
+  min: number | null;
+  max: number | null;
+  /** A gauge with a needle (one entity). */
+  needle: boolean;
   source: QuickSource;
   period: QuickPeriod;
   stat: QuickStat;
@@ -113,6 +121,7 @@ const LINE_KEYS = new Set(['data', 'x', 'y', 'stroke', 'label', 'curve']);
 const AREA_KEYS = new Set(['data', 'x', 'y', 'fill', 'curve', 'gradient', 'decorative']);
 const BAR_KEYS = new Set(['data', 'x', 'y', 'z', 'fill', 'radius', 'layout']);
 const PIE_KEYS = new Set(['data', 'inner', 'center', 'reduce']);
+const GAUGE_KEYS = new Set(['data', 'min', 'max', 'needle', 'reduce']);
 /** A donut as the form writes it. */
 const DONUT = { inner: 0.6, center: 'total' } as const;
 /** A pie's reduce of statistics by value: a meter's change adds up (the default), the others as they are. */
@@ -122,6 +131,8 @@ const PIE_REDUCE: Readonly<Record<QuickStat, string | undefined>> = {
   min: 'min',
   max: 'max',
 };
+/** A gauge's: the same over the span (its default is the last value, so a meter's change is added up). */
+const GAUGE_REDUCE: Readonly<Record<QuickStat, string>> = { change: 'sum', mean: 'mean', min: 'min', max: 'max' };
 
 const SPANS: Readonly<Record<QuickSpan, unknown>> = {
   '24h': '24h',
@@ -180,8 +191,9 @@ export function formToConfig(form: QuickForm, context: QuickContext): Record<str
   const config: Record<string, unknown> = {};
   if (form.name) config['name'] = form.name;
   if (form.icon) config['icon'] = form.icon;
-  const pie = form.kind === 'pie';
-  // A pie of states now has no span; other pies cover the bars' windows (24 hours: today).
+  const gauge = form.kind === 'gauge';
+  const pie = form.kind === 'pie' || gauge;
+  // A pie or gauge of states now has no span; others cover the bars' windows (24 hours: today).
   const span = (form.kind === 'bar' || pie ? BAR_SPANS : SPANS)[form.span];
   if (!sameValue(span, '24h') && !(pie && form.source === 'state')) config['span'] = span;
   if (form.range && form.kind !== 'bar' && !pie) {
@@ -214,7 +226,23 @@ export function formToConfig(form: QuickForm, context: QuickContext): Record<str
           : { history: list };
     config['data'] = { main: { ...dataset, names } };
     const reduce =
-      form.source === 'statistics' ? PIE_REDUCE[form.stat] : form.source === 'history' ? 'mean' : undefined;
+      form.source === 'statistics'
+        ? (gauge ? GAUGE_REDUCE : PIE_REDUCE)[form.stat]
+        : form.source === 'history'
+          ? 'mean'
+          : undefined;
+    if (gauge) {
+      const scale = {
+        ...(form.min !== null ? { min: form.min } : {}),
+        ...(form.max !== null ? { max: form.max } : {}),
+      };
+      const needle = form.needle && ids.length === 1 ? { needle: true } : {};
+      config['marks'] = [{ gauge: { data: 'main', ...scale, ...needle, ...(reduce ? { reduce } : {}) } }];
+      // The gauge names its rings itself (or with the legend): colours only when an entity has its own.
+      const { legend: _legend, ...colors } = colorScale(labels, entities, context.palette);
+      if (Object.keys(colors).length) config['color'] = colors;
+      return config;
+    }
     config['marks'] = [{ pie: { data: 'main', ...(form.donut ? DONUT : {}), ...(reduce ? { reduce } : {}) } }];
     config['color'] = colorScale(labels, entities, context.palette);
     return config;
@@ -306,7 +334,9 @@ export function configToForm(config: unknown): { form: QuickForm } | { reasons: 
             ? BAR_KEYS
             : type === 'pie'
               ? PIE_KEYS
-              : null;
+              : type === 'gauge'
+                ? GAUGE_KEYS
+                : null;
     if (!keys) why({ kind: 'layer', mark: type });
     else for (const key of Object.keys(options)) if (!keys.has(key)) why({ kind: 'markOption', key, mark: type });
   }
@@ -315,17 +345,28 @@ export function configToForm(config: unknown): { form: QuickForm } | { reasons: 
 
   const bars = marks.filter((m) => m.type === 'barY');
   const pies = marks.filter((m) => m.type === 'pie');
+  const gauges = marks.filter((m) => m.type === 'gauge');
   const lines = marks.filter((m) => m.type === 'lineY');
   const areas = marks.filter((m) => m.type === 'areaY');
-  const kind: QuickKind = pies.length ? 'pie' : bars.length ? 'bar' : areas.length ? 'area' : 'line';
-  if (!marks.length || ((bars.length || pies.length) && marks.length > 1)) why({ kind: 'layers' });
+  const kind: QuickKind = gauges.length
+    ? 'gauge'
+    : pies.length
+      ? 'pie'
+      : bars.length
+        ? 'bar'
+        : areas.length
+          ? 'area'
+          : 'line';
+  // Pies and gauges: one entry for both in what follows (their dataset, spans and entities are the same).
+  const round = kind === 'pie' || kind === 'gauge';
+  if (!marks.length || ((bars.length || round) && marks.length > 1)) why({ kind: 'layers' });
   const first = datasets[0]?.[1] ?? {};
   const states = first['state'] !== undefined;
-  if (states && kind !== 'pie') why({ kind: 'source', dataset: datasets[0]?.[0] ?? '' });
-  const spans = kind === 'bar' || kind === 'pie' ? BAR_SPANS : SPANS;
-  // A pie of states now: no span of its own (the form writes none).
+  if (states && !round) why({ kind: 'source', dataset: datasets[0]?.[0] ?? '' });
+  const spans = kind === 'bar' || round ? BAR_SPANS : SPANS;
+  // A pie or gauge of states now: no span of its own (the form writes none).
   const span =
-    states && kind === 'pie' && c['span'] === undefined
+    states && round && c['span'] === undefined
       ? '24h'
       : QUICK_SPANS.find((k) => sameValue(spans[k], c['span'] ?? '24h'));
   if (!span) why({ kind: 'span' });
@@ -333,7 +374,7 @@ export function configToForm(config: unknown): { form: QuickForm } | { reasons: 
   const range = c['range'];
   let rangeLabels: string[] | undefined;
   if (range !== undefined) {
-    if (kind === 'bar' || kind === 'pie') why({ kind: 'barsRange' });
+    if (kind === 'bar' || round) why({ kind: 'barsRange' });
     const options = isRecord(range) && Array.isArray(range['options']) ? range['options'] : null;
     const shown =
       isRecord(range) &&
@@ -358,7 +399,7 @@ export function configToForm(config: unknown): { form: QuickForm } | { reasons: 
     if (text(label)) e.label = String(label);
     entities.push(e);
   };
-  if (kind === 'bar' || kind === 'pie') {
+  if (kind === 'bar' || round) {
     const bar = bars[0]?.options ?? {};
     const list = [first['history'] ?? first['statistics'] ?? first['state']]
       .flat()
@@ -389,6 +430,17 @@ export function configToForm(config: unknown): { form: QuickForm } | { reasons: 
   if (header !== undefined && !headerShown) why({ kind: 'header' });
   if (reasons.length) return { reasons };
 
+  const gaugeOptions = gauges[0]?.options ?? {};
+  // A scale the form can show: a number, or none (an expression or one per ring is the code editor's).
+  const scale = (key: 'min' | 'max'): number | null => {
+    const v = gaugeOptions[key];
+    if (v === undefined) return null;
+    if (typeof v !== 'number') why({ kind: 'markOption', key, mark: 'gauge' });
+    return typeof v === 'number' ? v : null;
+  };
+  const min = scale('min');
+  const max = scale('max');
+  if (reasons.length) return { reasons };
   const statistics = first['statistics'] !== undefined;
   const pie = pies[0]?.options ?? {};
   const period = (QUICK_PERIODS as readonly unknown[]).includes(first['period'])
@@ -402,11 +454,14 @@ export function configToForm(config: unknown): { form: QuickForm } | { reasons: 
     kind,
     smooth: kind === 'bar' || marks.some((m) => m.options['curve'] === 'smooth'),
     donut: pie['inner'] !== undefined,
+    min,
+    max,
+    needle: gaugeOptions['needle'] === true,
     source: statistics ? 'statistics' : states ? 'state' : 'history',
-    period: kind === 'bar' || kind === 'pie' || period === AUTO_PERIOD[span ?? '24h'] ? 'auto' : period,
+    period: kind === 'bar' || round || period === AUTO_PERIOD[span ?? '24h'] ? 'auto' : period,
     stat: (QUICK_STATS as readonly unknown[]).includes(first['stat']) ? (first['stat'] as QuickStat) : 'mean',
     resample:
-      kind !== 'bar' && kind !== 'pie' && (QUICK_RESAMPLES as readonly unknown[]).includes(resample ?? '')
+      kind !== 'bar' && !round && (QUICK_RESAMPLES as readonly unknown[]).includes(resample ?? '')
         ? ((resample ?? '') as QuickResample)
         : '15min',
     span: span ?? '24h',
@@ -476,7 +531,13 @@ export function guessFromEntities(form: QuickForm, isMeter: (entity: string) => 
   const ids = form.entities.map((e) => e.entity).filter(Boolean);
   const meters = ids.filter(isMeter).length;
   if (meters && meters === ids.length && !(form.source === 'statistics' && form.stat === 'change'))
-    return { ...form, source: 'statistics', stat: 'change', kind: form.kind === 'pie' ? 'pie' : 'bar', range: false };
+    return {
+      ...form,
+      source: 'statistics',
+      stat: 'change',
+      kind: form.kind === 'pie' || form.kind === 'gauge' ? form.kind : 'bar',
+      range: false,
+    };
   if (!meters && form.stat === 'change')
     return { ...form, stat: 'mean', kind: form.kind === 'bar' ? 'line' : form.kind };
   return form;

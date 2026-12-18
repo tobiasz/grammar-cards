@@ -21,6 +21,8 @@ export const CHARTS = [
   'typical-day.yaml',
   'device-energy-share.yaml',
   'device-energy-donut.yaml',
+  'humidity-gauge.yaml',
+  'battery-rings.yaml',
   'energy-year-over-year.yaml',
   'energy-month-forecast.yaml',
   'energy-time-range.yaml',

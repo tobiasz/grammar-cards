@@ -15,6 +15,7 @@ import type { HeaderItemConfig } from '../../core/domain/header.ts';
 import { isRecord } from '../../core/domain/objects.ts';
 import { parseRange, type RangeConfig } from '../../core/domain/range.ts';
 import { checkTimeOptions, type Duration, type SpanConfig } from '../../core/domain/time.ts';
+import type { GaugeBound } from './gauge.ts';
 import { PIE_LABELS, PIE_REDUCERS, PIE_SORTS, type PieLabels, type PieReducer, type PieSort } from './pie.ts';
 
 // --- Marks -------------------------------------------------------------------------------------------------------
@@ -164,9 +165,73 @@ export const PIE_OPTIONS: readonly string[] = [
   'corner',
 ];
 
+/**
+ * `gauge:` options (domain/gauge.ts, adapters/tanstack/gauge.ts): one value as a gauge, several as rings, each on
+ * its own scale; `color` names the rings (default `series`).
+ */
+export interface GaugeMarkConfig extends MarkOptionsConfig {
+  /** The value of a row (a field or "= …"); default `v`. */
+  value?: ChannelConfig;
+  /** How the rows of a ring become its value; default `last` (the current value). */
+  reduce?: PieReducer;
+  /** The start of the scale: a number, "= …" (over `hass` and the ring `d`), or either per ring; default 0. */
+  min?: GaugeBound;
+  /** The end of the scale, as `min`; default 100 for values in %, else required. */
+  max?: GaugeBound;
+  /** Where the arc starts, default `min` (e.g. 0 on a scale from -5 to 5: export to the left, import to the right). */
+  base?: number;
+  /** {from: color}: the arc takes the colour of the step its value reaches; with `needle` they are its bands. */
+  steps?: Readonly<Record<string, string>>;
+  /** A needle at the value instead of a filled arc (one value only). */
+  needle?: boolean;
+  /** Start and end angle in degrees, clockwise from 12 o'clock; default [-90, 90] for one ring, [0, 270] for more. */
+  angles?: readonly [number, number];
+  /** The hole's radius as a share of the outer one (0 ≤ inner < 1); default 0.7 for one ring, 0.3 for more. */
+  inner?: number;
+  /** Text in the middle: `value` (default with one ring), an expression over `rings`, or false. */
+  center?: string | false;
+  /** The name and value at the start of each ring (default with several rings); false hides them. */
+  labels?: boolean;
+  /** `min` and `max` under the ends of the arc (default with one ring); false hides them. */
+  limits?: boolean;
+  /** Rounded arc ends: px, or `full` (default; 0 with a needle). */
+  corner?: number | 'full';
+}
+
+/** The options `gauge:` takes besides those of every mark. */
+export const GAUGE_OPTIONS: readonly string[] = [
+  'value',
+  'reduce',
+  'min',
+  'max',
+  'base',
+  'steps',
+  'needle',
+  'angles',
+  'inner',
+  'center',
+  'labels',
+  'limits',
+  'corner',
+];
+
+/** The card's own marks that draw a whole chart without x and y axes (adapters/tanstack/polar.ts). */
+export const POLAR_MARKS = ['pie', 'gauge'] as const;
+export type PolarMarkName = (typeof POLAR_MARKS)[number];
+
+/** The polar mark the config draws (`marks:` holds a `pie:` or `gauge:`; a `definition` draws instead), or null. */
+export function polarMark(config: Pick<CardConfig, 'marks' | 'definition'>): PolarMarkName | null {
+  if (config.definition || !Array.isArray(config.marks)) return null;
+  for (const e of config.marks) {
+    const name = markEntry(e)?.[0];
+    if ((POLAR_MARKS as readonly unknown[]).includes(name)) return name as PolarMarkName;
+  }
+  return null;
+}
+
 /** True when the config draws a pie (`marks:` holds a `pie:`; a `definition` draws instead). */
 export function isPieChart(config: Pick<CardConfig, 'marks' | 'definition'>): boolean {
-  return !config.definition && Array.isArray(config.marks) && config.marks.some((e) => markEntry(e)?.[0] === 'pie');
+  return polarMark(config) === 'pie';
 }
 
 /** The name and options of a layer, or undefined for an empty entry. */
@@ -511,39 +576,34 @@ export function parseCardConfig(raw: unknown): CardConfig {
   highlightMode(config);
   checkInteractions(config);
   checkLegend(config.legend);
-  checkPie(config);
+  checkPolar(config);
   parseRange(config.range);
   return config;
 }
 
 const oneOf = (v: unknown, values: readonly string[]): boolean => typeof v === 'string' && values.includes(v);
 
-// A `pie:` draws alone, without what needs x and y axes, with its own options as written.
-function checkPie(config: CardConfig): void {
-  if (!isPieChart(config)) return;
+// A `pie:` or `gauge:` draws alone, without what needs x and y axes, with its own options as written.
+function checkPolar(config: CardConfig): void {
+  const name = polarMark(config);
+  if (!name) return;
   const entries = (config.marks || []).filter((e) => markEntry(e));
-  if (entries.length > 1) throw new Error('pie: draws alone (one pie: and no other layers in marks:)');
-  if (config.facet) throw new Error('pie: not with facet: (small multiples of pies are not supported)');
+  if (entries.length > 1) throw new Error(`${name}: draws alone (one ${name}: and no other layers in marks:)`);
+  if (config.facet) throw new Error(`${name}: not with facet: (small multiples are not supported)`);
   const i = interactionOptions(config);
   for (const [option, on] of [
     ['zoom', i.zoom && !i.brush],
     ['brush', i.brush],
     ['sync', i.sync !== null],
   ] as const) {
-    if (on) throw new Error(`interactions.${option}: not with pie: (a pie has no time axis)`);
+    if (on) throw new Error(`interactions.${option}: not with ${name}: (it has no time axis)`);
   }
   const o: Readonly<Record<string, unknown>> = markEntry(entries[0])?.[1] || {};
-  const { reduce, inner, center, labels, sort, angles, gap, corner } = o;
-  if (reduce !== undefined && !oneOf(reduce, PIE_REDUCERS))
-    throw new Error(`pie.reduce: ${PIE_REDUCERS.join(', ')}, not ${quote(reduce)}`);
-  if (inner !== undefined && !(typeof inner === 'number' && inner >= 0 && inner < 1))
-    throw new Error(`pie.inner: a number from 0 (a pie) to below 1 (a thin ring), e.g. 0.6, not ${quote(inner)}`);
-  if (center !== undefined && center !== 'total' && !(typeof center === 'string' && center.trim().startsWith('=')))
-    throw new Error(`pie.center: total, or an expression ("= …" over total and slices), not ${quote(center)}`);
-  if (labels !== undefined && labels !== false && !oneOf(labels, PIE_LABELS))
-    throw new Error(`pie.labels: ${PIE_LABELS.join(', ')} or false, not ${quote(labels)}`);
-  if (sort !== undefined && !oneOf(sort, PIE_SORTS))
-    throw new Error(`pie.sort: ${PIE_SORTS.join(' or ')}, not ${quote(sort)}`);
+  if (o['reduce'] !== undefined && !oneOf(o['reduce'], PIE_REDUCERS))
+    throw new Error(`${name}.reduce: ${PIE_REDUCERS.join(', ')}, not ${quote(o['reduce'])}`);
+  if (o['inner'] !== undefined && !(typeof o['inner'] === 'number' && o['inner'] >= 0 && o['inner'] < 1))
+    throw new Error(`${name}.inner: a number from 0 to below 1 (a thin ring), e.g. 0.6, not ${quote(o['inner'])}`);
+  const angles = o['angles'];
   if (angles !== undefined) {
     const ok =
       Array.isArray(angles) &&
@@ -553,17 +613,75 @@ function checkPie(config: CardConfig): void {
       angles[1] - angles[0] <= 360;
     if (!ok)
       throw new Error(
-        `pie.angles: [start, end] in degrees, start < end, at most 360 apart (e.g. [-90, 90]), not ${quote(angles)}`,
+        `${name}.angles: [start, end] in degrees, start < end, at most 360 apart (e.g. [-90, 90]), not ${quote(angles)}`,
       );
   }
+  if (name === 'pie') checkPie(o);
+  else checkGauge(o);
+}
+
+function checkPie(o: Readonly<Record<string, unknown>>): void {
+  const { center, labels, sort, gap, corner } = o;
+  if (center !== undefined && center !== 'total' && !isExpressionText(center))
+    throw new Error(`pie.center: total, or an expression ("= …" over total and slices), not ${quote(center)}`);
+  if (labels !== undefined && labels !== false && !oneOf(labels, PIE_LABELS))
+    throw new Error(`pie.labels: ${PIE_LABELS.join(', ')} or false, not ${quote(labels)}`);
+  if (sort !== undefined && !oneOf(sort, PIE_SORTS))
+    throw new Error(`pie.sort: ${PIE_SORTS.join(' or ')}, not ${quote(sort)}`);
   for (const [option, v] of [
     ['gap', gap],
     ['corner', corner],
   ] as const) {
-    if (v !== undefined && !(typeof v === 'number' && Number.isFinite(v) && v >= 0))
-      throw new Error(`pie.${option}: a number from 0, not ${quote(v)}`);
+    if (v !== undefined && !isNonNegative(v)) throw new Error(`pie.${option}: a number from 0, not ${quote(v)}`);
   }
 }
+
+function checkGauge(o: Readonly<Record<string, unknown>>): void {
+  const { min, max, base, steps, needle, center, labels, limits, corner } = o;
+  const bound = (v: unknown): boolean => (typeof v === 'number' && Number.isFinite(v)) || isExpressionText(v);
+  for (const [option, v] of [
+    ['min', min],
+    ['max', max],
+  ] as const) {
+    if (v === undefined || bound(v)) continue;
+    if (!isRecord(v) || !Object.values(v).every(bound))
+      throw new Error(
+        `gauge.${option}: a number, an expression ("= …"), or either per ring ({door: 100}), not ${quote(v)}`,
+      );
+  }
+  if (typeof min === 'number' && typeof max === 'number' && !(min < max))
+    throw new Error(`gauge: min (${min}) must be below max (${max})`);
+  if (base !== undefined) {
+    if (!(typeof base === 'number' && Number.isFinite(base)))
+      throw new Error(`gauge.base: a number, not ${quote(base)}`);
+    if ((typeof min === 'number' && base < min) || (typeof max === 'number' && base > max))
+      throw new Error(`gauge.base: ${base} is outside the scale (min to max)`);
+  }
+  if (steps !== undefined) {
+    const ok =
+      isRecord(steps) &&
+      Object.keys(steps).length > 0 &&
+      Object.entries(steps).every(([k, c]) => k.trim() !== '' && Number.isFinite(Number(k)) && typeof c === 'string');
+    if (!ok)
+      throw new Error(
+        `gauge.steps: {from: color}, e.g. {0: '#34d399', 60: '#fbbf24', 85: '#f87171'}, not ${quote(steps)}`,
+      );
+  }
+  for (const [option, v] of [
+    ['needle', needle],
+    ['labels', labels],
+    ['limits', limits],
+  ] as const) {
+    if (v !== undefined && typeof v !== 'boolean') throw new Error(`gauge.${option}: true or false, not ${quote(v)}`);
+  }
+  if (center !== undefined && center !== false && center !== 'value' && !isExpressionText(center))
+    throw new Error(`gauge.center: value, an expression ("= …" over rings), or false, not ${quote(center)}`);
+  if (corner !== undefined && corner !== 'full' && !isNonNegative(corner))
+    throw new Error(`gauge.corner: full or a number from 0, not ${quote(corner)}`);
+}
+
+const isExpressionText = (v: unknown): boolean => typeof v === 'string' && v.trim().startsWith('=');
+const isNonNegative = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
 /** The card's `highlight:` (undefined: the default; `false` is `none`); any other value is a config error. */
 export function highlightMode(config: CardConfig): HighlightMode | undefined {

@@ -2,13 +2,15 @@
 
 import * as tc from '@tanstack/charts';
 import type { ChartColorOptions, ChartCursorBinding, ChartFocusMode, ChartGradient, ChartKey } from '@tanstack/charts';
-import { type FocusPreset, interactionOptions, isPieChart, markEntry } from '../../domain/config.ts';
+import { type FocusPreset, interactionOptions, markEntry, polarMark } from '../../domain/config.ts';
 import type { Datasets } from '../../../core/domain/rows.ts';
 import { colorOptions, legendStrokes } from './color.ts';
 import type { AnyMark, CardContext, CardTheme } from './context.ts';
 import type { HighlightPlan } from './highlight.ts';
 import { buildLayers, type LayerOptions } from './marks.ts';
-import { type PieModel, pieSpec } from './pie.ts';
+import { gaugeSpec } from './gauge.ts';
+import { pieSpec } from './pie.ts';
+import type { PolarModel } from './polar-common.ts';
 import { buildScales, type PositionScales } from './scales.ts';
 import { SERIES_MARKS } from './series.ts';
 import { type CardTooltip, cardTooltip, type TooltipMarks } from './tooltip.ts';
@@ -40,8 +42,8 @@ export interface BuiltSpec {
   highlight: HighlightPlan | null;
   /** Every value of the color scale its marks give, hidden series too (a facet colors every cell with them). */
   colorDomain: readonly ChartKey[];
-  /** The slices of a pie (pie.ts), for its text alternatives. */
-  pie?: PieModel;
+  /** The tooltip and text alternatives of a pie or gauge (polar-common.ts). */
+  polar?: PolarModel;
 }
 
 /**
@@ -55,8 +57,10 @@ export function buildSpec(
   options: Omit<LayerOptions, 'focus'> = {},
 ): BuiltSpec {
   const c = ctx.config;
-  // A pie has no x or y axis: a chart of its own (config.ts keeps it out of facets).
-  if (isPieChart(c)) return pieSpec(ctx, data);
+  // A pie or gauge has no x or y axis: a chart of its own (config.ts keeps it out of facets).
+  const polar = polarMark(c);
+  if (polar === 'pie') return pieSpec(ctx, data);
+  if (polar === 'gauge') return gaugeSpec(ctx, data);
   // Lines and areas share one tooltip at the hovered time, unless `focus: nearest`.
   const grouped =
     !faceted && c.focus !== 'nearest' && (c.marks || []).some((e) => SERIES_MARKS.includes(markEntry(e)?.[0] ?? ''));

@@ -29,6 +29,11 @@ export interface EditorTexts {
   smooth: string;
   /** A pie with a hole and the total in it. */
   donut: string;
+  /** A gauge: its scale (under the max: what an empty one means) and its needle. */
+  min: string;
+  max: string;
+  maxHint: string;
+  needle: string;
   source: string;
   sources: Readonly<Record<QuickSource, string>>;
   /** Under the source: what it is, by source. */
@@ -44,7 +49,7 @@ export interface EditorTexts {
   /** Bars: the span's label and choices, with the bar each stands on (24 hours: today, by the hour). */
   barSpan: string;
   barSpans: Readonly<Record<QuickSpan, string>>;
-  /** A pie's span choices: the window its slices add up (24 hours: today). */
+  /** A pie's (and gauge's) span choices: the window its slices add up (24 hours: today). */
   pieSpans: Readonly<Record<QuickSpan, string>>;
   /** Under the span: history of a span longer than the recorder usually keeps. */
   spanHint: string;
@@ -78,9 +83,13 @@ const en: EditorTexts = {
   time: 'Time',
   card: 'Card',
   kind: 'Chart type',
-  kinds: { line: 'Line', area: 'Area', bar: 'Bars', pie: 'Pie' },
+  kinds: { line: 'Line', area: 'Area', bar: 'Bars', pie: 'Pie', gauge: 'Gauge' },
   smooth: 'Smooth curve',
   donut: 'Donut with the total in the middle',
+  min: 'Scale from',
+  max: 'Scale to',
+  maxHint: 'Empty: from 0 to 100 for values in %. One entity is a gauge, several are rings.',
+  needle: 'Needle',
   source: 'Data source',
   sources: { history: 'History', statistics: 'Statistics', state: 'Now' },
   sourceHints: {
@@ -126,7 +135,7 @@ const en: EditorTexts = {
       case 'layer':
         return `the layer ${code(r.mark || '?')}`;
       case 'source':
-        return `the dataset ${code(r.dataset)}: not the history or statistics of entities (or their state, for a pie)`;
+        return `the dataset ${code(r.dataset)}: not the history or statistics of entities (or their state, for a pie or gauge)`;
       case 'unusedDataset':
         return `the dataset ${code(r.dataset)}, which no layer draws`;
       case 'span':
@@ -136,9 +145,9 @@ const en: EditorTexts = {
       case 'rangeButtons':
         return 'its own time range buttons';
       case 'barsRange':
-        return 'time range buttons with bars or a pie';
+        return 'time range buttons with bars, a pie or a gauge';
       case 'layers':
-        return 'layers other than one line or area per entity, or bars or a pie alone';
+        return 'layers other than one line or area per entity, or bars, a pie or a gauge alone';
       case 'sharedDataset':
         return 'several entities in one dataset of a line';
       case 'settings':
@@ -158,9 +167,13 @@ const pl: EditorTexts = {
   time: 'Czas',
   card: 'Karta',
   kind: 'Rodzaj wykresu',
-  kinds: { line: 'Linia', area: 'Obszar', bar: 'Słupki', pie: 'Kołowy' },
+  kinds: { line: 'Linia', area: 'Obszar', bar: 'Słupki', pie: 'Kołowy', gauge: 'Wskaźnik' },
   smooth: 'Wygładzona linia',
   donut: 'Pierścień z sumą w środku',
+  min: 'Skala od',
+  max: 'Skala do',
+  maxHint: 'Puste: od 0 do 100 dla wartości w %. Jedna encja daje wskaźnik, kilka daje pierścienie.',
+  needle: 'Wskazówka',
   source: 'Źródło danych',
   sources: { history: 'Historia', statistics: 'Statystyki', state: 'Teraz' },
   sourceHints: {
@@ -206,7 +219,7 @@ const pl: EditorTexts = {
       case 'layer':
         return `warstwa ${code(r.mark || '?')}`;
       case 'source':
-        return `zbiór ${code(r.dataset)}: nie historia ani statystyki encji (ani ich stan, przy wykresie kołowym)`;
+        return `zbiór ${code(r.dataset)}: nie historia ani statystyki encji (ani ich stan, przy wykresie kołowym lub wskaźniku)`;
       case 'unusedDataset':
         return `zbiór ${code(r.dataset)}, którego nie rysuje żadna warstwa`;
       case 'span':
@@ -216,9 +229,9 @@ const pl: EditorTexts = {
       case 'rangeButtons':
         return 'własne przyciski zakresu czasu';
       case 'barsRange':
-        return 'przyciski zakresu czasu przy słupkach lub wykresie kołowym';
+        return 'przyciski zakresu czasu przy słupkach, wykresie kołowym lub wskaźniku';
       case 'layers':
-        return 'warstwy inne niż linia lub obszar na encję albo same słupki lub sam wykres kołowy';
+        return 'warstwy inne niż linia lub obszar na encję albo same słupki, sam wykres kołowy lub sam wskaźnik';
       case 'sharedDataset':
         return 'kilka encji w jednym zbiorze linii';
       case 'settings':

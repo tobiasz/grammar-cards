@@ -10,6 +10,7 @@ import {
   highlightMode,
   interactionOptions,
   isPieChart,
+  polarMark,
   legendToggle,
   parseCardConfig,
   tableOption,
@@ -352,5 +353,57 @@ describe('pie', () => {
     assert.throws(() => pie({ angles: [0, 400] }), /^Error: pie.angles/);
     assert.throws(() => pie({ gap: -1 }), /^Error: pie.gap: a number from 0/);
     assert.throws(() => pie({ corner: 'round' }), /^Error: pie.corner/);
+  });
+});
+
+describe('gauge', () => {
+  const gauge = (o: unknown = {}, extra: object = {}): CardConfig =>
+    parseCardConfig({ data: { e: { state: 'sensor.e' } }, marks: [{ gauge: o }], ...extra });
+
+  it('takes a gauge alone with its options', () => {
+    assert.equal(polarMark(gauge()), 'gauge');
+    assert.equal(isPieChart(gauge()), false);
+    assert.doesNotThrow(() =>
+      gauge({
+        value: 'v',
+        reduce: 'sum',
+        min: -5000,
+        max: 5000,
+        base: 0,
+        steps: { '-5000': '#60a5fa', 0: '#34d399', 3000: '#f87171' },
+        needle: true,
+        angles: [-135, 135],
+        inner: 0.8,
+        center: false,
+        labels: false,
+        limits: true,
+        corner: 'full',
+      }),
+    );
+    assert.doesNotThrow(() => gauge({ max: "= Number(hass.states['sensor.f'].state)", center: '= rings.length' }));
+    assert.doesNotThrow(() => gauge({ max: { door: 100, 'sensor.leak': '= 50' }, corner: 4 }));
+  });
+
+  it('rejects other layers and what needs a time axis, as a pie does', () => {
+    assert.throws(
+      () => parseCardConfig({ data: { e: { state: 'sensor.e' } }, marks: [{ gauge: {} }, { pie: {} }] }),
+      /^Error: gauge: draws alone/,
+    );
+    assert.throws(() => gauge({}, { interactions: { sync: 'house' } }), /^Error: interactions.sync: not with gauge:/);
+  });
+
+  it('rejects scales, steps and switches of the wrong kind', () => {
+    assert.throws(() => gauge({ max: '100' }), /^Error: gauge.max: a number, an expression/);
+    assert.throws(() => gauge({ min: { door: 'low' } }), /^Error: gauge.min/);
+    assert.throws(() => gauge({ min: 10, max: 10 }), /^Error: gauge: min \(10\) must be below max \(10\)$/);
+    assert.throws(() => gauge({ max: 10, base: 20 }), /^Error: gauge.base: 20 is outside the scale/);
+    assert.throws(() => gauge({ steps: ['#f00'] }), /^Error: gauge.steps: \{from: color\}/);
+    assert.throws(() => gauge({ steps: { low: '#f00' } }), /^Error: gauge.steps/);
+    assert.throws(() => gauge({ steps: {} }), /^Error: gauge.steps/);
+    assert.throws(() => gauge({ needle: 'yes' }), /^Error: gauge.needle: true or false/);
+    assert.throws(() => gauge({ center: 'total' }), /^Error: gauge.center: value, an expression/);
+    assert.throws(() => gauge({ corner: 'round' }), /^Error: gauge.corner: full or a number/);
+    assert.throws(() => gauge({ reduce: 'avg' }), /^Error: gauge.reduce: sum, mean/);
+    assert.throws(() => gauge({ angles: [0, 400] }), /^Error: gauge.angles/);
   });
 });

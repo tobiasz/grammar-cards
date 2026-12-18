@@ -39,6 +39,9 @@ const BASE: QuickForm = {
   kind: 'line',
   smooth: true,
   donut: false,
+  min: null,
+  max: null,
+  needle: false,
   source: 'history',
   period: 'auto',
   stat: 'mean',
@@ -73,11 +76,12 @@ function* forms(): Generator<QuickForm> {
     [{ entity: 'sensor.living_room_temperature' }, { entity: 'sensor.bedroom_temperature' }],
     [{ entity: 'sensor.living_room_temperature' }, { entity: 'sensor.bedroom_temperature', color: '#00ff00' }],
   ];
-  for (const kind of QUICK_KINDS)
-    for (const source of QUICK_SOURCES.filter((s) => kind === 'pie' || s !== 'state'))
+  for (const kind of QUICK_KINDS) {
+    const round = kind === 'pie' || kind === 'gauge';
+    for (const source of QUICK_SOURCES.filter((s) => round || s !== 'state'))
       for (const span of source === 'state' ? (['24h'] as const) : QUICK_SPANS)
         for (const entities of entitySets)
-          for (const range of kind === 'bar' || kind === 'pie' ? [false] : [false, true])
+          for (const range of kind === 'bar' || round ? [false] : [false, true])
             for (const header of [false, true])
               yield {
                 ...BASE,
@@ -87,13 +91,18 @@ function* forms(): Generator<QuickForm> {
                 entities,
                 range,
                 header,
-                smooth: kind === 'bar' || (kind !== 'pie' && span !== '7d'),
+                smooth: kind === 'bar' || (!round && span !== '7d'),
                 donut: kind === 'pie' && span !== '30d',
+                // A gauge's scale, and a needle on one entity.
+                min: kind === 'gauge' && header ? -10 : null,
+                max: kind === 'gauge' && span !== '7d' ? 50 : null,
+                needle: kind === 'gauge' && entities.length === 1 && span !== '30d',
                 stat: source === 'statistics' ? (span === '30d' ? 'max' : 'mean') : 'mean',
                 period: source === 'statistics' && span === '12mo' ? 'week' : 'auto',
                 resample: kind === 'bar' ? '15min' : span === '7d' ? '1h' : '',
                 name: span === '30d' ? '' : 'Rooms',
               };
+  }
 }
 
 describe('visual editor form', () => {
@@ -110,7 +119,7 @@ describe('visual editor form', () => {
       if (form.range) expected.rangeLabels = CONTEXT.rangeLabels;
       // Choices the config does not hold come back as the form's defaults: the resample of statistics and bars,
       // the value and period of history.
-      const binned = form.kind === 'bar' || form.kind === 'pie';
+      const binned = form.kind === 'bar' || form.kind === 'pie' || form.kind === 'gauge';
       if (form.source === 'statistics' || binned) expected.resample = binned ? '15min' : '';
       if (form.source !== 'statistics') Object.assign(expected, { stat: 'mean', period: 'auto' });
       // Bars and pies take the period of their span.
@@ -119,7 +128,7 @@ describe('visual editor form', () => {
       assert.ok(sameValue(formToConfig(back, CONTEXT), config));
       count++;
     }
-    assert.ok(count > 300, `${count} forms`);
+    assert.ok(count > 400, `${count} forms`);
   });
 
   it("opens the card picker's stub: one sensor's history, smooth, its value in the header", () => {
@@ -346,5 +355,63 @@ describe('visual editor form', () => {
         (r) => r.kind === 'barsRange',
       ),
     );
+  });
+
+  it('writes a gauge: the state now on its scale, a needle on one entity, rings of a meter used over the span', () => {
+    const one = [{ entity: 'sensor.living_room_temperature' }];
+    assert.deepEqual(
+      formToConfig(
+        { ...BASE, kind: 'gauge', source: 'state', header: false, min: 10, max: 30, needle: true, entities: one },
+        CONTEXT,
+      ),
+      {
+        name: 'Rooms',
+        icon: 'mdi:thermometer',
+        data: {
+          main: { state: 'sensor.living_room_temperature', names: { 'sensor.living_room_temperature': 'Living room' } },
+        },
+        marks: [{ gauge: { data: 'main', min: 10, max: 30, needle: true } }],
+      },
+    );
+    const two = [{ entity: 'sensor.grid_import_energy' }, { entity: 'sensor.bedroom_temperature', color: '#00ff00' }];
+    const rings = formToConfig(
+      {
+        ...BASE,
+        kind: 'gauge',
+        source: 'statistics',
+        stat: 'change',
+        span: '24h',
+        header: false,
+        max: 20,
+        needle: true,
+        entities: two,
+      },
+      CONTEXT,
+    );
+    assert.deepEqual(rings['marks'], [{ gauge: { data: 'main', max: 20, reduce: 'sum' } }], 'no needle on rings');
+    assert.deepEqual(
+      rings['color'],
+      { domain: ['Grid import', 'Bedroom'], range: ['#111111', '#00ff00'] },
+      'no legend',
+    );
+    assert.deepEqual(rings['span'], { length: '24h', end: 'day' }, 'today');
+  });
+
+  it('keeps a gauge with meters a gauge, and leaves scales of its own to the code editor', () => {
+    const gauge = guessFromEntities(
+      { ...BASE, kind: 'gauge', entities: [{ entity: 'sensor.grid_import_energy' }] },
+      (id) => id.endsWith('_energy'),
+    );
+    assert.deepEqual([gauge.kind, gauge.source, gauge.stat], ['gauge', 'statistics', 'change']);
+    const card = (o: object): unknown => ({
+      data: { main: { state: ['sensor.a', 'sensor.b'] } },
+      marks: [{ gauge: { data: 'main', ...o } }],
+    });
+    assert.deepEqual(reasons(card({ max: "= Number(hass.states['input_number.x'].state)" })), [
+      { kind: 'markOption', key: 'max', mark: 'gauge' },
+    ]);
+    assert.deepEqual(reasons(card({ max: { 'sensor.a': 5 } })), [{ kind: 'markOption', key: 'max', mark: 'gauge' }]);
+    assert.deepEqual(reasons(card({ steps: { 0: '#f00' } })), [{ kind: 'markOption', key: 'steps', mark: 'gauge' }]);
+    assert.deepEqual(read(card({ max: 5 })).max, 5);
   });
 });

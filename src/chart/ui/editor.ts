@@ -77,7 +77,8 @@ const TEMPLATE = `
 `;
 
 /** The fields of the form `ha-form` edits, by name; the entities are rows of their own. */
-type FormData = Omit<QuickForm, 'entities' | 'rangeLabels'>;
+// An empty scale field is no value (ha-form clears the field), not null.
+type FormData = Omit<QuickForm, 'entities' | 'rangeLabels' | 'min' | 'max'> & { min?: number; max?: number };
 
 // What an `ha-form` takes; Home Assistant's own types are not in this package.
 interface HaForm extends HTMLElement {
@@ -228,6 +229,9 @@ export class ChartGrammarCardEditor extends HTMLElement {
       kind: form.kind,
       smooth: form.smooth,
       donut: form.donut,
+      min: form.min ?? undefined,
+      max: form.max ?? undefined,
+      needle: form.needle,
       source: form.source,
       period: form.period,
       stat: form.stat,
@@ -241,11 +245,14 @@ export class ChartGrammarCardEditor extends HTMLElement {
       kind: t.kind,
       smooth: t.smooth,
       donut: t.donut,
+      min: t.min,
+      max: t.max,
+      needle: t.needle,
       source: t.source,
       period: t.period,
       stat: t.stat,
       resample: t.resample,
-      span: form.kind === 'bar' || form.kind === 'pie' ? t.barSpan : t.span,
+      span: form.kind === 'bar' || form.kind === 'pie' || form.kind === 'gauge' ? t.barSpan : t.span,
       range: t.range,
       group: t.group,
       name: t.name,
@@ -256,10 +263,11 @@ export class ChartGrammarCardEditor extends HTMLElement {
     const helpers: Record<string, string> = {
       ...(longHistory
         ? { span: t.spanHint }
-        : form.kind === 'bar' || form.kind === 'pie'
+        : form.kind === 'bar' || form.kind === 'pie' || form.kind === 'gauge'
           ? { span: t.barsRangeHint }
           : {}),
       group: t.groupHint,
+      max: t.maxHint,
     };
     for (const { key } of SECTIONS) {
       const element = this._part<HaForm>(`.form-${key}`);
@@ -299,6 +307,7 @@ export class ChartGrammarCardEditor extends HTMLElement {
     const value = (event as CustomEvent<{ value?: unknown }>).detail?.value;
     if (!form || !value || typeof value !== 'object') return;
     const v = value as Readonly<Record<string, unknown>>;
+    const number = (x: unknown): number | null => (typeof x === 'number' && Number.isFinite(x) ? x : null);
     const pick = <T extends string>(choices: readonly T[], key: string, current: T): T =>
       (choices as readonly unknown[]).includes(v[key]) ? (v[key] as T) : current;
     const next: QuickForm = {
@@ -308,6 +317,9 @@ export class ChartGrammarCardEditor extends HTMLElement {
       kind: pick(QUICK_KINDS, 'kind', form.kind),
       smooth: v['smooth'] === true,
       donut: v['donut'] === true,
+      min: number(v['min']),
+      max: number(v['max']),
+      needle: v['needle'] === true,
       source: pick(QUICK_SOURCES, 'source', form.source),
       period: pick(QUICK_PERIODS, 'period', form.period),
       stat: pick(QUICK_STATS, 'stat', form.stat),
@@ -319,9 +331,11 @@ export class ChartGrammarCardEditor extends HTMLElement {
     };
     // History has no "used in the period": a meter's history is drawn as its average.
     if (next.source === 'history' && next.stat === 'change') next.stat = 'mean';
-    // The state now is a pie's source only; a pie starts as a donut.
-    if (next.kind !== 'pie' && next.source === 'state') next.source = 'history';
+    // The state now is a pie's or gauge's source only (a gauge starts with it); a pie starts as a donut.
+    const round = next.kind === 'pie' || next.kind === 'gauge';
+    if (!round && next.source === 'state') next.source = 'history';
     if (next.kind === 'pie' && form.kind !== 'pie') next.donut = true;
+    if (next.kind === 'gauge' && form.kind !== 'gauge' && next.source !== 'statistics') next.source = 'state';
     this._change(next, { rows: false });
   }
 
@@ -394,12 +408,31 @@ function schema(section: Section, form: QuickForm, t: EditorTexts): unknown[] {
     selector: { select: { mode, options: choices.map((value) => ({ value, label: words[value] })) } },
   });
   const bars = form.kind === 'bar';
-  const pie = form.kind === 'pie';
+  const gauge = form.kind === 'gauge';
+  // A gauge reads its data as a pie does.
+  const pie = form.kind === 'pie' || gauge;
+  const scale = { number: { mode: 'box', step: 'any' } };
   switch (section) {
     case 'chart':
       return [
         select('kind', QUICK_KINDS, t.kinds, 'box'),
-        ...(bars ? [] : [{ name: pie ? 'donut' : 'smooth', selector: { boolean: {} } }]),
+        ...(gauge
+          ? [
+              {
+                type: 'grid',
+                name: '',
+                schema: [
+                  { name: 'min', selector: scale },
+                  { name: 'max', selector: scale },
+                ],
+              },
+              ...(form.entities.filter((e) => e.entity).length <= 1
+                ? [{ name: 'needle', selector: { boolean: {} } }]
+                : []),
+            ]
+          : bars
+            ? []
+            : [{ name: form.kind === 'pie' ? 'donut' : 'smooth', selector: { boolean: {} } }]),
       ];
     case 'data':
       return [

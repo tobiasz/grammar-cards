@@ -12,7 +12,7 @@ import { describe, it } from 'node:test';
 import { createFormatter } from '../../src/core/adapters/format.ts';
 import { headerItemProblem, headerValues } from '../../src/core/domain/header.ts';
 import type { ChartBuilder } from '../../src/chart/adapters/tanstack/chart-builder.ts';
-import { type CardConfig, isPieChart } from '../../src/chart/domain/config.ts';
+import { type CardConfig, polarMark } from '../../src/chart/domain/config.ts';
 import { applyRange, parseRange } from '../../src/core/domain/range.ts';
 import { chartWindow } from '../../src/core/domain/time.ts';
 import { VERSION } from '../../src/chart/names.ts';
@@ -97,18 +97,19 @@ function tableHoldsTooltipValues(builder: ChartBuilder, points: readonly tc.Char
 }
 
 // A pie's tooltip (the slice, then its value and share) is the slice's row of the table view.
-function tableHoldsSlices(builder: ChartBuilder, points: readonly tc.ChartPoint[]): void {
+// A pie's or gauge's tooltip names a row of the table, and its line starts with the row's value.
+function tableHoldsItems(builder: ChartBuilder, points: readonly tc.ChartPoint[]): void {
   const rows = new Map(builder.table(points).rows.map((r) => [r.header, r.cells]));
   const tip = builder.tooltip();
   let checked = 0;
   for (const p of points) {
-    const [slice = '', line] = tip.format(p).split('\n');
-    const cells = rows.get(slice);
-    assert.ok(cells, `slice "${slice}" is not in the table`);
-    assert.equal(line, `${cells[0]} (${cells[1]})`);
+    const [item = '', line = ''] = tip.format(p).split('\n');
+    const cells = rows.get(item);
+    assert.ok(cells, `"${item}" is not in the table`);
+    assert.ok(line.startsWith(cells[0] ?? '\0'), `the tooltip line "${line}" is not the table's value ${cells[0]}`);
     checked += 1;
   }
-  assert.ok(checked > 0, 'no slice checked');
+  assert.ok(checked > 0, 'no slice or ring checked');
 }
 
 describe('documented cards', () => {
@@ -166,7 +167,7 @@ describe('documented cards', () => {
       for (const s of builder.series().slice(0, 5))
         assert.ok(description.includes(`${s.label}:`), `${s.label} in "${description}"`);
       assert.ok(scene.points.length > 0, 'no points');
-      if (isPieChart(config)) tableHoldsSlices(builder, scene.points);
+      if (polarMark(config)) tableHoldsItems(builder, scene.points);
       else tableHoldsTooltipValues(builder, scene.points);
       // Tooltip expressions run on hover only: format a few points so they run here too.
       if (config.tooltip !== false) {
