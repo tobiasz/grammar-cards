@@ -15,4 +15,4 @@ export const DOCUMENTATION_URL = 'https://github.com/tobiasz/chart-grammar-card'
 export const GLOBAL_NAME = 'chartGrammarCard';
 // Theme variables: --<prefix>-palette, --<prefix>-card-background, … (see README, "Theming").
 export const CSS_PREFIX = '--chart-grammar';
-export const VERSION = '0.13.0';
+export const VERSION = '0.14.0';
